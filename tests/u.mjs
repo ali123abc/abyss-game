@@ -1,0 +1,12 @@
+import { open } from './shot.mjs'; const { b, p } = await open(900, 560); await p.evaluate(() => __game.stop());
+console.log(JSON.stringify(await p.evaluate(() => { const G = __game, g = G.game, o = {}; const tick = (s, f) => { for (let i = 0; i < s * 30; i++) { f?.(); g.update(1 / 30); G.world.frame(1 / 30, g.anchor.x, g.anchor.y, g.viewHalf()); } };
+ const solo = (st, geo) => { G.play({ ...G.newRun('plant'), stage: st, taught: true, geo: geo || { x: 45, y: 0 } }); g.populate = () => {}; for (const c of g.cells) if (!c.player) c.model.dispose(); g.cells = [g.player]; g.player.safe = 0; g.eventT = 1e9; g.rockT = 1e9; }; const pop = g.populate;
+ solo(1); let l = g.addCell('leech', 5, 0); let on = 0; tick(8, () => { if (l.ai.on === g.player) on++; }); o.leech = [on / 30, (g.player.hp / g.player.max).toFixed(2)]; g.input.dash = true; tick(.3); o.shaken = !l.ai.on;
+ solo(1); g.player.hp *= .3; g.addCell('tender', 6, 0); tick(8); o.healed = (g.player.hp / g.player.max).toFixed(2);
+ solo(1); const e = g.addCell('sparkeel', 9, 0); e.food = .1; e.ai.dir = Math.PI; let st = 0; tick(10, () => { st = Math.max(st, g.player?.stun || 0); }); o.eelStun = st;
+ solo(1); g.world.addCloud(0, 0, 6, true); tick(4); o.poisonLoss = (1 - g.player.hp / g.player.max).toFixed(2);
+ solo(1); g.world.addStream(0, 0, 0, 40, 10); tick(3); o.drift = g.player.x.toFixed(1);
+ solo(2); const L = g.addCell('lurker', 7, 3); L.food = .2; L.x = 11; tick(2); o.hidden = L.fog?.toFixed(2); let hit = 0; const em = g.emit; g.emit = (n, d) => { if (n === 'hit') hit++; }; tick(8, () => { if (g.player) g.input.x = 1; }); g.emit = em; o.lurkerHits = hit; g.input.x = 0;
+ solo(1); const c = g.addCell('mote', 3, 3); c.food = .95; c.age = 29; tick(1); o.motes = g.cells.filter(c => c.key === 'mote').length; for (const k of ['bloom', 'fall', 'herd']) g.happening(k); o.afterEvents = [g.cells.length, g.pellets.length];
+ solo(1); g.addPellet('meat', 4, 4, .4); g.pellets.at(-1).life = .1; const n0 = g.pellets.filter(p => p.kind === 'meat').length; tick(.5); o.meatToAlgae = n0 > g.pellets.filter(p => p.kind === 'meat').length;
+ g.populate = pop; delete g.populate; return o; }))); await b.close(); process.exit();

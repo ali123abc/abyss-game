@@ -1,0 +1,4 @@
+import { open, run } from './shot.mjs'; const { b, p } = await open(1280, 760); await p.evaluate(() => __game.stop());
+const go = async (n, st, x, y, keys) => { await p.evaluate(([x, y, st, keys]) => { const g = __game.game; __game.play({ ...__game.newRun('meat'), stage: st, geo: { x, y }, taught: true, cell: { ...__game.newRun('meat').cell } }); g.player.safe = 99; for (const [k, dx, dy] of keys) g.addCell(k, dx, dy); }, [x, y, st, keys]); await run(p, 3, 'G.setPtr({x:640,y:380})'); await p.waitForTimeout(300); await p.screenshot({ path: `/tmp/y${n}.png` }); };
+await go(1, 2, 0, -150, [['lantern', 11, 4], ['glimmer', -5, 2], ['glimmer', -6, 0]]); await go(2, 1, -150, 0, [['lurker', 8, 5], ['tender', -3, 2], ['needler', 4, -3], ['needler', 5, -3]]); await go(3, 1, 150, 0, [['cinder', 5, 3], ['cinder', -5, -3], ['leech', 2, -3]]); await go(4, 4, 0, 150, [['colossus', 30, 15]]);
+await b.close(); process.exit();

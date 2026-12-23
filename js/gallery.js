@@ -1,0 +1,32 @@
+// The gallery: every species met so far, and the shapes your own cell has taken.
+import { SPECIES, ZONES, STAGE_NAME } from './data.js';
+
+const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+// where to look for a species that has not been found yet
+export function clue(s) {
+  const best = Object.entries(s.home || {}).sort((a, b) => b[1] - a[1])[0]; if (best && best[1] >= 1.8) return `Look in: ${ZONES[best[0]].name.toLowerCase()}`;
+  return s.home ? 'Wanders between places' : s.r < 1.5 ? 'Common among small cells' : s.r < 4 ? 'Seen once you have grown a little' : 'Seen once you are large';
+}
+const diet = s => s.diet === 'meat' ? 'Eats meat' : 'Eats algae';
+const VIEW = ['Species', 'Your cell', 'Reached the shore'];
+
+export class Gallery {
+  constructor(world, sound) { this.world = world; this.sound = sound; this.tab = VIEW[0]; this.pics = new Map(); this.jobs = []; for (const v of VIEW) { const b = el('button', 'tab', v); b.dataset.v = v; b.onclick = () => { this.tab = v; sound.play('click'); this.draw(); }; $('#galtabs').append(b); } }
+  open(data) { this.data = data; this.draw(); }
+  close() { this.jobs = []; }
+  // portraits are drawn one at a time so that opening the gallery never stalls
+  pic(look, key) { const box = el('div', 'pic'); if (this.pics.has(key)) box.append(this.copy(this.pics.get(key))); else this.jobs.push([box, look, key]); return box; }
+  copy(c) { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); k.setAttribute('aria-hidden', 'true'); return k; }
+  frame() { const j = this.jobs.shift(); if (!j) return; const [box, look, key] = j; if (!this.pics.has(key)) { if (this.pics.size > 80) this.pics.clear(); this.pics.set(key, this.world.portrait(look, 180)); } box.append(this.copy(this.pics.get(key))); }
+  form(f, title, note) { const c = el('div', 'spec'); c.append(this.pic(f.cell, JSON.stringify(f.cell)), el('strong', '', title), el('span', '', note)); return c; }
+  line(forms) { return forms.map(f => this.form(f, STAGE_NAME[f.stage], f.diet === 'meat' ? 'Meat eater' : 'Algae eater')); }
+  draw() {
+    this.jobs = []; const D = this.data, list = $('#gallist'); for (const b of $('#galtabs').children) b.setAttribute('aria-pressed', b.dataset.v === this.tab); let out = [], note = '';
+    if (this.tab === VIEW[0]) {
+      const all = Object.entries(SPECIES).sort((a, b) => a[1].r - b[1].r); note = `${all.filter(([k]) => D.seen.includes(k)).length} of ${all.length} found, smallest first.`;
+      out = all.map(([k, s]) => { const known = D.seen.includes(k), c = el('div', 'spec' + (known ? '' : ' unknown')); c.append(this.pic(s.look, k), el('strong', '', known ? s.name : 'Unknown'), el('span', '', known ? s.note : clue(s))); if (known) c.append(el('em', '', diet(s))); return c; });
+    } else if (this.tab === VIEW[1]) { out = this.line(D.forms || []); note = out.length ? 'Each shape your cell has taken as it grew.' : 'Start a game and your cell will appear here.'; }
+    else { out = D.done.map(f => this.form(f, f.diet === 'meat' ? 'Meat eater' : 'Algae eater', f.note)); note = out.length ? 'Cells of yours that finished the journey.' : 'Cells that finish the journey will be kept here.'; }
+    $('#galnote').textContent = note; list.replaceChildren(...out); list.scrollTop = 0;
+  }
+}

@@ -1,0 +1,158 @@
+// All tunable game content lives here: growth stages, species and body parts.
+export const STAGE_R = [1, 1.6, 2.6, 4.2, 6.6];
+export const STAGE_NEED = [40, 85, 110, 100, 105];
+export const STAGE_NAME = ['Speck', 'Swimmer', 'Forager', 'Contender', 'Giant of the drop'];
+
+// Water colours for each stage: [light, middle, deep]
+export const WATER = [
+  ['#7fe3c4', '#17998f', '#07424f'],
+  ['#84dcec', '#1288ad', '#06355c'],
+  ['#8cc4f2', '#2467b3', '#0b2458'],
+  ['#b9a6ee', '#4c4aa8', '#161747'],
+  ['#ffd9a0', '#2f93a6', '#0a3357'],
+];
+
+// shape: len = stretch, taper > 0 = wide at the front, lump/freq = bumps on the outline
+export const SPECIES = {
+  mote: { name: 'Mote', note: 'Harmless drifter. Eats algae.', r: .55, diet: 'plant', speed: 2.6, tough: .7, power: 0, school: 1, w: 2.4,
+    look: { len: 1.02, taper: 0, a: '#ffe08a', b: '#ff9f5a', pat: 1, eyes: 1, eye: .4, cilia: 14, mouth: 'filter' } },
+  dartling: { name: 'Dartling', note: 'Quick and nervous. Swims in groups.', r: .72, diet: 'plant', speed: 4.3, tough: .7, power: 0, school: 1, w: 2,
+    look: { len: 1.45, taper: .22, a: '#8ff0ff', b: '#3d7bff', pat: 2, eyes: 2, eye: .25, tails: 1, mouth: 'filter' } },
+  nipper: { name: 'Nipper', note: 'Small hunter. Goes for anything its own size.', r: .95, diet: 'meat', speed: 3.7, tough: .8, power: .8, w: 1.5,
+    look: { len: 1.2, taper: .25, a: '#ff8fb0', b: '#c4265e', pat: 2, eyes: 2, eye: .24, tails: 1, mouth: 'jaw' } },
+  pufflet: { name: 'Pufflet', note: 'Slow, round and full of meat.', r: 1.35, diet: 'plant', speed: 2.1, tough: 1, power: 0, w: 1.8,
+    look: { len: 1, taper: 0, lump: .06, freq: 7, a: '#f7c3ff', b: '#a05be0', pat: 1, eyes: 2, eye: .3, cilia: 26, mouth: 'filter' } },
+  thornback: { name: 'Thornback', note: 'Peaceful, but painful to touch.', r: 1.9, diet: 'plant', speed: 2.2, tough: 1.6, power: 0, spikes: 1, w: 1.1,
+    look: { len: 1.1, taper: -.1, a: '#d8e36a', b: '#5f8f2a', pat: 3, eyes: 2, eye: .2, spikes: 9, cilia: 16, mouth: 'filter' } },
+  razorfin: { name: 'Razorfin', note: 'Fast predator. Keep your distance.', r: 2.2, diet: 'meat', speed: 4.1, tough: 1, power: 1, w: 1.1,
+    look: { len: 1.6, taper: .3, a: '#ff9b6b', b: '#a81e3c', pat: 2, eyes: 2, eye: .18, tails: 2, fins: 2, mouth: 'jaw' } },
+  veil: { name: 'Veil', note: 'Drifts along on stinging tendrils.', r: 3, diet: 'plant', speed: 1.4, tough: 1.1, power: 0, spikes: .8, w: .9,
+    look: { len: .95, taper: .1, lump: .05, freq: 9, a: '#d9f6ff', b: '#6fb6ff', pat: 1, eyes: 1, eye: .3, tails: 7, mouth: 'filter' } },
+  gulper: { name: 'Gulper', note: 'Enormous mouth and endless appetite.', r: 3.7, diet: 'meat', speed: 3.3, tough: 1.1, power: 1.1, w: 1.2,
+    look: { len: 1.15, taper: .38, a: '#a8f0b0', b: '#1f7a6a', pat: 3, eyes: 2, eye: .17, tails: 1, mouth: 'jaw', jaw: 1.6 } },
+  mantle: { name: 'Mantle', note: 'Gentle grazer that travels in herds.', r: 4.6, diet: 'plant', speed: 2.8, tough: 1.1, power: 0, school: 1, w: 1.7,
+    look: { len: 1.05, taper: .1, a: '#ffd1a1', b: '#e0637a', pat: 1, eyes: 2, eye: .17, fins: 4, cilia: 20, mouth: 'filter' } },
+  ironbloom: { name: 'Ironbloom', note: 'A living fortress. Very hard to hurt.', r: 6.4, diet: 'plant', speed: 1.8, tough: 2, power: 0, spikes: 1.1, w: 1.1,
+    look: { len: 1, taper: 0, lump: .07, freq: 8, a: '#b9c6ff', b: '#4a4f9c', pat: 3, eyes: 3, eye: .15, spikes: 13, mouth: 'filter' } },
+  dreadmaw: { name: 'Dreadmaw', note: 'Hunts Mantle herds, and you.', r: 7.6, diet: 'meat', speed: 3.7, tough: 1.1, power: 1.1, w: 1.2,
+    look: { len: 1.4, taper: .32, a: '#d49bff', b: '#4b1c8c', pat: 2, eyes: 4, eye: .13, tails: 2, spikes: 5, mouth: 'jaw', jaw: 1.3 } },
+  leviathan: { name: 'Leviathan', note: 'The ruler of the drop, for now.', r: 11.5, diet: 'meat', speed: 3.4, tough: 1.3, power: 1.1, w: .7,
+    look: { len: 1.75, taper: .2, a: '#6fd6d2', b: '#0d3b66', pat: 3, eyes: 4, eye: .1, tails: 3, fins: 6, mouth: 'jaw', jaw: 1.2 } },
+  // --- species with special behaviour or a home zone ---
+  leech: { name: 'Leech', note: 'Latches on and drains you. Dash to shake it off.', r: .5, diet: 'meat', speed: 4.6, tough: .6, power: 0, behave: 'leech', w: .8, scale: [.12, .75], home: { forest: 2, open: .5, deep: .8 },
+    look: { len: 1.5, taper: -.2, a: '#c96a8a', b: '#5a1f3d', pat: 2, eyes: 1, eye: .3, tails: 1, mouth: 'jaw', jaw: .8 } },
+  tender: { name: 'Tender', note: 'A friend. It nibbles wounds clean and heals you.', r: .6, diet: 'plant', speed: 4.4, tough: .8, power: 0, behave: 'tend', w: .7, scale: [.12, .8], home: { shallows: 1.8, open: .8, forest: .8, vents: .5 },
+    look: { len: 1.25, taper: .1, a: '#ffffff', b: '#ff7fb6', pat: 2, eyes: 2, eye: .3, fins: 2, tails: 1, mouth: 'filter' } },
+  glimmer: { name: 'Glimmer', note: 'Lights up the deep in drifting shoals.', r: .85, diet: 'plant', speed: 3.4, tough: .7, power: 0, school: 1, w: 2.4, scale: [.13, 1.3], home: { deep: 3 }, glow: '#7dffe0',
+    look: { len: 1.2, taper: .1, a: '#a8ffef', b: '#1aa7a0', pat: 1, eyes: 2, eye: .28, tails: 1, mouth: 'filter' } },
+  needler: { name: 'Needler', note: 'Hunts in packs and attacks cells twice its size.', r: 1.15, diet: 'meat', speed: 4.5, tough: .6, power: .75, school: 1, brave: 2.2, w: .9, home: { open: .9, shallows: .8, vents: .7 },
+    look: { len: 1.75, taper: -.12, a: '#fff06a', b: '#d1492c', pat: 2, eyes: 2, eye: .2, tails: 1, fins: 2, mouth: 'jaw', jaw: .9 } },
+  cinder: { name: 'Cinder', note: 'Lives in poison and bursts into more of it.', r: 1.7, diet: 'plant', speed: 2.4, tough: 1.1, power: 0, immune: 1, puff: 1, w: 2.2, scale: [.24, 2.4], home: { vents: 3 }, glow: '#ff8a3c',
+    look: { len: 1, taper: 0, lump: .08, freq: 6, a: '#ffb36b', b: '#7a2a1d', pat: 3, eyes: 2, eye: .22, cilia: 18, mouth: 'filter' } },
+  lurker: { name: 'Lurker', note: 'Lies hidden among the weeds, waiting.', r: 2.5, diet: 'meat', speed: 4.4, tough: 1, power: 1.1, behave: 'ambush', w: 1.3, home: { forest: 3.4 },
+    look: { len: 1.35, taper: .35, lump: .05, freq: 7, a: '#8fc26a', b: '#2d5a37', pat: 3, eyes: 2, eye: .2, tails: 1, fins: 4, mouth: 'jaw', jaw: 1.4 } },
+  sparkeel: { name: 'Sparkeel', note: 'Stuns its prey with a shock. Watch for the flicker.', r: 3, diet: 'meat', speed: 3.7, tough: 1, power: .9, shock: 1, w: 1.1, home: { vents: 1.8, deep: 1.4, open: .35 }, glow: '#ffe95c',
+    look: { len: 2, taper: .1, a: '#7fa4ff', b: '#1d2f8f', pat: 2, eyes: 2, eye: .17, tails: 1, fins: 6, mouth: 'jaw' } },
+  lantern: { name: 'Lantern', note: 'That is not food. It is bait.', r: 5.2, diet: 'meat', speed: 3.9, tough: 1.1, power: 1.1, behave: 'ambush', w: 1.3, home: { deep: 3.2 }, glow: '#9dff5c', lure: 1,
+    look: { len: 1.1, taper: .4, a: '#6d6fae', b: '#1c1840', pat: 1, eyes: 2, eye: .15, tails: 1, fins: 2, lure: 1, mouth: 'jaw', jaw: 1.6 } },
+  colossus: { name: 'Colossus', note: 'A wandering giant that only wants algae.', r: 15, diet: 'plant', speed: 1.7, tough: 2, power: 0, w: .5, scale: [.5, 3.6], home: { open: 1, shallows: 1.4, forest: .6 },
+    look: { len: 1.25, taper: .05, lump: .03, freq: 9, a: '#bfeadb', b: '#3f8f9c', pat: 3, eyes: 4, eye: .1, tails: 3, fins: 6, cilia: 34, mouth: 'filter' } },
+};
+
+/* ---------- places ----------
+   Zones are laid out like a compass around the start: up is the shallows, down is the deep. */
+export const HOME = { size: [9, 12.5, 16.5, 21, 26], mates: [2, 3, 5, 7, 9], cost: [40, 110, 220, 360] }; // territory radius in body lengths, mates it can support, DNA to reach the next level
+const P = (...a) => a.map(([t, x]) => ({ t, a: x }));
+// rival colonies: each gains parts from its design as its reef levels up. mood below -20 attacks on sight, 60 or more is an ally
+export const RIVALS = {
+  sunspear: { name: 'Sunspear', note: 'Gentle grazers. They would rather trade than fight.', at: [6, 112], mood: 10, line: '#fff0a0', coral: [['#ffd84d', '#fff6c4'], ['#ffb03b', '#ffe9b0'], ['#fff1a8', '#ffffff']],
+    cell: { len: 1.35, taper: .05, lump: 0, freq: 6, a: '#fff2a0', b: '#f09a1f', pat: 2, parts: P(['filter', 0], ['flagellum', Math.PI], ['eye', .75], ['spike', 1.3], ['cilia', 2], ['spike', 2.4], ['jaw', .4], ['flagellum', 2.7], ['stalk', 1], ['plate', 1.7]) } },
+  thornweed: { name: 'Thornweed', note: 'They leave you alone if you leave them alone.', at: [-114, 8], mood: -5, line: '#b8f27a', coral: [['#5fae4a', '#d6ff9a'], ['#2f7d58', '#a8f0c0'], ['#8a6b3a', '#e6cf8a']],
+    cell: { len: 1.05, taper: .1, lump: .05, freq: 7, a: '#b5e86a', b: '#2c6b3c', pat: 3, parts: P(['jaw', 0], ['flagellum', Math.PI], ['eye', .8], ['spike', 1.5], ['spike', 2.1], ['plate', 1.1], ['spike', 2.6], ['toxin', 2.35], ['plate', 1.8], ['cilia', 1.3]) } },
+  emberjaw: { name: 'Emberjaw', note: 'Raiders. They will come for your reef.', at: [114, -6], mood: -60, immune: 1, line: '#ff6a4a', coral: [['#c93a2a', '#ffb07a'], ['#7a1f2e', '#ff7a5a'], ['#ff7a2a', '#ffe08a']],
+    cell: { len: 1.25, taper: .3, lump: 0, freq: 6, a: '#ff9a5a', b: '#8a1420', pat: 2, parts: P(['jaw', 0], ['flagellum', 2.8], ['eye', .75], ['spike', 1.6], ['jaw', .55], ['jet', Math.PI], ['spike', 2.2], ['plate', 1.2], ['flagellum', 2.4], ['spike', 1.2]) } },
+  nightglass: { name: 'Nightglass', note: 'Silent, armoured, and at home in the dark.', at: [-8, -116], mood: -30, line: '#8ab0ff', glow: '#7a9cff', coral: [['#3a4fc9', '#a8c4ff'], ['#6a3ac9', '#dcb8ff'], ['#1f8aa8', '#a0f4ff']],
+    cell: { len: 1.5, taper: .12, lump: 0, freq: 6, a: '#8fa8ff', b: '#251a66', pat: 3, parts: P(['jaw', 0], ['flagellum', Math.PI], ['stalk', .8], ['plate', 1.4], ['spike', 2], ['plate', 2.2], ['zap', 1.1], ['flagellum', 2.7], ['spike', 1.7], ['cilia', 2.5]) } },
+};
+export const HOSTILE = -20, ALLY = 60, giftCost = level => 30 + level * 15;
+export const newRivals = () => Object.fromEntries(Object.keys(RIVALS).map(k => [k, { level: k === 'sunspear' ? 1 : 2, guards: k === 'sunspear' ? 3 : 4, hp: 100, mood: RIVALS[k].mood, state: 'rival', met: false }]));
+export const standing = s => s.state === 'taken' ? 'yours' : s.mood >= ALLY ? 'allied' : s.mood <= HOSTILE ? 'hostile' : 'wary';
+export const ZONES = {
+  open: { name: 'Open water', note: 'A bit of everything.', pal: null, greens: 1, meat: 1, plants: 5, hunters: 1, dna: 1, dark: 0, currents: 2 },
+  shallows: { name: 'Sunlit shallows', note: 'Warm and calm, with plenty of algae.', pal: ['#fff3b8', '#3cc6b4', '#0d7f8c'], greens: 1.7, meat: .5, plants: 6, hunters: .5, dna: .8, dark: 0, currents: 3 },
+  forest: { name: 'Weed forest', note: 'Good grazing, but something is hiding in here.', pal: ['#d3f59a', '#2f8a4e', '#0b3a2c'], greens: 1.4, meat: .8, plants: 14, hunters: .8, dna: 1.2, dark: .12, currents: 0 },
+  vents: { name: 'Vent field', note: 'Rich pickings between patches of poison.', pal: ['#ffb27a', '#9a4a5c', '#2c1538'], greens: .7, meat: 2.6, plants: 2, hunters: 1.1, dna: 1.5, dark: .15, currents: 1 },
+  deep: { name: 'Dark deep', note: 'Double DNA, if you can see what is coming. Eyes help.', pal: ['#3f6fb8', '#0f2a5e', '#040a24'], greens: .9, meat: 1.2, plants: 2, hunters: 1.3, dna: 2, dark: 1, currents: 1 },
+};
+const EDGE = 75; // distance from the start to each zone, in body lengths
+export function zoneAt(x, y) { const w = Math.sin(x * .05 + 1) * 9 + Math.sin(y * .043) * 9, d = Math.max(Math.abs(x), Math.abs(y)) + w * .6; if (d < EDGE) return 'open'; return Math.abs(y) + w > Math.abs(x) ? (y > 0 ? 'shallows' : 'deep') : x < 0 ? 'forest' : 'vents'; }
+
+
+
+/* ---------- the ending ----------
+   Everything the ending says and where it happens. Add, remove or reword lines freely: each one is shown in turn. */
+export const SHORE = { at: [62, 152], reach: 11, size: 34 };   // place on the map and size, in body lengths
+export const ENDING = {
+  call: ['The tide is turning', 'Follow the gold arrow up through the shallows to the shore.'],
+  lines: ['The water is thin here, and warm.', 'You began as a speck in a single drop.', 'Now the whole pool moves aside to let you pass.', 'Beyond the light there is something new to stand on.'],
+  title: 'You reached the shore', text: 'The tide pool is yours. What comes next is waiting above the waterline.',
+};
+
+/* ---------- the player's cell ---------- */
+// slots = how many parts fit at each growth stage (a mirrored pair counts once)
+export const SLOTS = [6, 8, 10, 13, 16];
+export const PARTS = {
+  filter: { name: 'Filter mouth', group: 'Mouths', cost: 15, at: 0, text: 'Sweeps up algae.' },
+  jaw: { name: 'Jaws', group: 'Mouths', cost: 20, at: 0, text: 'Bites cells and eats meat.' },
+  proboscis: { name: 'Proboscis', group: 'Mouths', cost: 40, at: 0, text: 'Eats algae and meat, with a weak sting.', from: 'gulper' },
+  flagellum: { name: 'Flagellum', group: 'Movement', cost: 20, at: 2.75, text: 'Swim faster. Works best at the back.' },
+  cilia: { name: 'Cilia', group: 'Movement', cost: 20, at: 1.6, text: 'Turn and speed up more sharply.', from: 'pufflet' },
+  jet: { name: 'Jet', group: 'Movement', cost: 35, at: 3.1416, text: 'Longer dashes for less energy.', from: 'razorfin' },
+  spike: { name: 'Spike', group: 'Defence', cost: 15, at: 1.9, text: 'Hurts whatever touches it.' },
+  plate: { name: 'Shell plate', group: 'Defence', cost: 25, at: 2.2, text: 'Blocks over half the damage from its side.', from: 'thornback' },
+  toxin: { name: 'Toxin sac', group: 'Abilities', cost: 35, at: 2.45, text: 'Press E to release poison.', from: 'veil' },
+  zap: { name: 'Shock organ', group: 'Abilities', cost: 45, at: 1.2, text: 'Press Q to stun everything nearby.', from: 'ironbloom' },
+  eye: { name: 'Round eye', group: 'Senses', cost: 10, at: .75, text: 'See further.' },
+  stalk: { name: 'Stalk eye', group: 'Senses', cost: 25, at: .9, text: 'See much further.', from: 'mantle' },
+};
+export const START_PARTS = ['filter', 'jaw', 'flagellum', 'spike', 'eye'];
+export const SWATCHES = ['#eaf77a', '#8fe04c', '#2fa866', '#7ff0d4', '#7fd4ff', '#3d7bff', '#6a4fd8', '#c79bff', '#ff8fd0', '#ef4a4a', '#ff8a4c', '#ffd25e', '#fff4dc', '#3a2a55'];
+export const PATTERNS = [['Plain', 0], ['Spots', 1], ['Stripes', 2], ['Rings', 3]];
+export const startCell = diet => diet === 'meat'
+  ? { len: 1.2, taper: .22, lump: 0, freq: 6, a: '#ffc27a', b: '#ef4a4a', pat: 2, parts: [{ t: 'jaw', a: 0 }, { t: 'flagellum', a: Math.PI }, { t: 'eye', a: .75 }] }
+  : { len: 1.15, taper: .12, lump: 0, freq: 6, a: '#eaf77a', b: '#58b83a', pat: 1, parts: [{ t: 'filter', a: 0 }, { t: 'flagellum', a: Math.PI }, { t: 'eye', a: .75 }] };
+export const single = p => p.a < .01 || p.a > 3.13;           // on the centre line, so not mirrored
+export const slotsUsed = c => c.parts.length;
+
+// turns a design into the numbers the game plays with
+export function cellStats(c) {
+  const n = t => c.parts.filter(p => p.t === t).reduce((s, p) => s + (single(p) ? 1 : 1.6), 0);
+  const push = c.parts.filter(p => p.t === 'flagellum').reduce((s, p) => s + (single(p) ? 1 : 1.6) * (p.a > 1.7 ? 1 : .45), 0), plates = n('plate'), slim = c.len - 1.15;
+  const s = { speed: 4.2 * (1 + .24 * Math.pow(push, .75)) * (1 + slim * .22) * Math.pow(.96, plates), turn: 5 * (1 + .3 * Math.pow(n('cilia'), .7)) * (1 - slim * .35), accel: 3.2 * (1 + .28 * Math.pow(n('cilia'), .7)),
+    tough: 1.75 * (1 - slim * .3) * (1 + .1 * plates), view: Math.min(1.5, .9 + .065 * n('eye') + .13 * n('stalk')), dashCost: 26 * Math.pow(.72, Math.min(2, n('jet'))), dashPow: 2.5 + .45 * Math.min(2, n('jet')), toxin: n('toxin'), zap: n('zap'), spikes: n('spike'), plates };
+  s.plant = n('filter') + n('proboscis') > 0; s.meat = n('jaw') + n('proboscis') > 0; s.power = (n('jaw') ? 1 + .25 * Math.min(2, n('jaw') - 1) : 0) || (n('proboscis') ? .5 : 0);
+  return s;
+}
+
+// brings saves from the first version (which had simple mutations) up to date
+export function upgradeSave(s) {
+  if (!s || !(s.stage >= 0 && s.stage < 5) || !['plant', 'meat'].includes(s.diet) || !Array.isArray(s.seen)) return null;
+  if (!s.cell) {
+    s.cell = startCell(s.diet); s.unlocked = [...START_PARTS]; const add = (t, a) => { s.cell.parts.push({ t, a }); if (!s.unlocked.includes(t)) s.unlocked.push(t); }, seen = {};
+    for (const m of s.muts || []) { const k = seen[m] = (seen[m] || 0) + 1; ({ spikes: () => { add('spike', k > 1 ? 1.2 : 1.7); add('spike', k > 1 ? 2 : 2.5); }, tail: () => add('flagellum', k > 1 ? 2.45 : 2.8), hide: () => add('plate', k > 1 ? 1.4 : 2.2), cilia: () => add('cilia', 1.55), eye: () => add('eye', 0), toxin: () => add('toxin', 2.4), store: () => { s.dna += 35; }, omni: () => add(s.diet === 'meat' ? 'filter' : 'jaw', .35) })[m]?.(); }
+    delete s.muts;
+  }
+  if (!s.geo || !isFinite(s.geo.x + s.geo.y)) s.geo = { x: 0, y: 0 }; if (!Array.isArray(s.zones)) s.zones = ['open'];
+  if (!s.home) s.home = { level: Math.min(5, s.stage + 1), mates: HOME.mates[Math.min(4, s.stage)] };
+  const fresh = newRivals(); if (!s.rivals) s.rivals = fresh; for (const k in fresh) if (!s.rivals[k] || !isFinite(s.rivals[k].level + s.rivals[k].guards + s.rivals[k].mood)) s.rivals[k] = fresh[k];
+  if (!Array.isArray(s.forms) || !s.forms.length) s.forms = [{ stage: s.stage, diet: s.diet, cell: JSON.parse(JSON.stringify(s.cell)) }];
+  if (!Array.isArray(s.cell.parts) || s.cell.parts.some(p => !PARTS[p.t] || !isFinite(p.a)) || !Array.isArray(s.unlocked)) return null;
+  return s;
+}
+
+// how harsh the water is
+export const CHALLENGE = {
+  calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4 },
+  normal: { name: 'Normal', bite: .32, dmg: 1.35, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6 },
+  fierce: { name: 'Fierce', bite: .42, dmg: 1.8, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4 },
+};

@@ -1,0 +1,12 @@
+from lib import F
+f=F('js/game.js')
+f.r("c.food >= 1 && c.age > 12","c.food > .9 && c.age > 10")
+f.r("  spend(n) {","  // after repeated deaths in one stage the water quietly eases off\n  get mercy() { return 1 / (1 + .22 * Math.max(0, (this.run?.slips || 0) - 1)); }\n  spend(n) {")
+f.r("b.max * this.level.bite * (this.stage ? 1 : .75)","b.max * this.level.bite * (this.stage ? 1 : .65) * this.mercy")
+f.r("onPlayer >= this.level.chasers","onPlayer >= Math.max(1, Math.round((this.stage ? this.level.chasers : this.level.chasers - 1) * this.mercy))")
+f.r("this.run.deaths++;","this.run.deaths++; this.run.slips = (this.run.slips || 0) + 1;")
+f.r("R.growth = 0; R.ready = false;","R.growth = 0; R.ready = false; R.slips = 0;")
+f.r("R.growth *= .6;","R.growth *= .75;")
+f.r("  happening(kind =","  happening(kind = this.cells.length > 42 ? 'bloom' :")
+f.save()
+f=F('js/main.js'); f.r("game.run.growth *= .6;","game.run.growth *= .75;"); f.save()
