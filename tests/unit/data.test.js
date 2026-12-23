@@ -56,3 +56,12 @@ test('an old or broken save starts with a calm sea', () => {
   for (const q of [undefined, null, {}, { phase: 'on', t: 5, kind: 'nonsense' }, { phase: 'on', kind: 'cold' }]) { const s = D.loadSea(q); assert.equal(s.phase, 'calm'); assert.equal(s.lived, 0); }
   assert.equal(D.loadSea({ phase: 'on', t: 5, kind: 'cold', lived: 1 }).lived, 1);
 });
+
+test('a colony always has a weak spot, whatever it has learned', async () => {
+  const { rivalry, openSide } = await import('../../js/rivals.js'), all = Object.keys(D.LESSONS);
+  for (const how of all) assert.ok(D.PARTS[D.LESSONS[how].part], how);
+  for (const id in D.RIVALS) for (let level = 1; level <= 5; level++) for (let skip = 0; skip < all.length; skip++) {
+    const learned = all.filter((_, i) => i !== skip), g = { run: { rivals: { [id]: { level, learned } } } }, plain = rivalry.design.call({ run: { rivals: { [id]: { level } } } }, id), c = rivalry.design.call(g, id);
+    assert.ok(openSide(c) > .3, `${id} at level ${level}: ${openSide(c).toFixed(2)}, before ${openSide(plain).toFixed(2)}`); assert.ok(c.parts.length > plain.parts.length, `${id} at level ${level} shows what it learned`);
+  }
+});

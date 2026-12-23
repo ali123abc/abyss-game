@@ -107,6 +107,11 @@ export function loadGrounds(saved, rivals) {
   const all = newGrounds(); for (const k in all) { const q = saved?.[k]; if (q && ['wild', 'rival', 'free', 'yours'].includes(q.state)) Object.assign(all[k], q); const g = all[k]; if (!Array.isArray(g.keepers)) g.keepers = []; if (g.keeper) g.keepers.push(g.keeper); delete g.keeper; if (g.state === 'rival' && (!rivals[g.owner] || rivals[g.owner].state === 'taken')) Object.assign(g, { state: 'free', owner: null }); }
   return all;
 }
+// what a colony can learn after losing to you, by how you hurt it most: the part it grows, and what the game says
+export const LESSONS = {
+  close: { part: 'spike', text: 'spikes, against bites and jabs' }, ram: { part: 'plate', text: 'shell, against ramming' },
+  poison: { part: 'toxin', text: 'to live with poison' }, shock: { part: 'cilia', text: 'to shake off shocks' },
+};
 export const HOSTILE = -20, ALLY = 60, giftCost = level => 30 + level * 15;
 export const newRivals = () => Object.fromEntries(Object.keys(RIVALS).map(k => [k, { level: k === 'sunspear' ? 1 : 2, guards: k === 'sunspear' ? 3 : 4, hp: 100, mood: RIVALS[k].mood, state: 'rival', met: false }]));
 export const standing = s => s.state === 'taken' ? 'yours' : s.mood >= ALLY ? 'allied' : s.mood <= HOSTILE ? 'hostile' : 'wary';
@@ -125,8 +130,9 @@ export function zoneAt(x, y) { const w = Math.sin(x * .05 + 1) * 9 + Math.sin(y 
    Now and then the whole sea changes for a while, with a warning first. Each change makes some food scarce, so a large family has to be spread out or suited to it.
    warn, last, calm = seconds of warning, of the change itself, and of quiet water before the next warning. first = how soon the first warning can come once you hold a feeding ground or reach stage `from`
    patience = seconds that hungry mates wait before the first one leaves, and leave = seconds between one leaving and the next. floor = the fewest mates that hunger leaves you with
-   back = seconds between births while the family wins back the mates it lost, finish = how many changes to live through before you can reach the shore */
-export const SEA = { warn: 60, last: 150, calm: 90, first: 45, from: 3, patience: 40, leave: 20, floor: 2, back: 14, finish: 2 };
+   back = seconds between births while the family wins back the mates it lost, finish = how many changes to live through before you can reach the shore
+   giveUp = how likely it is, from 0 to 1, that a hungry rival colony leaves one of its grounds during a change */
+export const SEA = { warn: 60, last: 150, calm: 90, first: 45, from: 3, patience: 40, leave: 20, floor: 2, back: 14, finish: 2, giveUp: .7 };
 // algae and prey = how much food is left in each region (open includes your home, 1 is the usual amount). worst = the ground that suffers twice as much
 // pal = the water colour, tint = how strongly it shows. hunters, dark, dna, slow and poison change the water itself
 // helps = what to tell the player, parts and shapes = what the young are more likely to be born with, suits = how well a cell copes, from 0 (badly) to 1. A well suited family loses half as much food

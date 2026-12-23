@@ -58,7 +58,7 @@ export const territory = {
   /* ---------- guardians ---------- */
   addGuardian(id, p, rr) {
     const q = this.run.grounds[id], D = GROUNDS[id], S = STAGE_R[this.stage], r = S * GROUND.size, o = this.open(p.x + rr * .35, p.y, r), n = q.state === 'rival' && RIVALS[q.owner];
-    const c = n ? this.addMember(this.design(q.owner), o.x, o.y, { champ: q.owner, immune: n.immune, glow: n.glow }) : this.addCell(D.guard, o.x, o.y);
+    const c = n ? this.addMember(this.design(q.owner), o.x, o.y, { champ: q.owner, glow: n.glow, ...this.lessons(q.owner) }) : this.addCell(D.guard, o.x, o.y);
     Object.assign(c, { guard: id, name: n ? `${n.name} champion` : D.title, r, tough: c.tough * GROUND.tough, stage: this.stage, brave: 1.6 }); c.max = 10 * weight(r) * c.tough; c.hp = c.max * clamp(q.hp, .2, 1); return c;
   },
   // whoever a guardian will fight: you, or the mates you brought, while you are on its ground. A colony that is not hostile lets you pass unless you hurt its champion

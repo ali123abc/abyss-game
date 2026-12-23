@@ -34,7 +34,9 @@ You can have young twice in each growth stage: at half growth, and when fully gr
 
 Your home feeds five mates. For a larger family you need feeding grounds, which appear on your map (M) when your reef reaches level 3. Eight of them lie around the drop. Creatures guard three, and the champions of rival colonies guard five. A guardian stays on its ground, heals if you leave, and grows as you do. Wait until it is worn out, then bite or ram it. Win, and a mate moves in to look after the ground. Bring more mates and press G to leave them there too. Allies share their grounds.
 
-Hostile colonies can attack your reef or a ground you hold. You get a warning, and if you can't get there in time, the mates there fight alone. To reach the shore, grow to your full size and hold or share three grounds.
+Hostile colonies can attack your reef or a ground you hold. You get a warning, and if you can't get there in time, the mates there fight alone. To reach the shore, grow to your full size, hold or share three grounds, and live through two changes of the sea.
+
+About every five minutes the sea changes for a while: it clouds over, turns cold or goes dark, the vents erupt, or hunters gather. You get a minute's warning, and the map shows which places will have less food. If there is not enough, mates leave one by one, the least suited first, but never below two, and the family grows back afterwards. Holding more grounds helps, and so does a cell that suits the change. Young born during a change often have something that helps. Rival colonies go hungry too: they may leave a ground, and gifts count double. A colony that loses to you learns from how you fought.
 
 The two young you don't choose join your reef and need about a minute to grow up. Defend them: a hunter may come for them. Newborns copy mates that are still alive, so useful differences spread. A part your family has carried for three generations becomes a family trait that every mate has. When you die, a relative from the reef carries on.
 
@@ -47,6 +49,8 @@ Progress is saved in the browser.
 | `js/data.js` | Species, parts, growth stages, places, rivals and the ending text. Most tuning happens here. |
 | `js/game.js` | The simulation: survival, fighting, behaviour, reefs and raids |
 | `js/grounds.js` | Feeding grounds: guardians, keepers, food for the family, and attacks on them |
+| `js/seas.js` | Changes of the sea: warnings, food, and the family shrinking and recovering |
+| `js/rivals.js` | How rival colonies go hungry, and learn from losing to you |
 | `js/atlas.js` | The big map |
 | `js/cell.js` | Builds and animates every cell |
 | `js/world.js` | Water, lighting, particles, reefs and camera |

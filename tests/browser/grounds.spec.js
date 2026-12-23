@@ -87,8 +87,8 @@ test('the big map opens, explains a place and points the way', async ({ game, pa
 
 test('the map waits until your reef is large enough', async ({ game, page }) => { await game.jump({ home: { level: 2, mates: 2 } }); await game.pass(.3); await page.click('#mapbtn'); expect(await game.mode()).toBe('play'); await expect(page.locator('#toast')).toContainText('level 3'); });
 
-test('the way to the shore opens once you are fully grown and hold three grounds', async ({ game, page }) => {
-  await game.jump({ stage: 4, growth: 105, home: { level: 5, mates: 5 } }); await game.pass(1); expect((await game.run()).called).toBeFalsy(); await expect(page.locator('#toast')).toContainText('3 feeding grounds');
+test('the way to the shore opens once you are fully grown, hold three grounds and have lived through two changes of the sea', async ({ game, page }) => {
+  await game.jump({ stage: 4, growth: 105, home: { level: 5, mates: 5 }, sea: { begun: true, phase: 'calm', t: 90, kind: null, last: 'cold', lived: 2, lost: 0, met: ['cold', 'dark'] } }); await game.pass(1); expect((await game.run()).called).toBeFalsy(); await expect(page.locator('#toast')).toContainText('3 feeding grounds');
   await page.evaluate(() => { for (const id of ['shelf', 'tangle', 'fall']) Object.assign(__game.game.run.grounds[id], { state: 'yours', keepers: [{ gene: null }] }); }); await game.pass(1); expect((await game.run()).called).toBe(true);
 });
 

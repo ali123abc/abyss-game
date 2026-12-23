@@ -87,5 +87,5 @@ test('closing the game before you have a home keeps your place', async ({ game, 
 });
 
 test('growing up as far as you can while alone is not lost when you find a home', async ({ game, page }) => {
-  await alone(game, page, { growth: 40, lit: true, geo: { x: 5, y: 0 } }); await game.pass(21); expect(await page.evaluate(() => { const g = __game.game; return [g.homeless, g.due]; })).toEqual([false, true]);
+  await alone(game, page, { growth: 40, lit: true, geo: { x: 5, y: 0 } }); await swimHome(page, 40); /* an idle cell can be carried off by a current */ expect(await page.evaluate(() => { const g = __game.game; return [g.homeless, g.due]; })).toEqual([false, true]);
 });

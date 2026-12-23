@@ -32,7 +32,7 @@ export const seas = {
     if (!q.begun) { if (this.stage < SEA.from && !Object.keys(GROUNDS).some(id => this.held(id))) return; q.begun = true; q.t = SEA.first; }
     // with everything else done, the last change you need does not keep you waiting
     if (q.phase === 'calm' && q.lived < SEA.finish && this.stage === 4 && this.full && this.reach() >= GROUND.finish) q.t = Math.min(q.t, 15);
-    q.t -= dt; if (q.phase === 'on') this.hunger(dt); if (q.phase === 'calm' && q.lost > 0) { if (R.home.mates >= this.mateCap()) q.lost = 0; else this.bornT = Math.min(this.bornT, SEA.back); }
+    const was = q.t; q.t -= dt; if (q.phase === 'on') { this.hunger(dt); if (was > SEA.last / 2 && q.t <= SEA.last / 2) this.giveUp(); } if (q.phase === 'calm' && q.lost > 0) { if (R.home.mates >= this.mateCap()) q.lost = 0; else this.bornT = Math.min(this.bornT, SEA.back); }
     if (q.t > 0) return;
     if (q.phase === 'calm') { if (this.raid) return; const all = Object.keys(SEAS).filter(k => k !== q.last), fresh = all.filter(k => !q.met.includes(k)), L = fresh.length ? fresh : all; q.kind = L[Math.floor(Math.random() * L.length)]; q.phase = 'warn'; q.t = SEA.warn; this.paintSea(); this.emit('seasoon', q.kind); }
     else if (q.phase === 'warn') { q.phase = 'on'; q.t = SEA.last; q.wait = SEA.patience; q.told = false; q.lost = 0; if (!q.met.includes(q.kind)) q.met.push(q.kind); this.paintSea(); this.world.shake = Math.max(this.world.shake, .4); this.emit('seahere', q.kind); }
