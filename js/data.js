@@ -1,7 +1,8 @@
 // All tunable game content lives here: growth stages, species and body parts.
 export const STAGE_R = [1, 1.6, 2.6, 4.2, 6.6];
 // what one bite of each food is worth: growth towards the next stage, and DNA
-export const FOOD = { plant: { growth: .9, dna: 1.2 }, meat: { growth: 1.15, dna: 2 } };
+// heal: how much of your health each bite gives back, before the challenge level is applied. Algae heals more, because algae eaters cannot fight as well
+export const FOOD = { plant: { growth: .9, dna: 1.2, heal: .08 }, meat: { growth: 1.15, dna: 2, heal: .025 } };
 export const STAGE_NEED = [40, 85, 110, 100, 105];
 export const STAGE_NAME = ['Speck', 'Swimmer', 'Forager', 'Contender', 'Giant of the drop'];
 
@@ -191,6 +192,6 @@ export function upgradeSave(s) {
 // how harsh the water is
 export const CHALLENGE = {   // prowl: hunters come for your newborns; visit: about how many seconds at home between hostile visitors
   calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4, prowl: false, visit: 170 },
-  normal: { name: 'Normal', bite: .36, dmg: 1.55, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6, prowl: true, visit: 95 },
+  normal: { name: 'Normal', bite: .36, dmg: 1.2, hunger: 1.7, chasers: 2, big: 4, lunge: 2.3, heal: .6, prowl: true, visit: 95 },
   fierce: { name: 'Fierce', bite: .46, dmg: 2.05, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4, prowl: true, visit: 60 },
 };
