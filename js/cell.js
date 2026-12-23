@@ -8,6 +8,7 @@ const BEND = `uniform float uBend,uSwim,uPhase,uSpine[6];
   float spine(float x){ if(x>=.2) return uBend*(x-.2)*(x-.2); float t=min((.2-x)/.62,4.999); int i=int(t); float f=t-float(i),a=uSpine[i>0?i-1:0],b=uSpine[i],c=uSpine[i+1],d=uSpine[i<4?i+2:5]; return b+.5*f*(c-a+f*(2.*a-5.*b+4.*c-d+f*(3.*(b-c)+d-a))); }
   vec3 bend(vec3 p){ p.y+=spine(p.x)+uSwim*sin(p.x*1.9+uPhase*.8)*(.3+max(0.,.4-p.x)*.62); return p; }`;
 import { sides, sizeOf } from './data.js';
+import { MODELS } from './models.js';
 const LIGHT = 'vec3 L=normalize(vec3(-.45,.6,.75));';
 export const waterColor = { value: new THREE.Color('#17998f') };
 
@@ -181,7 +182,7 @@ function makeGeometry(look) {
     for (let k = 0; k < 7; k++) { const a = rnd(k) * 6.28, q = .35 + rnd(k + 20) * .28, e = edge(look, a); g.ball(V(e.x * q, e.y * q, -.1 + rnd(k + 9) * .2), .06 + rnd(k + 40) * .06, k % 2 ? lite : dark, [Math.cos(a), Math.sin(a), .03, a], V(1.4, .8, .8), 8); }
   }
   if (own) {
-    const skin = look.c ? { ...look, b: look.c } : look; look.parts.forEach((p, k) => { for (const s of sides(p)) { const a = p.a * s, from = g.p.length, z = sizeOf(p); BUILD[p.t]?.(g, skin, a, k); if (z !== 1 || p.r) g.adjust(from, edge(look, a).multiplyScalar(.9), (p.r || 0) * s, z); if (p.t === 'eye' || p.t === 'stalk') eyes.push({ p: partAnchor(look, p, s), s: (p.t === 'eye' ? .26 : .22) * z }); if (p.t === 'jaw' || p.t === 'beak') mouths.push({ a, r: (p.r || 0) * s, z: 1, size: z, beak: p.t === 'beak' }); } });
+    const skin = look.c ? { ...look, b: look.c } : look; look.parts.forEach((p, k) => { for (const s of sides(p)) { const a = p.a * s, from = g.p.length, z = sizeOf(p); BUILD[p.t] ? BUILD[p.t](g, skin, a, k) : MODELS[p.t]?.(g, skin, a, p); if (z !== 1 || p.r) g.adjust(from, edge(look, a).multiplyScalar(.9), (p.r || 0) * s, z); if (p.t === 'eye' || p.t === 'stalk') eyes.push({ p: partAnchor(look, p, s), s: (p.t === 'eye' ? .26 : .22) * z }); if (p.t === 'jaw' || p.t === 'beak') mouths.push({ a, r: (p.r || 0) * s, z: 1, size: z, beak: p.t === 'beak' }); } });
   } else {
     const tails = look.tails || 0, sp = look.spikes || 0, cil = look.cilia || 0, fins = look.fins || 0;
     for (let k = 0; k < tails; k++) BUILD.flagellum(g, look, Math.PI + (tails > 1 ? (k / (tails - 1) - .5) * (tails > 4 ? 2 : .85) : 0), k, tails > 4 ? 1.5 : 1.55, tails > 4 ? .07 : .12);

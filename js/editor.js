@@ -1,14 +1,15 @@
 // The cell editor: a rotatable 3D cell, a shelf of parts, body and colour controls, live statistics.
 import * as THREE from '../vendor/three.module.min.js';
-import { PARTS, SLOTS, SWATCHES, PATTERNS, SPECIES, cellStats, slotsUsed, single, sides, costOf, worth, sizeOf, grown, SIZES } from './data.js';
+import { PARTS, SLOTS, SWATCHES, PATTERNS, SPECIES, cellStats, slotsUsed, single, sides, costOf, worth, sizeOf, grown, SIZES, ZONES, ABILITIES, abilityKeys } from './data.js';
 import { CellModel, partAnchor, bodyPoint, edge } from './cell.js';
 
 const $ = s => document.querySelector(s), copy = c => ({ ...c, parts: c.parts.map(p => ({ ...p })) });
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const low = s => s[0].toLowerCase() + s.slice(1);
 const TABS = ['Mouths', 'Movement', 'Defence', 'Abilities', 'Senses', 'Body', 'Colour'];
-const VIEW = { flagellum: { x: .65, y: 0, d: 4.6 }, cilia: { x: -.2, y: 0, d: 2.4 }, jaw: { x: -.15, y: -.16, d: 2.6 }, filter: { x: -.2, y: -.16, d: 2 }, proboscis: { x: .1, y: -.16, d: 2.9 }, plate: { x: -.32, y: -.16, d: 2.8 }, eye: { x: -.3, y: -.16, d: 1.6 }, stalk: { x: -.45, y: -.16, d: 2.6 }, zap: { x: -.05, y: -.16, d: 2 }, toxin: { x: -.25, y: -.16, d: 1.8 }, spike: { x: -.05, y: -.16, d: 2.2 }, jet: { x: -.15, y: -.16, d: 2.6 }, beak: { x: -.05, y: -.16, d: 2.4 }, horn: { x: -.05, y: -.16, d: 2.7 }, fin: { x: -.1, y: -.1, d: 2.9 }, feeler: { x: .15, y: -.05, d: 3.6 }, lamp: { x: 0, y: -.16, d: 2.1 } };
+const VIEW = { flagellum: { x: .65, y: 0, d: 4.6 }, cilia: { x: -.2, y: 0, d: 2.4 }, jaw: { x: -.15, y: -.16, d: 2.6 }, filter: { x: -.2, y: -.16, d: 2 }, proboscis: { x: .1, y: -.16, d: 2.9 }, plate: { x: -.32, y: -.16, d: 2.8 }, eye: { x: -.3, y: -.16, d: 1.6 }, stalk: { x: -.45, y: -.16, d: 2.6 }, zap: { x: -.05, y: -.16, d: 2 }, toxin: { x: -.25, y: -.16, d: 1.8 }, spike: { x: -.05, y: -.16, d: 2.2 }, jet: { x: -.15, y: -.16, d: 2.6 }, beak: { x: -.05, y: -.16, d: 2.4 }, horn: { x: -.05, y: -.16, d: 2.7 }, fin: { x: -.1, y: -.1, d: 2.9 }, feeler: { x: .15, y: -.05, d: 3.6 }, lamp: { x: 0, y: -.16, d: 2.1 }, whirl: { x: .02, y: -.16, d: 2.9 }, skirt: { x: -.75, y: 0, d: 5.4 }, quill: { x: -.05, y: 0, d: 3.6 }, decoy: { x: .3, y: -.12, d: 3.7 }, plume: { x: .15, y: .02, d: 3.3 }, whisker: { x: 0, y: 0, d: 4 } };
 // how far each part sticks out, so that it can be grabbed anywhere along its length
-const REACH = { flagellum: 1.5, proboscis: .75, feeler: 1.05, fin: .6, spike: .5, horn: .55, jet: .4, zap: .5, jaw: .45, beak: .5, lamp: .45, stalk: .25, filter: .3, cilia: .25, toxin: .2, plate: .1, eye: 0 };
+const REACH = { flagellum: 1.5, proboscis: .75, feeler: 1.05, fin: .6, spike: .5, horn: .55, jet: .4, zap: .5, jaw: .45, beak: .5, lamp: .45, stalk: .25, filter: .3, cilia: .25, toxin: .2, plate: .1, eye: 0, whirl: .55, skirt: .15, quill: .4, decoy: 1.15, plume: .95, whisker: .85 };
 const SIZE = [.65, 1.45], TURN = .8, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 const DEF = { fw: 1, mw: 1, bw: 1, ps: 1, pc: .75 };
@@ -48,11 +49,11 @@ export class Editor {
   add(t, a) { if (!this.can(t)) return -1; this.save(); if (a == null) { a = PARTS[t].at; for (let k = 1; k < 12 && this.cell.parts.some(p => Math.abs(p.a - a) < .26); k++) a = Math.max(0, Math.min(Math.PI, PARTS[t].at + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .3));  } this.dna -= PARTS[t].cost; const p = { t, a }; this.put(p, a); this.cell.parts.push(p); this.sel = this.cell.parts.length - 1; this.changed(); this.model.kick(4); this.sound.play('place'); return this.sel; }
   remove(i) { const p = this.cell.parts[i]; if (!p) return; this.save(); this.dna += worth(p); this.cell.parts.splice(i, 1); this.sel = -1; this.changed(); this.model.kick(-4); this.sound.play('remove'); }
   changed(first) {
-    if (!first) this.model.rebuild(copy(this.cell)); $('#eddna').textContent = this.dna; $('#edslots').textContent = `${slotsUsed(this.cell)} of ${this.slots} parts`; $('#undo').disabled = !this.past.length; $('#redo').disabled = !this.next.length; this.stats();
+    if (!first) this.model.rebuild(copy(this.cell)); $('#eddna').textContent = this.dna; $('#edslots').textContent = `${slotsUsed(this.cell)} of ${this.slots} parts`; $('#undo').disabled = !this.past.length; $('#redo').disabled = !this.next.length; this.stats(); if (this.tab === 'Abilities' && this.keys?.isConnected) this.drawKeys();
     document.querySelectorAll('#shelf .part').forEach(b => b.classList.toggle('poor', PARTS[b.dataset.p].cost > this.dna)); const s = this.cell.parts[this.sel]; $('#picked').hidden = !s; $('#edhelp').hidden = !!s || this.colour; if (s) { $('#picked > span').textContent = `${PARTS[s.t].name}${sides(s).length > 1 ? ' pair' : ''}${s.g ? `, strength ${s.g}` : ''}`; $('#picked > span').title = s.n ? 'Inherited, so it sells for half' : ''; $('#psize').value = s.s || 1; $('#pturn').value = s.r || 0; $('#solo').hidden = single(s); $('#solo').textContent = s.solo ? 'Make a pair' : 'One side only'; $('#removepart').textContent = `Sell, +${worth(s)}`; }
   }
   stats() {
-    const now = cellStats(this.cell), was = cellStats(this.run.cell), rows = [['Speed', s => (s.speed - 3) / 4.5], ['Agility', s => (s.turn * s.accel - 6) / 60], ['Health', s => s.tough / 3.2], ['Attack', s => s.power * .4 + s.spikes * .06 + s.toxin * .1 + s.zap * .14], ['Defence', s => s.plates * .17 + s.spikes * .05], ['Sight', s => (s.view - .75) / .75]];
+    const now = cellStats(this.cell), was = cellStats(this.run.cell), rows = [['Speed', s => (s.speed - 3) / 4.5], ['Agility', s => (s.turn * s.accel - 6) / 60], ['Health', s => s.tough / 3.2], ['Attack', s => s.power * .4 + s.spikes * .06 + s.toxin * .1 + s.zap * .14 + s.plume * .06], ['Defence', s => s.plates * .17 + s.spikes * .05 + s.quill * .09 + s.decoy * .09], ['Sight', s => (s.view - .75) / .75 + s.whisker * .06]];
     const box = $('#stats'); box.replaceChildren(...rows.map(([n, f]) => { const r = el('div', 'stat'), v = Math.max(.03, Math.min(1, f(now))), o = Math.max(.03, Math.min(1, f(was))); r.append(el('span', '', n)); const b = el('i'); b.style.setProperty('--v', v); b.style.setProperty('--o', o); r.append(b, el('em', v > o + .005 ? 'up' : v < o - .005 ? 'down' : '', v > o + .005 ? '▲' : v < o - .005 ? '▼' : '')); return r; }));
     $('#diet').textContent = now.plant && now.meat ? 'Eats algae and meat' : now.meat ? 'Eats meat' : now.plant ? 'Eats algae' : 'Cannot eat anything';
   }
@@ -69,10 +70,18 @@ export class Editor {
         const any = el('label', 'dot any'), i = el('input'); i.type = 'color'; i.value = this.cell[k] || this.cell.b; i.setAttribute('aria-label', `${n}, any colour`); i.onfocus = () => { i.held = false; }; i.oninput = () => { if (!i.held) { i.held = true; this.save(); } this.cell[k] = i.value; this.changed(); }; any.append(i); w.append(any); return w; };
       const w = el('div', 'sw pats'); w.append(el('h3', '', 'Pattern')); for (const [n, v] of PATTERNS) { const b = el('button', 'pat', n); b.setAttribute('aria-pressed', this.cell.pat === v); b.onclick = () => { this.save(); this.cell.pat = v; this.changed(); this.shelf(); this.sound.play('place'); }; w.append(b); } box.append(row('Main colour', 'a'), row('Second colour', 'b'), row('Parts colour', 'c'), w, sl('Pattern size', 'ps', .5, 2, .05), sl('Pattern strength', 'pc', .1, 1.2, .05), this.lucky(true)); return;
     }
+    if (this.tab === 'Abilities') { this.keys = el('div', 'sw keys'); box.append(this.keys); this.drawKeys(); }
     for (const [k, p] of Object.entries(PARTS)) if (p.group === this.tab) {
-      const have = this.run.unlocked.includes(k), b = el('button', 'part' + (have ? '' : ' locked')); b.dataset.p = k; b.append(this.thumb(k), el('strong', '', have ? p.name : 'Undiscovered'), el('span', '', have ? p.text : `Crack open a meteor, or beat a ${SPECIES[p.from].name}.`)); if (have) b.append(el('em', '', `${p.cost} DNA`)); b.disabled = !have;
+      const have = this.run.unlocked.includes(k), b = el('button', 'part' + (have ? '' : ' locked')); b.dataset.p = k; b.append(this.thumb(k), el('strong', '', have ? p.name : 'Undiscovered'), el('span', '', have ? p.text : p.zone ? `Crack open a meteor in the ${low(ZONES[p.zone].name)}.` : `Crack open a meteor, or beat a ${SPECIES[p.from].name}.`)); if (have) b.append(el('em', '', `${p.cost} DNA`)); b.disabled = !have;
       b.addEventListener('pointerdown', e => { if (e.button === 0) this.drag = { t: k, id: e.pointerId, x: e.clientX, y: e.clientY, from: 'shelf' }; }); b.onclick = () => { if (this.skipClick) { this.skipClick = false; return; } this.add(k); }; b.classList.toggle('poor', p.cost > this.dna); box.append(b);
     }
+  }
+
+  // a cell can use two abilities, one on each key. With only one there is nothing to choose
+  drawKeys() {
+    const box = this.keys, own = Object.keys(ABILITIES).filter(t => this.cell.parts.some(p => p.t === t)), at = abilityKeys(this.cell); box.replaceChildren(); if (!own.length) { box.append(el('p', 'note', 'Abilities go on the E and Q keys. You can use two at a time.')); return; }
+    ['E', 'Q'].forEach((key, i) => { const row = el('div', 'keyrow'); row.append(el('kbd', '', key)); for (const t of own) { const b = el('button', 'pat', ABILITIES[t]); b.dataset.key = key + t; b.setAttribute('aria-pressed', at[i] === t); b.setAttribute('aria-label', `${PARTS[t].name} on ${key}`); b.onclick = () => { if (at[i] === t) return; this.save(); const now = [...at]; if (now[1 - i] === t) now[1 - i] = at[i]; now[i] = t; this.cell.keys = now; this.drawKeys(); this.changed(); this.sound.play('click'); }; row.append(b); } box.append(row); });
+    if (own.length > 2) box.append(el('p', 'note', 'Only two can be used at a time.'));
   }
 
   /* ---------- turning and dragging ----------

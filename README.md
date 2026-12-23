@@ -20,7 +20,8 @@ Then open http://localhost:8000.
 | Change your colours, at your reef | C |
 | Expand the reef, or offer a gift | G |
 | Rally mates | R |
-| Poison, shock | E, Q (once your cell has the parts) |
+| Use an ability, such as poison, shock or scent | E, Q. You choose which goes where in the creator |
+| Swim without turning, with a Ripple skirt | Hold X or the right mouse button |
 | Pause | Esc |
 
 The game follows whichever you used last, the keys or the mouse. To lock it to one, use Steering in the settings.
@@ -42,6 +43,8 @@ Progress is saved in the browser.
 | `js/data.js` | Species, parts, growth stages, places, rivals and the ending text. Most tuning happens here. |
 | `js/game.js` | The simulation: survival, fighting, behaviour, reefs and raids |
 | `js/cell.js` | Builds and animates every cell |
+| `js/powers.js` | What the newer parts do: Whirl crown, Ripple skirt, Hinged quills, Breakaway tail, Scent plume and Ripple whiskers |
+| `js/models.js` | The shapes of those parts |
 | `js/world.js` | Water, lighting, particles, reefs and camera |
 | `js/coral.js` | Where the coral of each reef stands, what makes it solid, and how cells find their way round it |
 | `js/family.js` | Generations: how traits are inherited, how mutations happen, and the odds |

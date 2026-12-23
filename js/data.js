@@ -124,13 +124,27 @@ export const PARTS = {
   spike: { name: 'Spike', group: 'Defence', cost: 15, at: 1.9, text: 'Hurts what touches it and stops bites there.', more: 'Covers more of the body and hurts more.' },
   plate: { name: 'Shell plate', group: 'Defence', cost: 25, at: 2.2, text: 'Blocks hits on its side until it cracks. It grows back.', more: 'Covers more of the body.', from: 'thornback' },
   horn: { name: 'Ram horn', group: 'Defence', cost: 35, at: 0, text: 'Dash into things to hit much harder.', more: 'Rams harder and covers more.', from: 'ramhorn' },
-  toxin: { name: 'Toxin sac', group: 'Abilities', cost: 35, at: 2.45, text: 'Press E to release poison.', more: 'Bigger, stronger poison clouds.', from: 'veil' },
-  zap: { name: 'Shock organ', group: 'Abilities', cost: 45, at: 1.2, text: 'Press Q to stun everything nearby.', more: 'Shocks harder and reaches further.', from: 'ironbloom' },
+  toxin: { name: 'Toxin sac', group: 'Abilities', cost: 35, at: 2.45, text: 'Releases a cloud of poison.', more: 'Bigger, stronger poison clouds.', from: 'veil' },
+  zap: { name: 'Shock organ', group: 'Abilities', cost: 45, at: 1.2, text: 'Stuns everything nearby.', more: 'Shocks harder and reaches further.', from: 'ironbloom' },
   eye: { name: 'Round eye', group: 'Senses', cost: 10, at: .75, text: 'See further.', more: 'Sees further.' },
   stalk: { name: 'Stalk eye', group: 'Senses', cost: 25, at: .9, text: 'See much further.', more: 'Sees further.', from: 'mantle' },
   feeler: { name: 'Feelers', group: 'Senses', cost: 20, at: .5, text: 'Show weak spots from further away.', more: 'Shows weak spots from further away.', from: 'splitter' },
   lamp: { name: 'Lamp', group: 'Senses', cost: 30, at: 1.2, text: 'Lights your way in the dark.', more: 'Lights more of the dark.', from: 'glimmer' },
+  // What these do is in js/powers.js and how they look is in js/models.js. To drop one, delete its line here: saves that used it lose the part and carry on.
+  whirl: { name: 'Whirl crown', group: 'Mouths', cost: 30, at: 0, text: 'Eats algae and pulls it towards you. Pulls poison in too.', more: 'Pulls from further away.', from: 'mote' },
+  skirt: { name: 'Ripple skirt', group: 'Movement', cost: 35, at: 1.5, text: 'Hold X or the right mouse button to swim any way without turning. Its sides are soft.', more: 'Swims sideways faster.', zone: 'shallows' },
+  quill: { name: 'Hinged quills', group: 'Defence', cost: 35, at: 2, text: 'Lie flat until you are bitten there, then spring up as spikes.', more: 'Stay up for longer and cover more.', from: 'needler' },
+  decoy: { name: 'Breakaway tail', group: 'Defence', cost: 30, at: 3.1416, text: 'A false head that hunters go for. It snaps off and keeps them busy, then grows back.', more: 'Grows back sooner.', zone: 'open' },
+  plume: { name: 'Scent plume', group: 'Abilities', cost: 35, at: .85, text: 'Draws small cells to you. Hunters smell it too.', more: 'The scent carries further.', from: 'lantern' },
+  whisker: { name: 'Ripple whiskers', group: 'Senses', cost: 25, at: 1, text: 'Feel cells moving beyond the edge of the screen, but not ones lying still.', more: 'Feel cells from further away.', from: 'colossus' },
 };
+// abilities are used with a key each, E and Q, so a cell can use two at a time. The words go on the buttons
+export const ABILITIES = { toxin: 'Poison', zap: 'Shock', plume: 'Scent' };
+// which ability is on E and which on Q. The player's choice comes first (cell.keys), and any key left over is filled in
+export function abilityKeys(cell) {
+  const own = Object.keys(ABILITIES).filter(t => cell.parts.some(p => p.t === t)), keys = [0, 1].map(i => own.includes(cell.keys?.[i]) ? cell.keys[i] : null); if (keys[0] === keys[1]) keys[1] = null;
+  ['toxin', 'zap'].forEach((t, i) => { if (!keys[i] && own.includes(t) && !keys.includes(t)) keys[i] = t; }); for (const t of own) if (!keys.includes(t) && keys.includes(null)) keys[keys.indexOf(null)] = t; return keys;
+}
 export const START_PARTS = ['filter', 'jaw', 'flagellum', 'spike', 'eye'];
 export const SWATCHES = ['#eaf77a', '#8fe04c', '#2fa866', '#7ff0d4', '#7fd4ff', '#3d7bff', '#6a4fd8', '#c79bff', '#ff8fd0', '#ef4a4a', '#ff8a4c', '#ffd25e', '#fff4dc', '#3a2a55'];
 export const PATTERNS = [['Plain', 0], ['Spots', 1], ['Stripes', 2], ['Rings', 3], ['Fade', 4], ['Speckles', 5], ['Swirl', 6], ['Tiger', 7]];
@@ -147,10 +161,11 @@ export const MAXG = 3, STEP = .15, grown = p => 1 + STEP * (p.g || 0), sizeOf = 
 export const SIZES = { len: [.85, 1.75], wide: [.7, 1.4] };   // how far a body can be stretched
 export const slotsUsed = c => c.parts.length;
 
+export const FLAT = 1e9;   // armour that is not there until something raises it
 // where a cell is protected, as angles around its body (0 is the front). Anything not covered is a weak spot.
 export function armourOf(look) {
   const out = [], add = (k, a, w) => out.push({ k, a, w, hp: 3, t: 0 }), both = (k, a, w) => { add(k, a, w); if (a > .01 && a < 3.13) add(k, -a, w); };
-  if (look.parts) { for (const p of look.parts) { const z = sizeOf(p); if (p.t === 'spike' || p.t === 'horn') sides(p).forEach(q => add('spike', p.a * q, .24 + .08 * z)); if (p.t === 'plate') sides(p).forEach(q => add('plate', p.a * q, .46 * z)); } return out; }
+  if (look.parts) { for (const p of look.parts) { const z = sizeOf(p); if (p.t === 'spike' || p.t === 'horn') sides(p).forEach(q => add('spike', p.a * q, .24 + .08 * z)); if (p.t === 'plate') sides(p).forEach(q => add('plate', p.a * q, .46 * z)); if (p.t === 'quill') sides(p).forEach(q => out.push({ k: 'spike', a: p.a * q, w: .5 + .1 * z, hp: 3, t: FLAT, part: p, side: q })); if (p.t === 'decoy') sides(p).forEach(q => out.push({ k: 'decoy', a: p.a * q, w: .3 + .12 * z, hp: 1, t: 0, part: p, side: q })); } return out; }
   const n = look.spikes || 0; for (let k = 0; k < n; k++) add('spike', angleIn(.75 + (k + .5) / n * (Math.PI * 2 - 1.5)), .3); for (const a of look.plates || []) both('plate', a, .46); if (look.horns) add('spike', 0, .3); if (look.tails > 4) add('spike', Math.PI, 1.1); return out;
 }
 const angleIn = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -162,8 +177,8 @@ export function cellStats(c) {
   const s = { speed: 4.2 * (1 + .24 * Math.pow(push, .75)) * (1 + slim * .22) * (1 - wide * .3) * Math.max(.8, 1 - .035 * bulk) * Math.pow(.96, plates), turn: 5 * (1 + .3 * Math.pow(n('cilia'), .7)) * (1 - slim * .35), accel: 3.2 * (1 + .28 * Math.pow(n('cilia'), .7)),
     tough: 1.75 * (1 - slim * .3) * (1 + wide * .4) * (1 + .1 * plates), view: Math.min(1.5, .9 + .065 * n('eye') + .13 * n('stalk')), dashCost: 26 * Math.pow(.72, Math.min(2, n('jet'))), dashPow: 2.5 + .45 * Math.min(2, n('jet')), toxin: n('toxin'), zap: n('zap'), spikes: n('spike'), plates };
   // the best mouth of each kind decides how much stronger bites and meals are
-  const best = (...t) => Math.max(1, ...c.parts.filter(p => t.includes(p.t)).map(grown)); s.graze = best('filter', 'proboscis'); s.sharp = best('spike', 'horn');
-  s.plant = n('filter') + n('proboscis') > 0; s.meat = n('jaw') + n('proboscis') + n('beak') > 0; s.fins = n('fin'); s.horn = n('horn'); s.feelers = n('feeler'); s.lamp = n('lamp'); s.power = (n('jaw') + n('beak') ? 1 + .25 * Math.min(2, n('jaw') + n('beak') - 1) : 0) || (n('proboscis') ? .5 : 0); s.power *= best('jaw', 'beak', 'proboscis');
+  const best = (...t) => Math.max(1, ...c.parts.filter(p => t.includes(p.t)).map(grown)); s.graze = best('filter', 'proboscis', 'whirl'); s.sharp = best('spike', 'horn');
+  s.plant = n('filter') + n('proboscis') + n('whirl') > 0; for (const t of ['whirl', 'skirt', 'quill', 'decoy', 'plume', 'whisker']) s[t] = n(t); s.meat = n('jaw') + n('proboscis') + n('beak') > 0; s.fins = n('fin'); s.horn = n('horn'); s.feelers = n('feeler'); s.lamp = n('lamp'); s.power = (n('jaw') + n('beak') ? 1 + .25 * Math.min(2, n('jaw') + n('beak') - 1) : 0) || (n('proboscis') ? .5 : 0); s.power *= best('jaw', 'beak', 'proboscis');
   return s;
 }
 
@@ -184,8 +199,15 @@ export function upgradeSave(s) {
   // saves from before generations: each shape the cell once had becomes an ancestor
   if (!Array.isArray(s.tree) || !s.tree.length) { const now = { stage: s.stage, diet: s.diet, cell: JSON.parse(JSON.stringify(s.cell)) }, old = Array.isArray(s.forms) ? s.forms.filter(f => Array.isArray(f?.cell?.parts)) : []; old[Math.max(0, old.length - 1)] = now; s.tree = old.map((f, i) => ({ gen: i + 1, stage: f.stage, diet: f.diet, cell: f.cell })); }
   delete s.forms; const kin = freshFamily(); for (const k in kin) if (s[k] == null || Array.isArray(s[k]) !== Array.isArray(kin[k])) s[k] = kin[k]; s.traits = s.traits.filter(p => PARTS[p?.t]);
-  if (!Array.isArray(s.cell.parts) || s.cell.parts.some(p => !PARTS[p.t] || !isFinite(p.a)) || !Array.isArray(s.unlocked)) return null;
-  return s;
+  if (!Array.isArray(s.cell.parts) || s.cell.parts.some(p => !isFinite(p.a)) || !Array.isArray(s.unlocked)) return null;
+  return forget(s) ? s : null;
+}
+// takes parts that are no longer in the game out of a save, so that dropping a part never costs anyone their game
+function forget(s) {
+  const known = p => !!PARTS[p?.t], gene = g => !!g && (g.k === 'shape' || known(g)); s.cell.parts = s.cell.parts.filter(known); if (!s.cell.parts.length) return false;
+  for (const c of [s.cell, s.base, s.elder, ...s.tree.map(f => f.cell)]) if (Array.isArray(c?.parts)) { c.parts = c.parts.filter(known); if (!c.parts.some(p => PARTS[p.t].group === 'Mouths')) c.parts.push({ t: s.diet === 'meat' ? 'jaw' : 'filter', a: 0 }); }
+  s.unlocked = s.unlocked.filter(t => PARTS[t]); s.dormant = s.dormant.filter(known); s.kin = s.kin.filter(q => gene(q.gene)); if (s.clutch && ![s.clutch.you, s.clutch.mate, s.clutch.egg || s.clutch.you].every(gene)) s.clutch = null;
+  return true;
 }
 
 // how harsh the water is
