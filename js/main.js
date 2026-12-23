@@ -39,7 +39,7 @@ const heard = o => o && isFinite(o.x) ? { pan: (o.x - world.focus.x) / world.hal
 const floating = (x, y, text, cls) => { const p = world.toScreen(x, y), e = document.createElement('b'); e.className = 'float ' + cls; e.textContent = text; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; $('#marks').append(e); setTimeout(() => e.remove(), 1100); };
 const events = {
   eat(p) { sound.play('eat', heard({ ...p, r: 0 })); bump('#dna'); if (hintAt === 1) hint(2); },
-  bite(o) { sound.play('bite', heard(o)); }, ouch() { sound.play('ouch'); }, pop(o) { sound.play('pop', heard(o)); }, tired() { sound.play('tired'); bump('#energy'); },
+  bite(o) { sound.play('bite', heard(o)); if (o.r > game.player.r * .5) stir(.35); }, ouch() { sound.play('ouch'); stir(.5); }, pop(o) { sound.play('pop', heard(o)); }, tired() { sound.play('tired'); bump('#energy'); },
   dash() { sound.play('dash'); if (hintAt === 2) hint(3); },
   hit() { const e = $('#hurt'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); if (!settings.shake) world.shake = 0; },
   kill(k) { bump('#dna'); floating(k.x, k.y, `+${k.g} DNA`, ''); },
@@ -62,7 +62,7 @@ const events = {
   event(kind) { toast({ bloom: 'Algae bloom', fall: 'Something big has died', herd: 'A herd is passing' }[kind], { bloom: 'A cloud of food has opened up nearby.', fall: 'Meat is scattered nearby.', herd: 'Follow them, or watch who does.' }[kind]); },
   poison() { warn('Poisoned water! Get out.'); }, leech() { warn('A leech has latched on. Dash to shake it off.'); }, tend() { sound.play('tend'); }, buzz() { sound.play('zap'); },
   crack() { sound.play('crack'); }, block() { sound.play('block'); },
-  clash(c) { // tell the player why a hit did or did not count
+  clash(c) { stir(.25); // tell the player why a hit did or did not count
     const t = { spikes: 'Clash!', pricked: c.mine ? 'Spikes!' : '', shell: c.mine ? 'Shell' : 'Blocked', cracked: c.mine ? 'Shell cracked!' : 'Your shell cracked!', weak: 'Weak spot!' }[c.kind]; if (c.kind !== 'weak') sound.play(c.kind === 'cracked' ? 'crack' : 'block', heard(c)); if (t) floating(c.x, c.y, t, c.kind);
     if (c.mine && c.kind !== 'weak' && c.kind !== 'cracked' && !game.run.armourTip) { game.run.armourTip = true; toast('That side is protected', 'Swim round and hit the pink glowing weak spot.'); }
   },
@@ -181,11 +181,14 @@ for (const k of ['sfx', 'music']) { const e = $('#s-' + k); e.value = settings[k
 /* ---------- main loop ---------- */
 // tell the music where we are and how much danger there is
 let chased = 0, growlT = 0;
+// how much of a fight this is: blows raise it, and it cools once they stop. The music follows it.
+let fight = 0, blowT = 0; const stir = n => { fight = Math.min(1, fight + n); blowT = 2.5; };
 function tune(dt) {
   const P = game.player, T = mode === 'play' ? game.threats() : [], near = T.reduce((m, c) => Math.max(m, Math.min(1, 1.5 - Math.hypot(c.x - P.x, c.y - P.y) / (P.r * 11))), 0); growlT -= dt;
   if (T.length > chased && growlT < 0 && T.some(c => c.r > P.r * .9)) { growlT = 5; sound.play('growl', heard(T.reduce((a, b) => b.r > a.r ? b : a))); } chased = T.length;
+  if (mode !== 'play' && mode !== 'pause') fight = 0; else if (mode === 'play' && (blowT -= dt) < 0) fight = Math.max(0, fight - dt / 4);
   const shore = mode === 'finale' || mode === 'win' || (mode === 'play' && !!world.shore);
-  sound.mood({ theme: mode === 'edit' ? 'editor' : shore ? 'shore' : mode === 'menu' ? 'open' : game.zone, stage: mode === 'menu' ? 1 : mode === 'finale' || mode === 'win' ? 4 : game.stage, danger: mode !== 'play' ? 0 : Math.max(near, game.raid?.here ? .7 : 0, P && P.hp < P.max * .3 ? .5 : 0), quiet: mode === 'pause' || mode === 'dead' ? 1 : 0, swim: mode === 'play' && P ? Math.min(1, P.effort * .8) : 0 });
+  sound.mood({ theme: mode === 'edit' ? 'editor' : shore ? 'shore' : mode === 'menu' ? 'open' : game.zone, stage: mode === 'menu' ? 1 : mode === 'finale' || mode === 'win' ? 4 : game.stage, danger: mode !== 'play' ? 0 : Math.max(near, game.raid?.here ? .7 : 0, P && P.hp < P.max * .3 ? .5 : 0), fight: mode === 'play' ? Math.max(fight, game.raid?.here ? .8 : 0) : 0, quiet: mode === 'pause' || mode === 'dead' ? 1 : 0, swim: mode === 'play' && P ? Math.min(1, P.effort * .8) : 0 });
 }
 let raised = false; const sharp = world.ratio; let halted = false, last = 0, slow = 0, fast = 0, saveT = 0, drift = 0;
 function step(dt, draw = true) {
