@@ -123,6 +123,7 @@ export class Sound {
       ouch() { T.tone(190 * r, 55, .28, 'sawtooth', .22); T.puff(.3, 700, 160, .22); },
       dash() { T.tone(180, 520 * r, .2, 'triangle', .18); T.puff(.5, 380, 1500, .3); }, tired() { T.tone(160, 130, .12, 'triangle', .25); },
       pop() { T.tone(300 * r, 900 * r, .09, 'sine', .36); T.tone(140, 60, .2, 'sine', .4, .03); T.puff(.22, 900, 2400, .14); },
+      bump() { T.tone(130 * r, 60, .14, 'sine', .3); T.puff(.22, 700, 240, .12); },
       crack() { T.tone(520 * r, 90, .16, 'square', .16); T.puff(.5, 3200, 600, .16); T.tone(1500 * r, 700, .1, 'triangle', .2); }, block() { T.tone(900 * r, 500, .12, 'triangle', .3); T.tone(1370 * r, 1300, .2, 'sine', .12); },
       zap() { for (let i = 0; i < 6; i++) T.tone(1600 * Math.random() + 300, 120, .1, 'sawtooth', .13, i * .05); T.puff(.3, 5000, 900, .35); }, toxin() { for (let i = 0; i < 5; i++) T.tone(120 + i * 40, 320 + i * 60, .14, 'sine', .22, i * .06); T.puff(.35, 300, 1100, .6); },
       love() { chime([660 * r, 990 * r], .08, .3, 'sine', .16, 1.33); }, part() { chime([523, 659, 784, 1047, 1319], .08, .6); }, place() { T.tone(300 * r, 560 * r, .1, 'triangle', .32); T.puff(.16, 900, 1800, .05); }, remove() { T.tone(480 * r, 200, .12, 'triangle', .28); }, no() { T.tone(170, 140, .16, 'square', .12); },

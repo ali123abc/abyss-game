@@ -85,3 +85,47 @@ test('having young during a raid does not beat the raiders', async ({ game, page
   await page.evaluate(() => { const g = __game.game; g.emit('birth', null); }); await game.chooseYoung(); await page.click('#hatch'); expect(await game.mode()).toBe('play');
   expect(await count()).toBe(before); expect(await page.evaluate(() => [!!__game.game.raid, __game.game.run.brood])).toEqual([true, false]);
 });
+
+test('coral is solid: you slide round it without being hurt', async ({ game, page }) => {
+  await game.jump({ home: { level: 3, mates: 0, hp: 100 }, kin: [] });
+  const r = await page.evaluate(() => {
+    const G = __game, g = G.game, out = []; g.cells.filter(c => !c.player).forEach(c => g.vanish(c)); g.populate = () => {};
+    for (const bank of g.world.reef.plan) for (const dash of [false, true]) {   // swim straight at the middle of every bank
+      const P = g.player, h = g.homePos(), l = bank.lobes[1], x = h.x + l.x, y = h.y + l.y, d = Math.hypot(l.x, l.y), at = g.open(x - l.x / d * 5, y - l.y / d * 5, 1); P.x = at.x; P.y = at.y; P.vx = P.vy = 0; g.last.x = P.x; g.last.y = P.y; g.run.geo.x = P.x - h.x; g.run.geo.y = P.y - h.y;
+      P.hp = P.max; g.run.hunger = 100; g.run.energy = 100; let deep = 0; const a = Math.atan2(y - P.y, x - P.x); P.h = a;
+      for (let i = 0; i < 90; i++) { g.input.x = Math.cos(a); g.input.y = Math.sin(a); g.input.dash = dash && i === 20; G.step(1 / 30, false); for (const s of g.solid) deep = Math.max(deep, s.r + P.r * .85 - Math.hypot(P.x - s.x, P.y - s.y)); }
+      out.push({ deep, hurt: P.max - P.hp });
+    }
+    return out;
+  });
+  for (const o of r) { expect(o.deep).toBeLessThan(.1); expect(o.hurt).toBeLessThan(.01); }
+});
+test('every cell keeps out of the coral, and raiders still reach the heart', async ({ game, page }) => {
+  await game.jump({ stage: 2, home: { level: 3, mates: 1, hp: 100 } });
+  const r = await page.evaluate(() => {
+    const G = __game, g = G.game; g.run.rivals.emberjaw.mood = -60; g.raidT = .1; let deep = 0, low = 100;
+    for (let i = 0; i < 1800; i++) { g.run.hunger = 90; g.player.hp = g.player.max; g.player.safe = 5; G.step(1 / 30, false); if (G.mode !== 'play') break; low = Math.min(low, g.run.home.hp); for (const c of g.cells) if (!c.ai.on && c.age > 1) for (const s of g.coralFor(c)) deep = Math.max(deep, (s.r + c.r * .9 - Math.hypot(c.x - s.x, c.y - s.y)) / c.r); }
+    return { deep, low };
+  });
+  expect(r.deep).toBeLessThan(.15); expect(r.low).toBeLessThan(95);
+});
+
+test('home holds your own cells: wild ones stay out, and leave if they are inside', async ({ game, page }) => {
+  await game.jump({ stage: 3, home: { level: 4, mates: 7, hp: 100 } });
+  const r = await page.evaluate(() => {
+    const G = __game, g = G.game, count = k => { const h = g.homePos(), R = g.homeR(); return g.cells.filter(c => g.stranger(c) && c.ai.target !== g.player && Math.hypot(c.x - h.x, c.y - h.y) < R * k).length; }; g.visitT = 1e9; g.raidT = 1e9;
+    const h = g.homePos(); for (let i = 0; i < 6; i++) { const a = i * 1.05, p = g.open(h.x + Math.cos(a) * g.homeR() * .5, h.y + Math.sin(a) * g.homeR() * .5); g.addCell('pufflet', p.x, p.y); } const before = count(1);
+    let sum = 0, n = 0, edge = 0; for (let i = 0; i < 2700; i++) { g.run.hunger = 90; g.run.growth = 0; g.player.hp = g.player.max; G.step(1 / 30, false); if (i > 1200 && i % 30 === 0) { n++; sum += count(.95); edge += count(1.25); } }
+    return { before, inside: sum / n, edge: edge / n, mates: g.cells.filter(c => c.kin).length };
+  });
+  expect(r.before).toBe(6); expect(r.inside).toBeLessThan(1); expect(r.edge).toBeLessThan(7); expect(r.mates).toBe(7);
+});
+test('now and then a hostile visitor comes into your home, and goes again', async ({ game, page }) => {
+  await game.jump({ stage: 1, home: { level: 2, mates: 0, hp: 100 }, kin: [] });
+  const r = await page.evaluate(() => {
+    const G = __game, g = G.game; g.visitT = 1; g.raidT = 1e9; let who = null, came = false; const keep = () => { g.run.hunger = 90; g.run.growth = 0; g.player.hp = g.player.max; };
+    for (let i = 0; i < 1800 && !came; i++) { keep(); if (g.player.safe > 0) g.player.safe = 0; G.step(1 / 30, false); who = who || g.cells.find(c => c.visit > g.time); if (who && g.inHome(who.x, who.y)) came = true; }
+    g.visitT = 1e9; g.player.safe = 1e9; for (let i = 0; i < 2100; i++) { keep(); G.step(1 / 30, false); } return { came, name: who?.name, gone: !g.cells.includes(who) || !g.inHome(who.x, who.y) };
+  });
+  expect(r.name).toBeTruthy(); expect(r.came).toBe(true); expect(r.gone).toBe(true);
+});

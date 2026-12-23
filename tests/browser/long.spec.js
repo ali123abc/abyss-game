@@ -7,7 +7,7 @@ for (const diet of ['plant', 'meat']) test(`eight minutes of play as a ${diet} e
     const { STAGE_R, HOME } = await import(new URL('js/data.js', location.href)), G = __game, g = G.game, out = { zones: [], bad: [], deaths: 0, eaten: 0, most: 0 }, bad = t => { if (!out.bad.includes(t)) out.bad.push(t); };
     const places = [[3, 0], [0, 110], [-110, 0], [0, -110], [110, 0]];
     for (let n = 0; n < 10; n++) {
-      const stage = n % 5, [x, y] = places[(n + Math.floor(n / 5)) % 5]; G.play({ ...G.newRun(diet), taught: true, stage, geo: { x, y }, home: { level: Math.min(5, stage + 1), mates: HOME.mates[stage], hp: 100 } });
+      const stage = n % 5, [x, y] = places[(n + Math.floor(n / 5)) % 5]; G.play({ ...G.settledRun(diet), taught: true, stage, geo: { x, y }, home: { level: Math.min(5, stage + 1), mates: HOME.mates[stage], hp: 100 } });
       for (let i = 0; i < 48 * 30; i++) {
         const P = g.player; if (P && i % 10 === 0) { // head for the nearest thing it can eat
           let best = 1e9, T = null; for (const q of g.pellets) if (q.kind === 'plant' ? P.plant : P.meat) { const d = Math.hypot(q.x - P.x, q.y - P.y); if (d < best) { best = d; T = q; } } if (P.power) for (const c of g.cells) if (c !== P && !c.kin && c.r < P.r) { const d = Math.hypot(c.x - P.x, c.y - P.y); if (d < best) { best = d; T = c; } }

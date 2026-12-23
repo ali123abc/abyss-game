@@ -2,7 +2,7 @@ import { open } from './shot.mjs';
 const { b, p } = await open(900, 560); await p.evaluate(() => __game.stop());
 for (const diet of ['plant', 'meat', 'meat', 'plant']) {
   const r = await p.evaluate(diet => { const G = __game, g = G.game, log = []; let t = 0, t0 = 0, dl = 0, minHunger = 100, worst = 0; const killers = {};
-    G.play(G.newRun(diet)); const emit = g.emit; g.emit = (n, d) => { if (n === 'grow') { g._grow = 1; } else if (n === 'dead') { killers[d] = (killers[d] || 0) + 1; dl++; g._dead = 1; } else if (n === 'win') g._win = 1; };
+    G.play(G.settledRun(diet)); const emit = g.emit; g.emit = (n, d) => { if (n === 'grow') { g._grow = 1; } else if (n === 'dead') { killers[d] = (killers[d] || 0) + 1; dl++; g._dead = 1; } else if (n === 'win') g._win = 1; };
     g._win = 0; let h = 0; const c0 = performance.now(); let steps = 0;
     while (t < 2400 && !g._win) { t += 1 / 30; steps++; const P = g.player;
       if (P) { let tx = 0, ty = 0, best = 1e9, T = null; const V = G.world.half;

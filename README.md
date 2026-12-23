@@ -1,6 +1,6 @@
 # Abyss (working title: First Drop)
 
-A 3D evolution game that runs in the browser. You start as a speck in a tide pool, eat algae or meat, redesign your cell in a 3D editor, raise a family on a home reef, deal with four rival colonies, and finally swim for the shore.
+A 3D evolution game that runs in the browser. You start as a speck in a tide pool, eat algae or meat, claim an old reef as your first home, raise a family there, redesign your cell in a 3D editor, deal with four rival colonies, and finally swim for the shore.
 
 ## Playing it
 
@@ -27,6 +27,8 @@ The game follows whichever you used last, the keys or the mouse. To lock it to o
 
 Bites only count on soft spots, which pulse pink on nearby cells. Spikes hurt whoever bites them, and shell blocks hits until it cracks.
 
+You start alone. Once you have eaten a little, a faint light at the edge of the screen shows the way to an old, empty reef. Stay beside it for 20 seconds and its colour comes back: it is your first home, and two mates join you. Until then you can't have young, no one raids you, and dying puts you back where you began.
+
 You can have young twice in each growth stage: at half growth, and when fully grown. Swim up to a mate whose difference you like and call it. Three young hatch, you choose one, and then shape it in the creator. The gallery keeps your family tree.
 
 The two young you don't choose join your reef and need about a minute to grow up. Defend them: a hunter may come for them. Newborns copy mates that are still alive, so useful differences spread. A part your family has carried for three generations becomes a family trait that every mate has. When you die, a relative from the reef carries on.
@@ -41,6 +43,7 @@ Progress is saved in the browser.
 | `js/game.js` | The simulation: survival, fighting, behaviour, reefs and raids |
 | `js/cell.js` | Builds and animates every cell |
 | `js/world.js` | Water, lighting, particles, reefs and camera |
+| `js/coral.js` | Where the coral of each reef stands, what makes it solid, and how cells find their way round it |
 | `js/family.js` | Generations: how traits are inherited, how mutations happen, and the odds |
 | `js/birth.js` | The screen where you choose one of three young |
 | `js/editor.js` | The cell editor |

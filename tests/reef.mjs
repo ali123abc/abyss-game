@@ -1,7 +1,7 @@
 // Checks the living reef: newborns grow up and are hunted, differences spread, family traits settle, and relatives carry on.
 import { open, run } from './shot.mjs'; const { b, p } = await open(1280, 760); const ev = (f, a) => p.evaluate(f, a), S = async n => { await p.waitForTimeout(250); await p.screenshot({ path: `/tmp/r-${n}.png` }); }; let bad = 0;
 const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, x); };
-await ev(() => { const G = __game, g = G.game; G.stop(); window.log = []; const emit = g.emit; g.emit = (n, d) => { log.push(n); emit(n, d); }; G.settings.level = 'normal'; G.play({ ...G.newRun('meat'), stage: 1, dna: 200, growth: 45, brood: true, taught: true, home: { level: 3, mates: 4 }, geo: { x: 1, y: 0 } }); G.step(1 / 30, false); g.raidT = 1e9; });
+await ev(() => { const G = __game, g = G.game; G.stop(); window.log = []; const emit = g.emit; g.emit = (n, d) => { log.push(n); emit(n, d); }; G.settings.level = 'normal'; G.play({ ...G.settledRun('meat'), stage: 1, dna: 200, growth: 45, brood: true, taught: true, home: { level: 3, mates: 4 }, geo: { x: 1, y: 0 } }); G.step(1 / 30, false); g.raidT = 1e9; });
 const birth = pick => ev(async pick => { const F = await import('./js/family.js'), g = __game.game, R = g.run; const C = F.makeClutch(R, F.kinGene(R.cell, 9)); F.openEgg(R); return g.hatch(pick, F.youngFrom(R, C[pick])); }, pick);
 await birth('you'); await run(p, 1.5, 'G.game.player.safe = 9');
 let r = await ev(() => { const g = __game.game; return { up: g.run.kin.filter(q => q.up).length, body: g.cells.filter(c => c.young).map(c => +(c.r / c.full.r).toFixed(2)), elder: g.cells.filter(c => c.elder).length, suit: g.suitors().some(c => c.young) }; });

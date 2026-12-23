@@ -38,7 +38,7 @@ export class Player {
 
   /** Jump straight to a point in the game, with its own clock stopped so that only pass() moves time on. */
   async jump(changes = {}, diet = 'plant') {
-    await this.page.evaluate(([diet, changes]) => { const G = __game; G.stop(); G.play({ ...G.newRun(diet), taught: true, ...changes }); }, [diet, changes]);
+    await this.page.evaluate(([diet, changes]) => { const G = __game; G.stop(); G.play({ ...G.settledRun(diet), taught: true, ...changes }); }, [diet, changes]);
   }
   /** Let some game time go by, faster than real life, and draw the last moment. */
   pass(seconds) { return this.page.evaluate(s => { const n = Math.round(s * 30); for (let i = 0; i < n; i++) __game.step(1 / 30, i === n - 1); }, seconds); }
