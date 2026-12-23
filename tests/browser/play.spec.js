@@ -113,7 +113,7 @@ test('every cell keeps out of the coral, and raiders still reach the heart', asy
 test('home holds your own cells: wild ones stay out, and leave if they are inside', async ({ game, page }) => {
   const all = [];   // how many cells drift past outside is partly luck, so take the average of three tries
   for (let go = 0; go < 3; go++) {
-    await game.jump({ stage: 3, home: { level: 4, mates: 7, hp: 100 } });
+    await game.jump({ stage: 3, home: { level: 4, mates: 7, hp: 100 }, grounds: { shelf: { state: 'yours', keepers: [{ gene: null }] } } });
     const r = await page.evaluate(() => {
       const G = __game, g = G.game, count = k => { const h = g.homePos(), R = g.homeR(); return g.cells.filter(c => g.stranger(c) && c.ai.target !== g.player && Math.hypot(c.x - h.x, c.y - h.y) < R * k).length; }; g.visitT = 1e9; g.raidT = 1e9;
       const h = g.homePos(); for (let i = 0; i < 6; i++) { const a = i * 1.05, p = g.open(h.x + Math.cos(a) * g.homeR() * .5, h.y + Math.sin(a) * g.homeR() * .5); g.addCell('pufflet', p.x, p.y); } const before = count(1);

@@ -85,15 +85,28 @@ export const RIVALS = {
   nightglass: { name: 'Nightglass', note: 'Silent, armoured, and at home in the dark.', at: [-8, -116], mood: -30, line: '#8ab0ff', glow: '#7a9cff', coral: [['#3a4fc9', '#a8c4ff'], ['#6a3ac9', '#dcb8ff'], ['#1f8aa8', '#a0f4ff']],
     cell: { len: 1.5, taper: .12, lump: 0, freq: 6, a: '#8fa8ff', b: '#251a66', pat: 3, parts: P(['jaw', 0], ['flagellum', Math.PI], ['stalk', .8], ['plate', 1.4], ['spike', 2], ['plate', 2.2], ['zap', 1.1], ['flagellum', 2.7], ['spike', 1.7], ['cilia', 2.5]) } },
 };
-// Feeding grounds: places outside your home that a guardian holds until you beat it. guard = which creature it is, size = compared with your growth stage, tough = compared with an ordinary one of its kind.
-// Each one you hold gives room for one more mate, plus its own benefit (see `held` in game.js).
-export const GROUND = { level: 2, dna: 40, perStage: 15, heal: 40, room: 1, hear: 3 };   // reef size, DNA for winning, seconds for a guardian to heal fully once you leave, extra mates, and the reef level at which you hear about the grounds
+// Feeding grounds: places outside your home that somebody holds until you beat them. guard = the creature that holds it, or owner = the colony whose champion does.
+// algae and prey = how many mates of each kind of eater it feeds. What each benefit does is in grounds.js and game.js, wherever `held` is asked.
+// level = reef size, dna and perStage = reward for winning, heal = seconds for a guardian to heal fully, root = seconds to claim free ground, hear = the reef level at which you hear about the grounds,
+// size and tough = a guardian compared with your growth stage and its own kind, home = mates your home can feed, keepers = the most mates that can stay on one ground, finish = how many you need to reach the shore
+export const GROUND = { level: 2, dna: 40, perStage: 15, heal: 40, root: 8, hear: 3, size: 1.45, tough: 1.35, home: 5, keepers: 3, finish: 3 };
 export const GROUNDS = {
-  shelf: { name: 'Tide Shelf', at: [72, 118], guard: 'ramhorn', title: 'Old Ramhorn', tip: 'It charges in a straight line. Step aside, then strike while it is worn out.', gain: 'Your young now grow up twice as fast.', size: 1.45, tough: 1.35, line: '#ffe6a0', coral: [['#e8c47a', '#fff4d0'], ['#d99a6a', '#ffe0c0'], ['#8fcfc0', '#e0fff4']] },
-  tangle: { name: 'Weed Tangle', at: [-118, 66], guard: 'lurker', title: 'Giant Lurker', tip: 'It hides and lunges. Strike while it is worn out.', gain: 'Hunters now lose sight of you sooner.', size: 1.45, tough: 1.35, line: '#a8d878', coral: [['#4f8f4a', '#c8f09a'], ['#2f6d58', '#98d8b8'], ['#7a6b3a', '#d8c88a']] },
-  fall: { name: 'The Long Fall', at: [66, -118], guard: 'lantern', title: 'Great Lantern', tip: 'Its light looks like food. Strike while it is worn out.', gain: 'Sinking remains now bring you extra DNA.', size: 1.45, tough: 1.35, line: '#8fa0e0', coral: [['#4a5aa8', '#b0c0ff'], ['#5a4a90', '#d0b8f0'], ['#2f7a90', '#98e0f0']] },
+  shelf: { name: 'Tide Shelf', at: [72, 118], zone: 'shallows', algae: 3, prey: 2, open: true, guard: 'ramhorn', title: 'Old Ramhorn', tip: 'It charges in a straight line. Step aside, then strike while it is worn out.', gain: 'Your young grow up twice as fast.', risk: 'Open on all sides, so it is attacked more often.', line: '#ffe6a0', coral: [['#e8c47a', '#fff4d0'], ['#d99a6a', '#ffe0c0'], ['#8fcfc0', '#e0fff4']] },
+  meadow: { name: 'Sun Meadow', at: [-64, 118], zone: 'shallows', algae: 4, prey: 1, owner: 'sunspear', gain: 'The most algae in the sea.', risk: 'Suffers most when the light fades.', line: '#fff0a0', coral: [['#ffd84d', '#fff6c4'], ['#a6d94d', '#eaffb0'], ['#ffb03b', '#ffe9b0']] },
+  tangle: { name: 'Weed Tangle', at: [-118, 66], zone: 'forest', algae: 3, prey: 2, guard: 'lurker', title: 'Giant Lurker', tip: 'It hides and lunges. Strike while it is worn out.', gain: 'Hunters lose sight of you sooner.', risk: 'Lurkers hide nearby.', line: '#a8d878', coral: [['#4f8f4a', '#c8f09a'], ['#2f6d58', '#98d8b8'], ['#7a6b3a', '#d8c88a']] },
+  stone: { name: 'Stone Garden', at: [-118, -66], zone: 'forest', algae: 2, prey: 1, owner: 'thornweed', gain: 'Rocky shelter, with room for two more mates.', risk: 'Little food.', line: '#c8c8b0', coral: [['#8a8a7a', '#e0e0cc'], ['#6a7a6a', '#c0d8c0'], ['#9a8a6a', '#e8dcc0']] },
+  ember: { name: 'Ember Shelf', at: [118, 64], zone: 'vents', algae: 1, prey: 4, owner: 'emberjaw', gain: 'The most prey in the sea.', risk: 'Patches of poison nearby.', line: '#ff9a6a', coral: [['#c95a2a', '#ffc08a'], ['#8a2f2e', '#ff9a7a'], ['#e88a3a', '#ffe0a0']] },
+  chimneys: { name: 'Warm Chimneys', at: [118, -66], zone: 'vents', algae: 2, prey: 3, owner: 'emberjaw', gain: 'Stays warm when the sea turns cold.', risk: 'Suffers most when the vents erupt.', line: '#ffb08a', coral: [['#7a4a5a', '#e8b0b8'], ['#a85a3a', '#ffcaa0'], ['#5a3a4a', '#c890a8']] },
+  glimmer: { name: 'Glimmer Field', at: [-68, -118], zone: 'deep', algae: 2, prey: 2, owner: 'nightglass', gain: 'Glowing shoals light up the dark for you.', risk: 'Lanterns and Sparkeels hunt nearby.', line: '#7dffe0', coral: [['#1aa7a0', '#a8ffef'], ['#3a6fc9', '#a8d8ff'], ['#6a4ac9', '#d0c0ff']] },
+  fall: { name: 'The Long Fall', at: [66, -118], zone: 'deep', algae: 0, prey: 3, guard: 'lantern', title: 'Great Lantern', tip: 'Its light looks like food. Strike while it is worn out.', gain: 'Sinking remains bring you extra DNA.', risk: 'No algae at all.', line: '#8fa0e0', coral: [['#4a5aa8', '#b0c0ff'], ['#5a4a90', '#d0b8f0'], ['#2f7a90', '#98e0f0']] },
 };
-export const newGrounds = () => Object.fromEntries(Object.keys(GROUNDS).map(k => [k, { state: 'wild', hp: 1, met: false, keeper: null }]));
+const newGround = D => ({ state: D.owner ? 'rival' : 'wild', owner: D.owner || null, hp: 1, hold: 100, met: false, claim: 0, keepers: [] });
+export const newGrounds = () => Object.fromEntries(Object.keys(GROUNDS).map(k => [k, newGround(GROUNDS[k])]));
+// what a save remembers, with anything missing filled in
+export function loadGrounds(saved, rivals) {
+  const all = newGrounds(); for (const k in all) { const q = saved?.[k]; if (q && ['wild', 'rival', 'free', 'yours'].includes(q.state)) Object.assign(all[k], q); const g = all[k]; if (!Array.isArray(g.keepers)) g.keepers = []; if (g.keeper) g.keepers.push(g.keeper); delete g.keeper; if (g.state === 'rival' && (!rivals[g.owner] || rivals[g.owner].state === 'taken')) Object.assign(g, { state: 'free', owner: null }); }
+  return all;
+}
 export const HOSTILE = -20, ALLY = 60, giftCost = level => 30 + level * 15;
 export const newRivals = () => Object.fromEntries(Object.keys(RIVALS).map(k => [k, { level: k === 'sunspear' ? 1 : 2, guards: k === 'sunspear' ? 3 : 4, hp: 100, mood: RIVALS[k].mood, state: 'rival', met: false }]));
 export const standing = s => s.state === 'taken' ? 'yours' : s.mood >= ALLY ? 'allied' : s.mood <= HOSTILE ? 'hostile' : 'wary';

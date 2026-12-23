@@ -1,0 +1,51 @@
+// The big map: all the places in the drop, who holds them and what each one is worth. The game waits while it is open.
+import { RIVALS, GROUND, GROUNDS, HOME, SHORE, ZONES, standing } from './data.js';
+
+const NS = 'http://www.w3.org/2000/svg', $ = s => document.querySelector(s), SCALE = .325;
+const make = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const at = ([x, y]) => [50 + x * SCALE, 50 - y * SCALE];
+const PLACES = ['home', ...Object.keys(RIVALS), ...Object.keys(GROUNDS)];
+const mates = n => `${n} mate${n === 1 ? '' : 's'}`;
+
+/** What a place is to you: home, yours, allied, hostile, wary, wild, free, or unknown before you have seen it. */
+export function status(game, id) {
+  const R = game.run; if (id === 'home') return 'home'; if (RIVALS[id]) return R.rivals[id].met ? standing(R.rivals[id]) : 'unknown';
+  const q = R.grounds[id]; if (q.state === 'yours') return 'yours'; if (!q.met) return 'unknown'; return q.state === 'rival' ? standing(R.rivals[q.owner]) : q.state;
+}
+/** Everything the panel says about a place. */
+export function describe(game, id) {
+  const R = game.run, s = status(game, id), D = GROUNDS[id], q = R.grounds[id], under = game.raid?.at === id, lines = [];
+  if (id === 'home') return { title: 'Your home reef', state: under ? 'Under attack' : `Level ${R.home.level}, ${mates(R.home.mates)}`, lines: [['Food', `Feeds ${mates(GROUND.home)} of any kind`], ['Nesting room', `${mates(HOME.mates[R.home.level - 1])}`]] };
+  if (RIVALS[id]) return s === 'unknown' ? { title: 'Unknown', state: 'Not visited yet', lines: [['', 'Swim there to find out who lives here.']] } : { title: `${RIVALS[id].name} reef`, state: { yours: 'Your outpost', allied: 'Your ally', hostile: 'Hostile', wary: 'Wary of you' }[s], lines: s === 'yours' ? [['Benefit', 'Room for two more mates, and DNA']] : [['About them', RIVALS[id].note], ['Reef level', String(R.rivals[id].level)]] };
+  if (s === 'unknown') return { title: 'Unknown feeding ground', state: 'Not visited yet', lines: [['Region', ZONES[D.zone].name], ['', 'Swim there to see what it is worth.']] };
+  const n = game.worth(id), owner = RIVALS[q.owner]?.name; lines.push(['Food', `Algae for ${D.algae}, prey for ${D.prey}. ${s === 'allied' ? `Your ally shares enough for ${mates(Math.floor(n / 2))}` : `Feeds ${mates(n)} of your kind`}`], ['Benefit', D.gain], ['Catch', D.risk]);
+  if (s === 'yours') lines.push(['Looked after by', q.keepers.length ? mates(q.keepers.length) : 'Nobody yet']); else if (s === 'wild') lines.push(['Guardian', `${D.title}. ${D.tip}`]); else if (owner && s !== 'allied') lines.push(['Guardian', `The ${owner} champion`]);
+  return { title: D.name, state: under ? `Under attack by ${RIVALS[game.raid.id].name}` : { yours: 'Yours', wild: 'Held by a guardian', free: 'Nobody holds it. Swim in to claim it', allied: `Shared by your ally ${owner}`, hostile: `Held by ${owner}, who are hostile`, wary: `Held by ${owner}, who are wary of you` }[s], lines };
+}
+
+export class Atlas {
+  constructor() {
+    const svg = this.svg = $('#atlasmap'); this.marks = {}; this.pick = 'home';
+    for (const [k, d] of [['shallows', 'M50 50 0 0H100z'], ['vents', 'M50 50 100 0V100z'], ['deep', 'M50 50 100 100H0z'], ['forest', 'M50 50 0 100V0z']]) svg.append(make('path', { d, class: 'zone ' + k }));
+    svg.append(make('rect', { x: 26, y: 26, width: 48, height: 48, rx: 17, class: 'zone open' })); const [sx, sy] = at([SHORE.at[0], 138]); this.shore = make('text', { x: sx, y: sy, class: 'shore' }, 'The shore'); svg.append(this.shore);
+    for (const id of PLACES) {
+      const [x, y] = at(id === 'home' ? [0, 0] : (RIVALS[id] || GROUNDS[id]).at), g = make('g', { class: 'place', transform: `translate(${x} ${y})`, role: 'button', tabindex: 0 });
+      g.append(make('circle', { r: 7.5, class: 'touch' }), make('circle', { r: GROUNDS[id] ? 3.4 : 4.6, class: 'dot' }), make('text', { y: 1.5, class: 'sign' }), make('text', { y: 9, class: 'label' })); g.addEventListener('click', () => this.choose(id)); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); this.choose(id); } }); svg.append(g); this.marks[id] = g;
+    }
+    this.me = make('path', { d: 'M0-3.4 2.4 2.6 0 1.2-2.4 2.6z', class: 'me' }); svg.append(this.me);
+    $('#atlasgo').addEventListener('click', () => { const R = this.game.run; R.mark = R.mark === this.pick ? null : this.pick; this.draw(); });
+  }
+  open(game) { this.game = game; const raid = game.raid?.at; if (raid) this.pick = raid; else if (game.ground) this.pick = game.ground; else if (game.run.mark) this.pick = game.run.mark; this.draw(); }
+  choose(id) { this.pick = id; this.draw(); }
+  draw() {
+    const game = this.game, R = game.run, G = R.geo, P = game.player, [x, y] = at([Math.max(-140, Math.min(140, G.x)), Math.max(-140, Math.min(140, G.y))]); this.me.setAttribute('transform', `translate(${x} ${y}) rotate(${90 - (P?.h || 0) * 180 / Math.PI})`);
+    for (const id of PLACES) {
+      const g = this.marks[id], s = status(game, id), n = id === 'home' ? 'Home' : (RIVALS[id] || GROUNDS[id]).name, under = game.raid?.at === id; g.dataset.s = s; g.classList.toggle('chosen', id === this.pick); g.classList.toggle('under', under); g.classList.toggle('marked', R.mark === id); g.setAttribute('aria-label', s === 'unknown' ? 'Not visited yet' : `${n}, ${describe(game, id).state}`);
+      g.querySelector('.sign').textContent = under ? '!' : s === 'unknown' ? '?' : ''; g.querySelector('.label').textContent = s === 'unknown' ? '' : n; g.style.setProperty('--c', id === 'home' ? '#ff9e85' : (RIVALS[GROUNDS[id] ? R.grounds[id].owner : id] || GROUNDS[id]).line);
+    }
+    const d = describe(game, this.pick), box = $('#atlasinfo'), list = document.createElement('dl'); for (const [k, v] of d.lines) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; if (k) list.append(a); else b.className = 'wide'; list.append(b); }
+    const h = document.createElement('h3'), s = document.createElement('p'); h.textContent = d.title; s.textContent = d.state; box.replaceChildren(h, s, list);
+    const go = $('#atlasgo'); go.textContent = R.mark === this.pick ? 'Stop pointing there' : 'Point me there';
+    const have = game.reach(); $('#atlassum').textContent = `Your family: ${mates(R.home.mates)} at home. There is food for ${game.food()} and room for ${game.room()}.`; $('#atlasgoal').textContent = R.won ? 'You have reached the shore.' : R.called ? 'The way to the shore is open.' : `To reach the shore, grow to your full size and hold or share ${GROUND.finish} feeding grounds. You have ${have}.`; this.shore.classList.toggle('on', !!(R.called || R.won));
+  }
+}
