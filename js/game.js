@@ -1,7 +1,7 @@
 // The simulation: survival rules, feeding, fighting, growth and the behaviour of every other cell.
 import { SHORE, RIVALS, HOSTILE, ALLY, giftCost, HOME, ZONES, zoneAt, SPECIES, PARTS, SLOTS, CHALLENGE, STAGE_R, STAGE_NEED, cellStats, sides, armourOf } from './data.js';
 import { CellModel } from './cell.js';
-import { express, fits, kinGene, strangerGene, slotsNow, settle, record, NEXT } from './family.js';
+import { express, fits, kinGene, strangerGene, slotsNow, settle, record, NEXT, GROW, familyCell, newbornGene, establish, relative, carryOn, copyCell } from './family.js';
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot;
 const turnTo = (h, to, max) => { const d = Math.atan2(Math.sin(to - h), Math.cos(to - h)); return h + clamp(d, -max, max); };
@@ -132,18 +132,33 @@ export class Game {
     this.arm(k); k.max = k.hp = 10 * weight(k.r) * k.tough; k.model = new CellModel(k.look); this.world.scene.add(k.model.group); this.cells.push(k); return k;
   }
   // every reef mate is the family design with one small difference of its own
-  addKin(x, y, extra) { const g = extra?.gene, c = g ? express(this.run.cell, g).cell : this.run.cell, pale = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .72 + 255 * .28).toString(16).padStart(2, '0')).join(''); return this.addMember({ ...c, a: pale(c.a), b: pale(c.b) }, x, y, { kin: true, key: 'kin', name: 'mate', ...extra }); }
+  addKin(x, y, extra) { return this.addPale(relative(this.run, extra?.gene), x, y, { name: 'mate', ...extra }); }
+  addPale(c, x, y, extra) { const pale = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .72 + 255 * .28).toString(16).padStart(2, '0')).join(''); return this.addMember({ ...c, a: pale(c.a), b: pale(c.b) }, x, y, { kin: true, key: 'kin', ...extra }); }
+  // newborns start small and soft, and take a minute to reach full size
+  raise(c, up) { c.full = c.full || { r: c.r, tough: c.tough }; const k = 1 - up / GROW, f = c.hp / c.max; c.young = up > 0; c.r = c.full.r * (.5 + .5 * k); c.tough = c.full.tough * (.6 + .4 * k); c.max = 10 * weight(c.r) * c.tough; c.hp = f * c.max; }
+  // a hunter smells the newborns and comes for them, once after each birth
+  prowl(h, R) {
+    const S = STAGE_R[this.stage], keys = Object.keys(SPECIES).filter(k => { const s = SPECIES[k]; return s.diet === 'meat' && s.power && !s.behave && !s.split && !s.glow && s.r > S * .6 && s.r < S * 1.3; }); if (!keys.length) return;
+    const a = rand(0, 6.28), c = this.addCell(keys[Math.floor(Math.random() * keys.length)], h.x + Math.cos(a) * R * 1.3, h.y + Math.sin(a) * R * 1.3); c.prowl = true; c.food = .2; this.emit('prowl', c.name);
+  }
+  prowlThink(c) {
+    const A = c.ai; let t = null, bd = 1e9; for (const o of this.cells) if (o.young && o.hp > 0) { const d = hyp(o.x - c.x, o.y - c.y); if (d < bd) { bd = d; t = o; } }
+    A.t = .3; if (!t || c.hp < c.max * .3) { c.prowl = false; A.state = 'flee'; A.from = this.homePos(); A.target = null; A.hold = 6; A.tired = 20; if (t) this.emit('drivenoff'); return true; } if (A.target !== t) { A.chase = 0; A.curve = rand(-.5, .5); } A.state = 'hunt'; A.target = t; return true;
+  }
   // the reef remembers its mates, so each keeps its difference when you swim away and come back
   syncKin() {
     const R = this.run, L = R.kin, slots = SLOTS[this.stage]; while (L.length > R.home.mates) { const i = L.findIndex(q => !this.cells.some(c => c.kid === q.id)); L.splice(Math.max(0, i), 1); }
-    while (L.length < R.home.mates) L.push({ id: R.kid = (R.kid || 0) + 1, gene: kinGene(R.cell, slots) }); return L;
+    while (L.length < R.home.mates) L.push({ id: R.kid = (R.kid || 0) + 1, gene: newbornGene(familyCell(R), slots, L.map(q => q.gene)) }); return L;
   }
   mateCap() { return HOME.mates[this.run.home.level - 1] + 2 * Object.values(this.run.rivals).filter(q => q.state === 'taken').length; }
   colony(dt) {
     const H = this.run.home, W = this.world, h = this.homePos(), R = this.homeR(), P = this.player, seen = this.sees(h, R), S = STAGE_R[this.stage]; H.hp = Math.min(100, (H.hp ?? 100) + (this.raid?.here ? 0 : dt * 2)); W.placeReef('home', dt, h.x, h.y, S, R, H.hp / 100); W.reef.g.visible = seen;
     const kin = this.cells.filter(c => c.kin && !c.post); for (const c of kin) if (!seen && !c.follow && (Math.abs(c.x - W.focus.x) > W.halfW * 1.3 || Math.abs(c.y - W.focus.y) > W.half * 1.3)) this.vanish(c);
     for (const q of this.syncKin()) if (seen && this.mate?.kid !== q.id && !kin.some(c => c.kid === q.id)) { const a = rand(0, 6.28), d = rand(.2, .5) * R; this.addKin(h.x + Math.cos(a) * d, h.y + Math.sin(a) * d, { kid: q.id, gene: q.gene }); }
-    if (H.mates < this.mateCap() && (this.bornT -= dt) <= 0) { this.bornT = 40; H.mates++; const q = this.syncKin().at(-1); if (seen) { const a = rand(0, 6.28), k = this.addKin(h.x + Math.cos(a) * S * 2, h.y + Math.sin(a) * S * 2, { kid: q.id, gene: q.gene }); k.model.kick(8); W.addRing(k.x, k.y, S * 2.2, '#ffc2de', .8); W.burst(k.x, k.y, '#ffe3f0', 14, S * 3, S * .3, 1); } this.emit('born', seen); }
+    for (const q of this.run.kin) if (q.up) { q.up = Math.max(0, q.up - dt); const c = this.cells.find(c => c.kid === q.id); if (c) this.raise(c, q.up); if (!q.up) { delete q.up; if (c) { c.model.kick(6); W.addRing(c.x, c.y, S * 2, '#ffc2de', .7); } this.emit('grown', { gene: q.gene, seen: !!c }); } }
+    if (this.prowlT > 0 && P && seen && !this.raid && this.cells.some(c => c.young) && (this.prowlT -= dt) <= 0) this.prowl(h, R);
+    if (this.run.elder && seen && !this.finale && !kin.some(c => c.elder)) { const k = this.addPale(this.run.elder, h.x + rand(-1, 1) * R * .3, h.y + rand(-1, 1) * R * .3, { elder: true, name: 'elder', role: 'guard' }); k.r = S * .98; k.tough *= 1.4; k.max = k.hp = 10 * weight(k.r) * k.tough; }
+    if (H.mates < this.mateCap() && (this.bornT -= dt) <= 0) { this.bornT = 40; H.mates++; const q = this.syncKin().at(-1); q.up = GROW; if (seen) { const a = rand(0, 6.28), k = this.addKin(h.x + Math.cos(a) * S * 2, h.y + Math.sin(a) * S * 2, { kid: q.id, gene: q.gene }); k.model.kick(8); W.addRing(k.x, k.y, S * 2.2, '#ffc2de', .8); W.burst(k.x, k.y, '#ffe3f0', 14, S * 3, S * .3, 1); } this.emit('born', seen); }
     this.atHome = !!P && hyp(P.x - h.x, P.y - h.y) < R; const own = this.inside && this.run.rivals[this.inside], safe = this.atHome || (own && (own.state === 'taken' || own.mood >= ALLY)); if (safe && P) P.hp = Math.min(P.max, P.hp + P.max * .035 * dt);
     for (const c of kin) { c.hp = Math.min(c.max, c.hp + c.max * .03 * dt); c.food = Math.max(c.food, .35); }
     this.colonies(dt); if (!this.finale) this.raids(dt, seen); this.ending(dt);
@@ -204,7 +219,7 @@ export class Game {
   favour() { const q = this.inside && this.run.rivals[this.inside]; if (q && q.state === 'rival' && q.mood > HOSTILE && q.mood < ALLY) { q.mood = Math.min(ALLY, q.mood + 7); this.emit('favour', this.inside); if (q.mood >= ALLY) { this.emit('gift', { id: this.inside, ally: true }); this.settled(); } } }
   gift() { const id = this.inside, q = id && this.run.rivals[id]; if (!q || q.state === 'taken' || q.mood >= ALLY) return false; const c = giftCost(q.level); if (this.run.dna < c) { this.emit('poor', c - this.run.dna); return false; } this.run.dna -= c; q.mood = Math.min(100, q.mood + 32); q.truce = this.time + 12; const p = this.reefPos(id), S = this.ref; this.world.addRing(p.x, p.y, S * 5, '#ffc2de', 1); for (const c of this.cells) if (c.clan === id) { this.world.burst(c.x, c.y, '#ff9fcb', 5, S * 1.5, S * .25, 1); c.ai.state = 'wander'; c.ai.target = null; } this.emit('gift', { id, ally: q.mood >= ALLY }); if (q.mood >= ALLY) this.settled(); return true; }
   settled() { const R = this.run; if (!R.united && Object.values(R.rivals).every(q => q.state === 'taken' || q.mood >= ALLY)) { R.united = true; R.dna += 200; this.emit('united'); } }
-  rally() { const list = this.cells.filter(c => c.kin && !c.post); if (!list.length) return false; this.follow = !this.follow; for (const c of list) { c.follow = this.follow; c.ai.t = 0; c.model.kick(4); } this.emit('rally', this.follow); return true; }
+  rally() { const list = this.cells.filter(c => c.kin && !c.post && !c.young && !c.elder); if (!list.length) return false; this.follow = !this.follow; for (const c of list) { c.follow = this.follow; c.ai.t = 0; c.model.kick(4); } this.emit('rally', this.follow); return true; }
 
   /* ---------- raids on your reef ---------- */
   raids(dt, seen) {
@@ -231,6 +246,7 @@ export class Game {
   // each has a job: guards stay close and defend, scouts range ahead and warn, foragers feed. all back off when badly hurt
   kinThink(c) {
     const P = this.player, A = c.ai, S = this.ref, out = c.follow && P, h = c.post ? this.reefPos(c.post) : this.homePos(), R = c.post ? this.reefR(c.post) : this.homeR(), mid = out ? P : h, role = c.role || 'guard', reach = out ? S * (role === 'forager' ? 5 : 7.5) : R * 1.1, f = c.hp / c.max; A.t = rand(.22, .4);
+    if (c.young) { A.target = null; A.beat = (A.beat ?? rand(0, 6.28)) + .03; A.state = 'follow'; A.goal = { x: h.x + Math.cos(A.beat) * S * 2.4, y: h.y + Math.sin(A.beat) * S * 2.4 }; return true; }   // newborns keep close to the heart of the reef
     if (f < .3 * c.nerve) A.back = true; else if (f > .65) A.back = false; let foe = null, bd = 1e9, big = null;
     for (const o of this.cells) { if (o.player || this.pals(c, o) || o.fog > .4) continue; const bad = o.clan ? o.raider || (out && this.run.rivals[o.clan].mood <= HOSTILE) : o.diet === 'meat' && (o.power || o.behave === 'leech' || o.loot); if (!bad) continue; const dm = hyp(o.x - mid.x, o.y - mid.y); if (o.r > c.r * 1.35 && o.power && dm < S * 13 && (!big || o.r > big.r)) big = o; if (dm > reach) continue;
       const after = o.ai.target === P || o.ai.target?.kin, help = this.cells.filter(k => k !== c && k.kin && k.ai.target === o).length; if (o.r > c.r * (out ? 1.25 : 1.9) && !after && help < 1) continue; if (o.r > c.r * 2.6) continue; if (help > 2) continue;   // do not all mob the same target
@@ -317,7 +333,7 @@ export class Game {
     for (const o of [...this.orbs]) { o.age += dt; const dx = P.x - o.x, dy = P.y - o.y, d = hyp(dx, dy); if (away(o)) { o.m.dispose(); this.orbs.splice(this.orbs.indexOf(o), 1); continue; } if (d < P.r * 3) { o.x += dx * dt * 2.5; o.y += dy * dt * 2.5; } if (o.age > .5 && d < P.r + o.r * .6) { o.m.dispose(); this.orbs.splice(this.orbs.indexOf(o), 1); const fresh = !this.run.unlocked.includes(o.part); if (fresh) this.run.unlocked.push(o.part); else this.run.dna += 15; W.burst(o.x, o.y, '#ffe27a', 24, P.r * 3, P.r * .3, 1); W.addRing(o.x, o.y, P.r * 3, '#ffe27a', .6); P.model.gulp(); this.emit('part', { key: o.part, fresh }); } }
   }
   // reef mates close enough to call, nearest first
-  suitors() { const P = this.player; return P ? this.cells.filter(c => c.kin && !c.post && c.gene && hyp(c.x - P.x, c.y - P.y) < P.r * 14).sort((a, b) => hyp(a.x - P.x, a.y - P.y) - hyp(b.x - P.x, b.y - P.y)) : []; }
+  suitors() { const P = this.player; return P ? this.cells.filter(c => c.kin && !c.post && c.gene && !c.young && hyp(c.x - P.x, c.y - P.y) < P.r * 14).sort((a, b) => hyp(a.x - P.x, a.y - P.y) - hyp(b.x - P.x, b.y - P.y)) : []; }
   callMate() {
     const P = this.player; if (!P || this.mate) return false; if (!this.due) { this.emit('notyet'); return false; } const near = this.suitors()[0]; if (near) { this.cells.splice(this.cells.indexOf(near), 1); this.mate = { x: near.x, y: near.y, h: near.h, vx: 0, vy: 0, r: near.r, eff: 1, dance: 0, t: 0, model: near.model, kin: true, kid: near.kid, gene: near.gene }; return true; }
     // nobody nearby: a stranger comes, with a rarer difference
@@ -340,7 +356,7 @@ export class Game {
     const A = c.ai, P = this.player; A.t -= dt; A.hold = (A.hold || 0) - dt; A.tired -= dt; A.rest = (A.rest || 0) - dt; if (A.stun > 0) { A.stun -= dt; c.vx *= 1 - dt * 5; c.vy *= 1 - dt * 5; c.h += Math.sin(this.time * 40) * dt * 2; c.effort = 0; c.model.flash = Math.max(c.model.flash, .15 + .15 * Math.sin(this.time * 30)); return; } c.food = Math.max(0, c.food - dt * .014);
     if (c.food > .9 && c.age > 28 && !c.behave && !c.kin && !c.clan && this.cells.length < 20) this.divide(c);
     if (c.behave === 'leech' && this.leech(c, dt, sc)) return; if (c.behave === 'tend' && this.tend(c, dt, sc)) return; if (c.behave === 'thief' && this.thief(c, dt, sc)) return;
-    if (A.t <= 0 && ((c.kin && this.kinThink(c)) || (c.clan && this.clanThink(c)))) { /* decided */ }
+    if (A.t <= 0 && ((c.prowl && this.prowlThink(c)) || (c.kin && this.kinThink(c)) || (c.clan && this.clanThink(c)))) { /* decided */ }
     else if (A.t <= 0 && A.hold <= 0) {
       A.t = rand(.2, .35); const see = (c.r * 3.5 + this.ref * 3.2) * (c.behave === 'ambush' ? .42 : 1); let scare = null, sd = 1e9, prey = null, pd = 1e9, cx = 0, cy = 0, n = 0;
       let onPlayer = 0; if (P && c.diet === 'meat') for (const o of this.cells) if (o !== c && o.ai.target === P && o.ai.state === 'hunt') onPlayer++;
@@ -485,9 +501,9 @@ export class Game {
     if (c.by?.player || c.by?.kin) this.loot(c); if (c.split > 0) for (const s of [1, -1]) { const a = c.h + s * Math.PI / 2, k = this.addCell(c.key, c.x + Math.cos(a) * c.r * .6, c.y + Math.sin(a) * c.r * .6); k.r = c.r * .64; k.max = k.hp = 10 * weight(k.r) * c.tough; Object.assign(k, { split: c.split - 1, age: .35, vx: Math.cos(a) * c.r * 5, vy: Math.sin(a) * c.r * 5 }); k.ai.state = 'flee'; k.ai.from = c.by || c; k.ai.hold = 1.2; k.model.kick(8); }
     const n = c.split > 0 ? 2 : clamp(Math.round(2 + c.r / this.ref * 2.6), 2, 8), pr = clamp(c.r * .28, this.ref * .17, this.ref * .34); for (let k = 0; k < n; k++) { const a = rand(0, 6.28); this.addPellet('meat', c.x + Math.cos(a) * c.r * .4, c.y + Math.sin(a) * c.r * .4, pr * rand(.85, 1.2), Math.cos(a) * c.r * 1.6, Math.sin(a) * c.r * 1.6); }
     if (c.clan && this.run) { const q = this.run.rivals[c.clan]; if (!c.helper) q.guards = Math.max(0, q.guards - (c.raider ? 0 : 1)); }
-    if (c.kin && !c.post) { this.run.kin = this.run.kin.filter(q => q.id !== c.kid); this.run.home.mates = Math.max(1, this.run.home.mates - 1); this.emit('lostmate'); }
+    if (c.elder) { this.run.elder = null; this.emit('lostelder'); } else if (c.kin && !c.post && !c.guest) { this.run.kin = this.run.kin.filter(q => q.id !== c.kid); this.run.home.mates = Math.max(0, this.run.home.mates - 1); this.emit('lostmate', !!c.young); } if (c.prowl && this.cells.some(o => o.young)) { this.run.dna += 15; this.emit('guarded', 15); }
     if (c.puff) this.vents.push(Object.assign(this.world.addCloud(c.x, c.y, c.r * 2, true), { life: 9 }));
-    if (c.player) { this.player = null; this.world.shake = 1; this.run.deaths++; this.run.slips = (this.run.slips || 0) + 1; const w = c.by?.clan && !c.by.raider && this.run.rivals[c.by.clan]; if (w) w.truce = this.time + 20; this.emit('dead', c.killer); }
+    if (c.player) { this.player = null; this.world.shake = 1; this.run.deaths++; this.run.slips = (this.run.slips || 0) + 1; const w = c.by?.clan && !c.by.raider && this.run.rivals[c.by.clan]; if (w) w.truce = this.time + 20; this.passOn(); this.emit('dead', c.killer); }
     else { if (c.by?.player) { const g = Math.max(2, Math.round(4 * c.r / this.ref * ZONES[this.zone].dna)); this.run.dna += g; this.run.kills++; this.emit('kill', { x: c.x, y: c.y, g }); if (!c.clan && c.diet === 'meat') this.favour(); const q = CARRIES[c.key]; if (q && !this.run.unlocked.includes(q) && !this.orbs.some(o => o.part === q)) this.addOrb(q, c.x, c.y); } if (this.player && hyp(c.x - this.player.x, c.y - this.player.y) < this.world.halfW) this.emit('pop', c); }
   }
   feed(dt) {
@@ -514,11 +530,11 @@ export class Game {
   /* ---------- evolving and coming back ---------- */
   // the young you chose (pick is 'you', 'mate' or 'egg') hatches as the new design of the whole family
   hatch(pick, cell) {
-    const R = this.run, was = this.stage, up = R.ready && this.stage < 4, { how, sibs } = settle(R, pick, cell); if (up) { R.stage = ++this.stage; R.growth = 0; R.ready = false; R.slips = 0; R.told = false; R.hunger = 100; R.energy = 100; R.next = .5; } else R.brood = false;
+    const R = this.run, was = this.stage, up = R.ready && this.stage < 4, elder = copyCell(R.cell), { how, sibs } = settle(R, pick, cell); R.elder = elder; this.settledTraits = establish(R); this.prowlT = this.level.prowl ? 14 : 0; if (up) { R.stage = ++this.stage; R.growth = 0; R.ready = false; R.slips = 0; R.told = false; R.hunger = 100; R.energy = 100; R.next = .5; } else R.brood = false;
     const s = cellStats(R.cell); if (s.meat !== s.plant) R.diet = s.meat ? 'meat' : 'plant'; record(R, this.stage, R.diet, how, sibs);
     // the two you did not choose join the reef, in place of mates that carried something else if it is full
-    const H = R.home, slots = SLOTS[this.stage]; for (const gene of sibs) { if (H.mates < this.mateCap()) H.mates++; else { const i = R.kin.findIndex(q => !q.young); if (i < 0) continue; R.kin.splice(i, 1); } R.kin.push({ id: R.kid = (R.kid || 0) + 1, gene, young: true }); }
-    for (const q of R.kin) { delete q.young; if (!fits(q.gene, R.cell, slots)) q.gene = kinGene(R.cell, slots); }
+    const H = R.home, slots = SLOTS[this.stage]; for (const gene of sibs) { if (H.mates < this.mateCap()) H.mates++; else { const i = R.kin.findIndex(q => !q.up); if (i < 0) continue; R.kin.splice(i, 1); } R.kin.push({ id: R.kid = (R.kid || 0) + 1, gene, up: GROW }); }
+    for (const q of R.kin) { if (!fits(q.gene, R.cell, slots)) q.gene = kinGene(R.cell, slots); }
     this.remake(up); if (was !== this.stage) this.world.reef.grow = .3; const { x, y, r } = this.player;
     this.world.setStage(this.stage); this.world.addRing(x, y, r * 6, '#fff3c4', 1); this.world.addRing(x, y, r * 4, '#ff9fcb', .7); this.world.burst(x, y, '#fff3c4', 40, r * 6, r * .5, 1.4); this.world.burst(x, y, '#ff8a70', 24, r * 4, r * .4, 1.2); return up;
   }
@@ -526,11 +542,16 @@ export class Game {
   remake(heal) {
     const o = this.player, { x, y, h, r, hp, max } = o; this.cells.splice(this.cells.indexOf(o), 1); o.model.dispose(); this.spawnPlayer(x, y, h); const P = this.player; Object.assign(P, { r, age: .1, safe: 5 }); P.max = 10 * weight(r) * P.tough; P.hp = heal ? P.max : P.max * hp / max; P.model.kick(9);
     for (const c of this.cells) if (c.ai.target === o) { c.ai.target = null; c.ai.state = 'wander'; c.ai.tired = 5; }
-    const crew = this.cells.filter(c => c.follow).length; for (const c of this.cells.filter(c => c.kin || c.clan)) this.vanish(c); this.syncKin().slice(-crew || 1e9).forEach(q => { if (this.mate?.kid !== q.id) this.addKin(x + rand(-4, 4) * r, y + rand(-4, 4) * r, { follow: true, kid: q.id, gene: q.gene }); });
+    const crew = this.cells.filter(c => c.follow).length; for (const c of this.cells.filter(c => c.kin || c.clan)) this.vanish(c); this.syncKin().filter(q => !q.up).slice(-crew || 1e9).forEach(q => { if (this.mate?.kid !== q.id) this.addKin(x + rand(-4, 4) * r, y + rand(-4, 4) * r, { follow: true, kid: q.id, gene: q.gene }); });
   }
   // new colours or pattern, chosen at the reef
-  recolour(cell) { const R = this.run; for (const k of ['a', 'b', 'c', 'pat', 'ps', 'pc']) if (cell[k] != null) R.cell[k] = cell[k]; Object.assign(R.tree.at(-1).cell, R.cell, { parts: R.tree.at(-1).cell.parts }); this.remake(false); }
-  revive() { this.follow = false; for (const c of this.cells) c.follow = false; const R = this.run, a = this.homePos(); a.x += STAGE_R[this.stage] * 3; this.last = { x: a.x, y: a.y }; R.geo = { x: 3, y: 0 }; this.anchor.x = a.x; this.anchor.y = a.y; this.world.frame(0, a.x, a.y, this.viewHalf(), true); if (!R.ready) R.growth *= .75; R.hunger = 80; R.energy = 100; this.spawnPlayer(a.x, a.y, rand(0, 6.28)); const S = this.player.r; for (const c of this.cells) if (!c.player && c.diet === 'meat' && hyp(c.x - a.x, c.y - a.y) < S * 7 + c.r) { const q = Math.atan2(c.y - a.y, c.x - a.x); c.x = a.x + Math.cos(q) * (S * 7 + c.r); c.y = a.y + Math.sin(q) * (S * 7 + c.r); c.ai.target = null; c.ai.tired = 5; } }
+  recolour(cell) { const R = this.run; for (const k of ['a', 'b', 'c', 'pat', 'ps', 'pc']) if (cell[k] != null) { R.cell[k] = cell[k]; if (R.base) R.base[k] = cell[k]; } Object.assign(R.tree.at(-1).cell, R.cell, { parts: R.tree.at(-1).cell.parts }); this.remake(false); }
+  // everything death costs is settled at once, so closing the game on that screen changes nothing
+  passOn() {
+    const R = this.run; if (!R.ready) R.growth *= .75; R.hunger = 80; R.energy = 100; R.hp = 1; this.heir = carryOn(R, SLOTS[this.stage]); if (this.heir.egg) this.bornT = Math.min(this.bornT, 12);
+    const body = this.heir.id && this.cells.find(c => c.kid === this.heir.id); if (body) this.vanish(body); for (const q of R.kin) if (!fits(q.gene, familyCell(R), SLOTS[this.stage])) q.gene = kinGene(familyCell(R), SLOTS[this.stage]);
+  }
+  revive() { this.follow = false; for (const c of this.cells) c.follow = false; const R = this.run, a = this.homePos(); a.x += STAGE_R[this.stage] * 3; this.last = { x: a.x, y: a.y }; R.geo = { x: 3, y: 0 }; this.anchor.x = a.x; this.anchor.y = a.y; this.world.frame(0, a.x, a.y, this.viewHalf(), true); this.spawnPlayer(a.x, a.y, rand(0, 6.28)); const S = this.player.r; for (const c of this.cells) if (!c.player && c.diet === 'meat' && hyp(c.x - a.x, c.y - a.y) < S * 7 + c.r) { const q = Math.atan2(c.y - a.y, c.x - a.x); c.x = a.x + Math.cos(q) * (S * 7 + c.r); c.y = a.y + Math.sin(q) * (S * 7 + c.r); c.ai.target = null; c.ai.tired = 5; } }
   // hunters chasing the player that are outside the view
   threats() { const P = this.player; return P ? this.cells.filter(c => c.ai.state === 'hunt' && c.ai.target === P) : []; }
 }

@@ -163,7 +163,7 @@ export function cellStats(c) {
 }
 
 // everything a run needs to remember about its family
-export const freshFamily = () => ({ kin: [], dormant: [], life: {}, used: {}, brood: false, next: .5, clutch: null, line: '' });
+export const freshFamily = () => ({ kin: [], dormant: [], life: {}, used: {}, brood: false, next: .5, clutch: null, line: '', base: null, traits: [], elder: null });
 
 // brings saves from the first version (which had simple mutations) up to date
 export function upgradeSave(s) {
@@ -178,14 +178,14 @@ export function upgradeSave(s) {
   const fresh = newRivals(); if (!s.rivals) s.rivals = fresh; for (const k in fresh) if (!s.rivals[k] || !isFinite(s.rivals[k].level + s.rivals[k].guards + s.rivals[k].mood)) s.rivals[k] = fresh[k];
   // saves from before generations: each shape the cell once had becomes an ancestor
   if (!Array.isArray(s.tree) || !s.tree.length) { const now = { stage: s.stage, diet: s.diet, cell: JSON.parse(JSON.stringify(s.cell)) }, old = Array.isArray(s.forms) ? s.forms.filter(f => Array.isArray(f?.cell?.parts)) : []; old[Math.max(0, old.length - 1)] = now; s.tree = old.map((f, i) => ({ gen: i + 1, stage: f.stage, diet: f.diet, cell: f.cell })); }
-  delete s.forms; const kin = freshFamily(); for (const k in kin) if (s[k] == null || Array.isArray(s[k]) !== Array.isArray(kin[k])) s[k] = kin[k];
+  delete s.forms; const kin = freshFamily(); for (const k in kin) if (s[k] == null || Array.isArray(s[k]) !== Array.isArray(kin[k])) s[k] = kin[k]; s.traits = s.traits.filter(p => PARTS[p?.t]);
   if (!Array.isArray(s.cell.parts) || s.cell.parts.some(p => !PARTS[p.t] || !isFinite(p.a)) || !Array.isArray(s.unlocked)) return null;
   return s;
 }
 
 // how harsh the water is
-export const CHALLENGE = {
-  calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4 },
-  normal: { name: 'Normal', bite: .36, dmg: 1.55, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6 },
-  fierce: { name: 'Fierce', bite: .46, dmg: 2.05, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4 },
+export const CHALLENGE = {   // prowl: hunters come for your newborns
+  calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4, prowl: false },
+  normal: { name: 'Normal', bite: .36, dmg: 1.55, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6, prowl: true },
+  fierce: { name: 'Fierce', bite: .46, dmg: 2.05, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4, prowl: true },
 };

@@ -9,6 +9,8 @@ const weighted = (l, w) => { let t = Math.random() * l.reduce((s, o) => s + w(o)
 /* ---------- numbers to tune ---------- */
 export const GUIDE_COST = 30;                                   // DNA to choose what kind of part the surprise changes
 export const ODDS = { strong: 40, extra: 25, shape: 20, back: 10, new: 5 };
+export const GROW = 60;                                         // seconds a newborn at the reef takes to grow up
+const FRESH = 1 / 3, SETTLED = 3;                               // how many newborns get a difference of their own, and generations until a part is a family trait
 export const GROUPS = ['Mouths', 'Movement', 'Defence', 'Abilities', 'Senses'];
 // what counts as a lot of something in one generation, and what the game says when that caused the surprise
 const LOTS = { Mouths: 40, Movement: 16, Defence: 5, Abilities: 5, Senses: 45 };
@@ -63,6 +65,25 @@ export function strangerGene(cell, slots, unlocked) {
   if (cell.parts.length < slots && pool.length && Math.random() < .65) return { k: 'new', t: any(pool) }; const g = strongest(cell, one); return g ? { ...g, n: 2 } : kinGene(cell, slots);
 }
 
+/* ---------- the reef ---------- */
+// the design your relatives share. It is your own, unless you are carrying on as one of them
+export const familyCell = run => run.base || run.cell;
+// newborns copy a mate that is still alive, so what helps mates survive spreads. Some get a fresh difference, or small reefs would all become the same
+export function newbornGene(cell, slots, living) { const l = living.filter(g => fits(g, cell, slots)); return l.length && Math.random() > FRESH ? { ...any(l) } : kinGene(cell, slots); }
+// parts carried for long enough become family traits. Returns the names of the new ones
+export function establish(run) {
+  const made = []; for (const p of run.cell.parts) if (p.n >= SETTLED && !run.traits.some(q => q.t === p.t)) { const { n, ...part } = p; run.traits.push(part); made.push(PARTS[p.t].name); } return made;
+}
+// how a relative looks: the family design, its own difference, and every family trait even if you no longer carry it
+export function relative(run, gene) { const c = gene ? express(familyCell(run), gene).cell : copyCell(familyCell(run)); for (const q of run.traits) if (!c.parts.some(p => p.t === q.t)) c.parts.push({ ...q, a: freeSpot(c, q.t) }); return c; }
+// you died: a relative carries on, with the family design and its own difference in place of any you had borrowed before.
+// with nobody left, a last egg hatches with your own design
+export function carryOn(run, slots) {
+  const grown = run.kin.filter(q => !q.up), heir = grown.length ? any(grown) : run.kin.length ? any(run.kin) : null; if (!heir) return { egg: true };
+  const base = familyCell(run), gene = fits(heir.gene, base, slots) ? heir.gene : kinGene(base, slots), { cell, at } = express(base, gene); run.base = copyCell(base); if (cell.parts[at]?.gift) { delete cell.parts[at].gift; cell.parts[at].n = 1; } run.cell = cell;
+  run.kin.splice(run.kin.indexOf(heir), 1); run.home.mates = Math.max(0, run.home.mates - 1); const e = lineage(run); e.on = { n: (e.on?.n || 0) + 1, gene: { ...gene } }; return { id: heir.id, gene };
+}
+
 /* ---------- a birth ---------- */
 export const slotsNow = run => SLOTS[Math.min(4, run.stage + (run.ready ? 1 : 0))];
 export const amountOf = (run, group) => Math.min(2, (run.life[group] || 0) / LOTS[group]);
@@ -101,7 +122,7 @@ export function settle(run, pick, cell) {
   if (gene.k === 'back') { const i = run.dormant.findIndex(p => p.t === gene.t); if (i >= 0) run.dormant.splice(i, 1); }
   for (const p of born.parts) if (!kept.has(p.id) && !p.gift) run.dormant.unshift({ t: p.t, a: p.a, ...(p.g && { g: p.g }), ...(p.s && { s: p.s }) }); run.dormant.length = Math.min(6, run.dormant.length);
   if (!run.unlocked.includes(gene.t) && gene.k === 'new') run.unlocked.push(gene.t);
-  for (const p of cell.parts) { delete p.id; delete p.gift; } run.cell = cell; run.clutch = null; run.life = {}; run.used = {};
+  for (const p of cell.parts) { delete p.id; delete p.gift; } run.cell = cell; run.base = null; run.clutch = null; run.life = {}; run.used = {};
   const plain = ({ why, part, ...g }) => g, others = Object.keys(genes).filter(k => k !== pick);
   return { how: { ...plain(gene), why: gene.why }, sibs: others.map(k => plain(genes[k])) };
 }
