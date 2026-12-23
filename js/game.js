@@ -1,5 +1,5 @@
 // The simulation: survival rules, feeding, fighting, growth and the behaviour of every other cell.
-import { SHORE, RIVALS, HOSTILE, ALLY, giftCost, HOME, ZONES, zoneAt, SPECIES, PARTS, CHALLENGE, STAGE_R, STAGE_NEED, cellStats, sides, armourOf } from './data.js';
+import { SHORE, RIVALS, HOSTILE, ALLY, giftCost, HOME, ZONES, zoneAt, SPECIES, PARTS, CHALLENGE, STAGE_R, STAGE_NEED, cellStats, sides, armourOf, FOOD } from './data.js';
 import { CellModel } from './cell.js';
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot;
@@ -55,7 +55,8 @@ export class Game {
     const add = n => { for (let i = 0; i < (first ? n : Math.min(n, 2)); i++) this.spawnWild(first); };
     const Z = ZONES[this.zone]; add(Math.round(16 * crowd) - this.cells.filter(c => !c.kin && !c.clan).length);
     const greens = this.pellets.filter(p => p.kind === 'plant').length;
-    for (let i = greens; i < 21 * crowd * Z.greens && (first || i < greens + 4); i++) { const p = this.ring(first); this.addPellet('plant', p.x, p.y, S * rand(.24, .36)); }
+    for (let i = greens; i < 21 * crowd * Z.greens && (first || i < greens + 4); i += 4) { // algae drifts in loose clumps, so there is always a patch worth swimming to
+      const p = this.ring(first); for (let k = 0; k < 4; k++) this.addPellet('plant', p.x + rand(-1.7, 1.7) * S, p.y + rand(-1.7, 1.7) * S, S * rand(.24, .36)); }
     if (this.pellets.length - greens < 6 * Z.meat && Math.random() < .3 * Z.meat) { const p = this.ring(first); for (let k = 0; k < 3; k++) this.addPellet('meat', p.x + rand(-S, S), p.y + rand(-S, S), S * rand(.2, .3)); }
     for (let i = W.plants.length; i < Z.plants; i++) { const p = this.ring(first), weeds = this.zoneOf(p.x, p.y) === 'forest'; W.addPlant(p.x, p.y, S * (weeds ? rand(3, 5.5) : rand(2, 3.4))); }
     for (const o of [...W.streams]) if (far(o, 1.6) || o.w < S * 3) W.removeStream(o);
@@ -487,7 +488,7 @@ export class Game {
     if (this.pellets.some(p => p.gone)) this.pellets = this.pellets.filter(p => !p.gone);
   }
   eat(p, mul = 1) {
-    const R = this.run, P = this.player, v = clamp(p.r / (P.r * .22), .3, 1.4) * mul, g = v * (p.kind === 'meat' ? 1.15 : .8); R.hunger = Math.min(100, R.hunger + 7 * v); if (!R.ready) R.growth += g; R.dnaBit = (R.dnaBit || 0) + (p.kind === 'meat' ? 2 : 1) * mul * ZONES[this.zone].dna; const bit = Math.floor(R.dnaBit + 1e-6); R.dna += bit; R.dnaBit -= bit; R.eaten++; P.hp = Math.min(P.max, P.hp + P.max * .025 * this.level.heal);
+    const R = this.run, P = this.player, v = clamp(p.r / (P.r * .22), .3, 1.4) * mul, F = FOOD[p.kind], g = v * F.growth; R.hunger = Math.min(100, R.hunger + 7 * v); if (!R.ready) R.growth += g; R.dnaBit = (R.dnaBit || 0) + F.dna * mul * ZONES[this.zone].dna; const bit = Math.floor(R.dnaBit + 1e-6); R.dna += bit; R.dnaBit -= bit; R.eaten++; P.hp = Math.min(P.max, P.hp + P.max * .025 * this.level.heal);
     this.world.burst(p.x, p.y, p.kind === 'meat' ? '#ff8d86' : '#c8f56a', 8, P.r * 1.6, P.r * .15, .5); this.emit('eat', p);
     if (this.stage < 4) { R.growth = Math.min(R.growth, STAGE_NEED[this.stage]); this.checkReady(); } else if (this.full && !R.won && !R.called) { R.called = true; this.emit('called'); }
   }

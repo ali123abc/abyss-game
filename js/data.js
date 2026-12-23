@@ -1,5 +1,7 @@
 // All tunable game content lives here: growth stages, species and body parts.
 export const STAGE_R = [1, 1.6, 2.6, 4.2, 6.6];
+// what one bite of each food is worth: growth towards the next stage, and DNA
+export const FOOD = { plant: { growth: 1.1, dna: 1.4 }, meat: { growth: 1.15, dna: 2 } };
 export const STAGE_NEED = [40, 85, 110, 100, 105];
 export const STAGE_NAME = ['Speck', 'Swimmer', 'Forager', 'Contender', 'Giant of the drop'];
 
