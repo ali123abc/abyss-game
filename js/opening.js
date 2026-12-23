@@ -278,8 +278,10 @@ export class Opening {
   makeCues() {
     const S = this.sound, list = this.cues = []; if (!S) return; const at = (t, f) => list.push([t, f]), size = s => ({ near: 1, size: s });
     const low = (note, len, vol) => S.on && S.pad(440 * Math.pow(2, (note - 69) / 12), len, S.ac.currentTime + .02, vol);
+    // a soft swell of pure tones, with none of the buzz of a synth pad
+    const hum = (note, len, vol) => { if (!S.on) return; const f = 440 * Math.pow(2, (note - 69) / 12), t = S.ac.currentTime + .02; [[1, 1], [2, .3], [3, .08]].forEach(([k, v]) => S.osc('sine', f * k, t, len, S.env(vol * v, t, len * .45, len, S.duck))); };
     const bell = (note, vol, wait = 0) => S.on && S.voice('glass', 440 * Math.pow(2, (note - 69) / 12), S.ac.currentTime + .02 + wait, vol, 0, Math.random() - .5);
-    at(.3, () => { low(26, 13, .16); low(33, 13, .1); }); at(4, () => S.bubbles()); at(5, () => { low(45, 9, .035); bell(69, .05); }); at(9, () => { bell(64, .05); low(41, 9, .04); }); at(10.5, () => S.bubbles());
+    at(.3, () => { hum(38, 14, .05); hum(45, 14, .03); }); at(4, () => S.bubbles()); at(5, () => { hum(50, 11, .022); bell(69, .035); }); at(9, () => { bell(64, .035); hum(45, 9, .03); }); at(10.5, () => S.bubbles());
     at(STIR, () => { S.play('block', size(9)); S.puff(.25, 300, 120, .8); }); at(12.4, () => { low(25, 9, .2); low(31, 8, .1); }); at(14.6, () => { S.play('growl', size(14)); S.puff(.35, 160, 70, 3, 0, 'lowpass'); }); at(15.6, () => S.play('growl', size(20)));
     for (let t = BEAT, gap = 1.25; t < HATCH - .3; t += gap, gap = Math.max(.56, gap * .93)) { const v = .28 + .3 * (t - BEAT) / (HATCH - BEAT); at(t, () => S.on && S.drum(S.ac.currentTime + .02, v)); at(t + .2, () => S.on && S.drum(S.ac.currentTime + .02, v * .6)); }
     at(19.2, () => { low(38, 9, .06); low(45, 9, .04); }); PUSHES.forEach((t, i) => { at(t, () => { S.play('crack', size(5 - i)); S.tone(90, 38, .5, 'sine', .5); }); at(t + .16, () => S.play('crack', size(1.6))); at(t + .5, () => S.play('crack', size(.8))); at(t + .9, () => S.bubbles()); });
