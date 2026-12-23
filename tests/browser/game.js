@@ -10,6 +10,7 @@ export const test = base.extend({
     const problems = [];
     await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     await page.addInitScript(seedRandom, 7);
+    await page.addInitScript(() => addEventListener('blur', e => { if (e.target === window) e.stopImmediatePropagation(); }, true));   // the game pauses when its window loses focus, which can happen to any window while several checks run side by side
     page.on('pageerror', e => problems.push(`error: ${e.stack || e}`));
     page.on('console', m => { if (m.type() === 'error' || /could not play/i.test(m.text())) problems.push(`console: ${m.text()}`); });
     page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) problems.push(`missing file: ${r.url()}`); });

@@ -47,8 +47,8 @@ const events = {
   dash() { sound.play('dash'); if (hintAt === 2) hint(3); },
   hit() { const e = $('#hurt'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); if (!settings.shake) world.shake = 0; },
   kill(k) { bump('#dna'); floating(k.x, k.y, `+${k.g} DNA`, ''); },
-  discover(s) { if (mode !== 'play') return; sound.play('discover'); toast(s.name, s.note); },
-  dead(by) { sound.play('dead'); save(); $('#deadby').textContent = by === 'hunger' ? 'You ran out of food.' : by === 'poison' ? 'The water there was poisonous.' : by ? `A ${by} got you.` : 'The drop got the better of you.'; const h = game.heir, left = game.run.home.mates; $('#heir').textContent = game.homeless ? 'You were alone, but another egg with your design is about to hatch where you began.' : h.egg ? 'No relatives are left, but one last egg is about to hatch with your design.' : `A relative from your reef carries on the family, with a difference of its own: ${low(geneName(h.gene))}.`; $('#again').textContent = game.homeless ? 'Hatch again' : h.egg ? 'Hatch the last egg' : 'Carry on'; $('#deadcost').textContent = `You keep your DNA and lose some growth.${h.egg ? '' : left ? ` ${left} mate${left === 1 ? '' : 's'} left at the reef.` : ' That was your last relative.'}`; setMode('dead'); setTimeout(() => { if (mode === 'dead') show('dead'); }, 900); },
+  discover(s) { if (mode !== 'play') return; sound.play('discover'); toast(s.name, s.note, true); },
+  dead(by) { sound.play('dead'); save(); $('#dead h2').textContent = game.homeless ? 'You are not the last' : 'The family lives on'; $('#deadby').textContent = by === 'hunger' ? 'You ran out of food.' : by === 'poison' ? 'The water there was poisonous.' : by ? `A ${by} got you.` : 'The drop got the better of you.'; const h = game.heir, left = game.run.home.mates; $('#heir').textContent = game.homeless ? 'You were alone, but another egg with your design is about to hatch where you began.' : h.egg ? 'No relatives are left, but one last egg is about to hatch with your design.' : `A relative from your reef carries on the family, with a difference of its own: ${low(geneName(h.gene))}.`; $('#again').textContent = game.homeless ? 'Hatch again' : h.egg ? 'Hatch the last egg' : 'Carry on'; $('#deadcost').textContent = `You keep your DNA and lose some growth.${h.egg ? '' : left ? ` ${left} mate${left === 1 ? '' : 's'} left at the reef.` : ' That was your last relative.'}`; setMode('dead'); setTimeout(() => { if (mode === 'dead') show('dead'); }, 900); },
   light() { sound.play('call'); save(); toast('Something is glowing, far away', 'Follow the soft light at the edge of the screen.'); },
   oldreef() { sound.play('zone'); toast('An old, empty reef', 'Nobody lives here now. Stay close to bring it back to life.'); }, waking() { sound.play('tend'); },
   home() { sound.play('grow'); save(); toast('You have a home', 'Two cells like you are coming to join you. Spend DNA here to expand your reef.'); },
@@ -121,7 +121,14 @@ function callMate() { if (mode === 'play' && game.callMate()) { sound.play('love
 function useReef() { if (game.inside) game.gift(); else game.growReef(); }
 const tip = t => { $('#tip').textContent = t; $('#tip').classList.add('on'); }, hideTip = () => $('#tip').classList.remove('on');
 let warnT; function warn(t) { const e = $('#warnbar'); e.textContent = t; e.classList.add('on'); clearTimeout(warnT); warnT = setTimeout(() => e.classList.remove('on'), 500); }
-let toastT; function toast(a, b) { const e = $('#toast'); e.replaceChildren(Object.assign(document.createElement('strong'), { textContent: a }), Object.assign(document.createElement('span'), { textContent: b })); e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 4200); }
+// Messages wait their turn, so one that tells you what to do is never wiped out by the next. News about a species is only shown when nothing else is
+let toastT, toastAt = -1e9; const waiting = [];
+function toast(a, b, minor) {
+  const busy = performance.now() - toastAt < 2600; if (busy && minor) return; if (busy) { if (waiting.length < 3 && !waiting.some(w => w[0] === a)) waiting.push([a, b]); return; }
+  toastAt = performance.now(); clearTimeout(nextT); nextT = setTimeout(nextToast, 2650); showToast(a, b);
+}
+let nextT; function nextToast() { const w = waiting.shift(); if (w && mode !== 'menu') toast(...w); }
+function showToast(a, b) { const e = $('#toast'); e.replaceChildren(Object.assign(document.createElement('strong'), { textContent: a }), Object.assign(document.createElement('span'), { textContent: b })); e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 4200); }
 const touch = matchMedia('(pointer: coarse)').matches; let hintAt = -1, hintT;
 function hint(i) {
   hintAt = i; clearTimeout(hintT); const food = game.run?.diet === 'meat' ? 'red meat, or bite smaller cells with your jaws' : 'green algae';

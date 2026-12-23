@@ -119,7 +119,7 @@ export class Game {
     const S = STAGE_R[this.stage], L = this.solid = [], B = this.bulk = []; this.lands = []; if (!this.run) return;
     for (const id in this.world.reefs) {
       const q = this.world.reefs[id], p = id === 'home' ? this.homePos() : this.reefPos(id), up = clamp(q.up ?? q.grow, 0, 1); let far = 0; if (!this.sees(p, STAGE_R[this.stage] * 26)) continue;
-      this.lands.push({ id, x: p.x, y: p.y, R: id === 'home' ? this.homeR() : this.reefR(id) }); L.push({ x: p.x, y: p.y, r: HEART * S, heart: id }); for (const o of q.plan) for (const l of o.lobes) { L.push({ x: p.x + l.x * S, y: p.y + l.y * S, r: l.r * S * up, full: l.r * S }); far = Math.max(far, hyp(l.x, l.y) + l.r); }
+      this.lands.push({ id, x: p.x, y: p.y, R: id === 'home' ? this.homeR() : this.reefR(id) }); L.push({ x: p.x, y: p.y, r: HEART * S, heart: id }); for (const o of q.plan) for (const l of o.lobes) { L.push({ x: p.x + l.x * S, y: p.y + l.y * S, r: l.r * S * (o.k < q.from ? 1 : up), full: l.r * S }); far = Math.max(far, hyp(l.x, l.y) + l.r); }
       B.push({ x: p.x, y: p.y, r: far * S });
     }
   }
@@ -196,7 +196,7 @@ export class Game {
   // Alone at the start. After a few meals a faint light shows the way to an old, empty reef, and staying beside it for a while brings it back to life
   journey(dt) {
     const R = this.run, W = this.world, P = this.player, S = STAGE_R[this.stage], h = this.homePos(), r = HOME.size[0] * S, seen = this.sees(h, r), was = this.claim; this.atHome = false;
-    if (P && !R.lit && (R.eaten >= START.meals || R.time > START.wait)) { R.lit = true; this.emit('light'); }
+    if (P && !R.lit && ((R.eaten >= START.meals && R.time > START.soonest) || R.time > START.wait)) { R.lit = true; this.emit('light'); }
     const close = !!P && hyp(P.x - h.x, P.y - h.y) < r; if (close && !this.close && was < .02) this.emit('oldreef'); this.close = close;
     this.claim = clamp(was + (close ? dt : -dt / 2) / START.hold, 0, 1); const step = k => Math.floor(k * 5) / 5; if (step(this.claim) !== step(was)) { W.setOldReef(step(this.claim)); if (this.claim > was) { W.addRing(h.x, h.y, r, '#ffe9b0', 1); this.emit('waking'); } }
     W.placeReef('home', dt, h.x, h.y, S, r); W.reef.g.visible = seen;
