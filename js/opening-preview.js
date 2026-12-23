@@ -11,7 +11,7 @@ let ratio = Math.min(devicePixelRatio || 1, 2), diet = 'plant', scene = null, pl
 const fit = () => scene?.resize(innerWidth, innerHeight, ratio);
 function build() {
   scene?.dispose();
-  scene = new Opening({ renderer, cell: startCell(diet), sound, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  scene = new Opening({ renderer, cell: startCell(diet), sound, handover: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
     onLine(text) { if (text) $('#line').textContent = text; $('#line').classList.toggle('on', !!text); },
     onEnd() { $('#skip').hidden = true; $('#other').textContent = diet === 'plant' ? 'Watch the meat eater hatch' : 'Watch the algae eater hatch'; $('#after').hidden = false; $('#again').focus({ preventScroll: true }); } });
   fit();
@@ -28,5 +28,5 @@ addEventListener('resize', fit); $('#watch').onclick = () => play(); $('#again')
 addEventListener('keydown', e => { if (e.key === 'Escape') skip(); });
 document.addEventListener('visibilitychange', () => { if (sound.ac) document.hidden ? sound.ac.suspend() : sound.ac.resume(); });
 
-build(); scene.start(); scene.update(.001); scene.render(); $('#watch').textContent = 'Watch'; $('#watch').disabled = false; requestAnimationFrame(frame);
+build(); scene.start(); scene.update(.001); scene.render(); requestAnimationFrame(frame); scene.score.ready.then(() => { $('#watch').textContent = 'Watch'; $('#watch').disabled = false; });
 window.__opening = { get scene() { return scene; }, play, stop() { playing = false; } };
