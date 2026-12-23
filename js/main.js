@@ -4,8 +4,10 @@ import { Game } from './game.js';
 import { Sound } from './audio.js';
 import { Editor } from './editor.js';
 import { Gallery } from './gallery.js';
+import { Birth } from './birth.js';
+import { makeClutch, youngFrom, slotsNow, lineage, geneName } from './family.js';
 import { Intro } from './intro.js';
-import { SHORE, ENDING, RIVALS, newRivals, standing, giftCost, HOME, ZONES, SPECIES, PARTS, CHALLENGE, START_PARTS, STAGE_NEED, STAGE_NAME, startCell, upgradeSave, cellStats } from './data.js';
+import { SHORE, ENDING, RIVALS, newRivals, standing, giftCost, HOME, ZONES, SPECIES, PARTS, CHALLENGE, START_PARTS, STAGE_NEED, STAGE_NAME, startCell, upgradeSave, freshFamily, cellStats } from './data.js';
 
 const $ = s => document.querySelector(s), KEY = 'firstdrop.save.v1', SET = 'firstdrop.settings.v1', GAL = 'firstdrop.gallery.v1';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
@@ -23,7 +25,7 @@ const loadSave = () => validSave(store.get(KEY)) || memory;
 const found = { seen: [], done: [], ...store.get(GAL) }; if (!Array.isArray(found.seen)) found.seen = []; if (!Array.isArray(found.done)) found.done = [];
 function remember(run) { let n = 0; for (const k of run?.seen || []) if (!found.seen.includes(k) && SPECIES[k]) { found.seen.push(k); n++; } if (n) store.set(GAL, found); }
 function save() { if (game.run) { memory = game.run; store.set(KEY, game.run); remember(game.run); } }
-function menu() { save(); game.run = null; game.demo(); setMode('menu', 'menu'); const s = loadSave(); $('#continue').hidden = !s; if (s) $('#continue small').textContent = `${STAGE_NAME[s.stage]}, ${s.dna} DNA`; $('#continue').classList.toggle('main', !!s); $('#new').classList.toggle('main', !s); show('menu'); }
+function menu() { save(); game.run = null; game.demo(); setMode('menu', 'menu'); const s = loadSave(); $('#continue').hidden = !s; if (s) $('#continue small').textContent = `${STAGE_NAME[s.stage]}, generation ${lineage(s).gen}`; $('#continue').classList.toggle('main', !!s); $('#new').classList.toggle('main', !s); show('menu'); }
 function play(run) { game.level = CHALLENGE[settings.level] || CHALLENGE.normal; game.start(run); enter(run); }
 // a new game opens with the hatching scene, played over the game that is already waiting underneath
 let intro = null;
@@ -31,7 +33,7 @@ function begin(run) { game.level = CHALLENGE[settings.level] || CHALLENGE.normal
 function enter(run) { hideTip(); hud(true); setMode('play'); document.activeElement?.blur(); if (!run.taught) hint(0); if (run.ready) events.ready(); }
 function pause() { if (mode !== 'play') return; save(); const r = game.run; $('#sum').textContent = `${STAGE_NAME[r.stage]} stage. ${r.eaten} meals, ${r.kills} cells beaten, ${r.seen.length} of ${Object.keys(SPECIES).length} species found.`; $('#rivals').replaceChildren(...Object.keys(RIVALS).map(id => { const q = r.rivals[id], e = document.createElement('div'); e.dataset.s = q.met ? standing(q) : ''; const i = document.createElement('i'), a = document.createElement('b'), s = document.createElement('span'); i.style.background = q.met ? RIVALS[id].line : '#4a6a72'; a.textContent = q.met ? RIVALS[id].name : 'Unknown colony'; s.textContent = !q.met ? 'Not found yet' : { yours: 'Your outpost', allied: 'Ally', hostile: 'Hostile', wary: 'Wary' }[standing(q)] + (q.state === 'taken' ? '' : `, reef level ${q.level}`); e.append(i, a, s); return e; })); setMode('pause', 'pause'); }
 function resume() { setMode('play'); document.activeElement?.blur(); }
-const newRun = diet => ({ diet, stage: 0, growth: 0, dna: 0, forms: [{ stage: 0, diet, cell: startCell(diet) }], home: { level: 1, mates: 2 }, rivals: newRivals(), hunger: 85, energy: 100, hp: 1, cell: startCell(diet), unlocked: [...START_PARTS], ready: false, geo: { x: 3, y: 0 }, zones: ['open'], seen: [], eaten: 0, kills: 0, deaths: 0, time: 0, won: false, taught: false });
+const newRun = diet => ({ diet, stage: 0, growth: 0, dna: 0, tree: [{ gen: 1, stage: 0, diet, cell: startCell(diet) }], ...freshFamily(), home: { level: 1, mates: 2 }, rivals: newRivals(), hunger: 85, energy: 100, hp: 1, cell: startCell(diet), unlocked: [...START_PARTS], ready: false, geo: { x: 3, y: 0 }, zones: ['open'], seen: [], eaten: 0, kills: 0, deaths: 0, time: 0, won: false, taught: false });
 
 /* ---------- messages from the simulation ---------- */
 // how a sound should reach you: from the left or right, and quieter when far away
@@ -56,7 +58,8 @@ const events = {
   raid(id) { sound.play('horn'); tip(`${RIVALS[id].name} raiders are coming for your reef. Get home!`); }, raidhere(id) { sound.play('horn'); hideTip(); toast(`${RIVALS[id].name} is attacking`, 'Defend the heart of your reef.'); },
   repelled(g) { sound.play('grow'); hideTip(); save(); toast('Raid beaten', `+${g} DNA`); if (game.run.ready) events.ready(); }, retreat() { hideTip(); toast('The raiders gave up', 'Your reef is safe for now.'); }, heldoff() { hideTip(); toast('Your mates beat the raid without you', 'One of them was lost.'); },
   sacked({ id, lost, drop }) { sound.play('dead'); hideTip(); save(); toast('Your reef was raided', `${id ? RIVALS[id].name : 'They'} took ${lost} DNA${drop ? ', and the reef shrank a level' : ''}.`); },
-  ready() { sound.play('grow'); tip(`Ready to grow. ${touch ? 'Tap Call mate' : 'Press F to call a mate'} and evolve.`); save(); },
+  ready() { sound.play('grow'); tip(`Fully grown. Swim up to a mate you like and ${touch ? 'tap Call mate' : 'press F'}.`); save(); },
+  brood() { sound.play('tend'); bump('#growth'); toast('You can have young', `Swim up to a mate you like and ${touch ? 'tap Call mate' : 'press F'}. Each one has something different to pass on.`); save(); }, notyet() { sound.play('no'); toast('Too soon for young', 'You can have young at half growth, and again when fully grown.'); },
   rock() { if (!game.run.rocked) { game.run.rocked = true; toast('A meteor fragment fell nearby', 'Follow the yellow arrow and ram it to crack it open.'); } },
   zone(z) { sound.play('zone'); toast(z.name, z.fresh ? `${z.note} +15 DNA` : z.note); bump('#map'); save(); },
   event(kind) { toast({ bloom: 'Algae bloom', fall: 'Something big has died', herd: 'A herd is passing' }[kind], { bloom: 'A cloud of food has opened up nearby.', fall: 'Meat is scattered nearby.', herd: 'Follow them, or watch who does.' }[kind]); },
@@ -68,16 +71,29 @@ const events = {
   },
   spotted({ name, x, y }) { sound.play('tend'); floating(x, y, '!', 'cracked'); toast('Your scout has seen something', `${/^[AEIOU]/.test(name) ? 'An' : 'A'} ${name} is nearby.`); },
   stolen(n) { sound.play('no'); bump('#dna'); toast(`A Snatcher took ${n} DNA`, 'Catch it before it gets away to win back double.'); }, gotback(n) { sound.play('gift'); toast('Got it back', `+${n} DNA`); }, zap() { sound.play('zap'); }, toxin() { sound.play('toxin'); }, love() { sound.play('love'); },
-  part({ key, fresh }) { sound.play('part'); save(); toast(fresh ? `New part: ${PARTS[key].name}` : '+15 DNA', fresh ? `${PARTS[key].text} Call a mate to add it.` : 'You already had that part.'); },
-  edit() { save(); hideTip(); setMode('edit', 'editor'); editor.start(game.run, ok => { let up = false; if (ok) { up = game.hatch(); sound.play('grow'); } const D = game.run.diet; const s = cellStats(game.run.cell); game.run.diet = s.meat && !s.plant ? 'meat' : D; save(); resume(); if (ok) toast(up ? `You are now a ${STAGE_NAME[game.stage]}` : 'Your new cell has hatched', up ? 'Cells that scared you may now be prey.' : abilities()); else if (game.run.ready) events.ready(); }); },
+  part({ key, fresh }) { sound.play('part'); save(); toast(fresh ? `New part: ${PARTS[key].name}` : '+15 DNA', fresh ? `${PARTS[key].text} You can add it when you next have young.` : 'You already had that part.'); },
+  birth(gene) { save(); hideTip(); makeClutch(game.run, gene); save(); nursery(); },
   called() { sound.play('call'); save(); toast(...ENDING.call); },
   win() { save(); hideTip(); const R = game.run; found.done.unshift({ diet: R.diet, cell: JSON.parse(JSON.stringify(R.cell)), note: `${span(R.time)}, ${R.seen.length} species found` }); found.done.length = Math.min(24, found.done.length); store.set(GAL, found); sound.play('call'); sound.play('wave'); finaleT = 0; finaleI = -1; setMode('finale'); $('#hud').classList.remove('on'); $('#lines').hidden = false; $('#lines p').textContent = ''; },
 };
 const game = new Game(world, (n, d) => events[n]?.(d));
 
 const editor = new Editor(world, sound), gallery = new Gallery(world, sound);
+const birth = new Birth(world, sound); birth.changed = save;
+// choosing one of the three young, then shaping it in the creator
+function nursery() {
+  $('#toast').classList.remove('on'); mode = 'birth'; birth.start(game.run, pick => {
+    const R = game.run; if (!pick) { save(); resume(); if (R.ready) events.ready(); return; }
+    const g = R.clutch[pick], young = { ...R, cell: youngFrom(R, g), unlocked: g.k === 'new' && !R.unlocked.includes(g.t) ? [...R.unlocked, g.t] : R.unlocked }, gen = lineage(R).gen + 1; setMode('edit', 'editor');
+    editor.start(young, ok => {
+      if (!ok) { nursery(); return; } R.dna = young.dna; const up = game.hatch(pick, young.cell); sound.play('grow'); save(); resume(); toast(up ? `You are now a ${STAGE_NAME[game.stage]}` : `Generation ${gen} has hatched`, up ? 'Cells that scared you may now be prey.' : abilities()); if (R.ready) events.ready();
+    }, { title: R.ready ? `Generation ${gen}, becoming a ${STAGE_NAME[R.stage + 1]}` : `Generation ${gen}`, slots: slotsNow(R), cancel: 'Back to the three' });
+  }); setMode('birth', 'birth');
+}
+// colours and patterns are free to change at the reef
+function recolour() { if (mode !== 'play' || !game.atHome || !game.player || game.mate?.dance || game.raid?.here) return; save(); const copy = { ...game.run }; setMode('edit', 'editor'); editor.start(copy, ok => { if (ok) { game.recolour(copy.cell); sound.play('grow'); save(); } resume(); }, { title: 'New colours', ok: 'Keep these colours', colour: true }); }
 const span = t => { const m = Math.max(1, Math.round(t / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} minute${m === 1 ? '' : 's'}`; };
-const openGallery = () => { back = mode; remember(game.run); gallery.open({ seen: found.seen, done: found.done, forms: (game.run || loadSave())?.forms }); show('gallery'); }, closeGallery = () => { gallery.close(); show(back === 'pause' ? 'pause' : 'menu'); };
+const openGallery = () => { back = mode; remember(game.run); gallery.open({ seen: found.seen, done: found.done, run: game.run || loadSave(), named: save }); show('gallery'); }, closeGallery = () => { gallery.close(); show(back === 'pause' ? 'pause' : 'menu'); };
 // the ending: a few lines while your cell drifts into the light, then the story of the run
 let finaleT = 0, finaleI = -1; const LINE = 4.6;
 function finale(dt) {
@@ -86,7 +102,7 @@ function finale(dt) {
 }
 function epilogue() {
   if (mode !== 'finale') return; $('#lines').hidden = true; const R = game.run, q = Object.values(R.rivals), a = q.filter(v => v.state !== 'taken' && standing(v) === 'allied').length, c = q.filter(v => v.state === 'taken').length;
-  $('#wintitle').textContent = ENDING.title; $('#wintext').textContent = ENDING.text; gallery.jobs = []; $('#winline').replaceChildren(...gallery.line(R.forms));
+  $('#wintitle').textContent = ENDING.title; $('#wintext').textContent = ENDING.text; gallery.jobs = []; $('#winline').replaceChildren(...gallery.line(R.tree));
   $('#winstats').replaceChildren(...[[span(R.time), 'in the water'], [R.eaten, 'meals'], [R.kills, 'cells beaten'], [`${R.seen.length} of ${Object.keys(SPECIES).length}`, 'species found'], [a, a === 1 ? 'ally' : 'allies'], [c, c === 1 ? 'reef captured' : 'reefs captured']].map(([n, t]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = n; d.append(b, t); return d; }));
   sound.play('grow'); setMode('win', 'win');
 }
@@ -109,19 +125,22 @@ function bump(s) { const e = $(s); e.classList.remove('bump'); void e.offsetWidt
 const pips = $('#pips'); STAGE_NEED.forEach(() => pips.append(document.createElement('i')));
 const arrows = Array.from({ length: 7 }, (_, i) => { const e = document.createElement('div'); e.className = 'arrow' + (i === 4 ? ' gold' : i === 5 ? ' pink' : i === 6 ? ' home' : ''); e.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M34 20 12 6q6 14 0 28z"/></svg>'; $('#marks').append(e); return e; });
 const bars = Array.from({ length: 8 }, () => { const e = document.createElement('div'); e.className = 'hp'; e.append(document.createElement('i')); $('#marks').append(e); return e; });
+const tags = Array.from({ length: 3 }, () => { const e = document.createElement('div'); e.className = 'gene'; $('#marks').append(e); return e; });
 let hudT = 0; for (const id in RIVALS) { const [x, y] = RIVALS[id].at, d = Math.hypot(x, y), k = 42 * (1 - Math.exp(-d / 110)) / d, e = document.createElementNS('http://www.w3.org/2000/svg', 'g'); e.id = 'm-' + id; e.classList.add('reef'); e.setAttribute('transform', `translate(${50 + x * k} ${50 - y * k})`); const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('r', 7); c.style.setProperty('--c', RIVALS[id].line); e.append(c); $('#here').before(e); }
 function hud(force) {
   const R = game.run, P = game.player; if (!R) return;
   const Q0 = game.inside && R.rivals[game.inside]; let n = 0; for (const c of game.cells) if (!c.player && c.wound > 0 && n < bars.length && mode === 'play') { const p = world.toScreen(c.x, c.y + c.r * 1.35), b = bars[n++]; b.style.transform = `translate(${p.x}px,${p.y}px)`; b.style.opacity = 1; b.firstChild.style.transform = `scaleX(${Math.max(0, c.hp / c.max)})`; } if (mode === 'play') { const hearts = []; if (game.raid?.here) hearts.push([game.homePos(), R.home.hp]); if (Q0 && Q0.hp < 99 && Q0.state === 'rival') hearts.push([game.reefPos(game.inside), Q0.hp]); for (const [h, v] of hearts) if (n < bars.length) { const p = world.toScreen(h.x, h.y + game.ref * 1.9), b = bars[n++]; b.style.transform = `translate(${p.x}px,${p.y}px) scale(1.9)`; b.style.opacity = 1; b.firstChild.style.transform = `scaleX(${Math.max(0, v / 100)})`; } } for (; n < bars.length; n++) bars[n].style.opacity = 0;
   const T = mode === 'play' ? game.threats().slice(0, 4) : []; if (mode === 'play') { T[4] = R.called && !R.won ? game.shorePos() : game.orbs[0] || game.rocks[0]; T[5] = game.mate && !game.mate.leave ? game.mate : null; T[6] = game.atHome ? null : game.homePos(); } arrows.forEach((e, i) => { const c = T[i]; e.style.opacity = 0; if (!c) return; const p = world.toScreen(c.x, c.y), m = 34, w = innerWidth, h = innerHeight; if (p.x > 0 && p.x < w && p.y > 0 && p.y < h) return; const a = Math.atan2(p.y - h / 2, p.x - w / 2), k = Math.min((w / 2 - m) / Math.abs(Math.cos(a) || 1e-6), (h / 2 - m) / Math.abs(Math.sin(a) || 1e-6)); e.style.transform = `translate(${w / 2 + Math.cos(a) * k - 20}px,${h / 2 + Math.sin(a) * k - 20}px) rotate(${a}rad)`; e.style.opacity = 1; });
+  // when you can have young, nearby mates show what they would pass on
+  const S = mode === 'play' && game.due && !game.mate ? game.suitors().slice(0, 3) : []; tags.forEach((e, i) => { const c = S[i]; e.style.opacity = c ? 1 : 0; if (!c) return; const p = world.toScreen(c.x, c.y - c.r * 1.5); e.textContent = geneName(c.gene); e.classList.toggle('near', i === 0); e.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,0)`; });
   if (!force && (hudT = (hudT + 1) % 4)) return;
   const set = (id, v) => { const e = $(id); e.style.setProperty('--v', v); e.classList.toggle('low', v < .3); e.setAttribute('aria-valuenow', Math.round(v * 100)); };
   set('#health', P ? Math.max(0, P.hp / P.max) : 0); set('#hunger', R.hunger / 100); set('#energy', R.energy / 100); $('#dna b').textContent = R.dna;
-  $('#stage').textContent = R.won ? 'Giant of the drop' : STAGE_NAME[R.stage]; [...pips.children].forEach((e, i) => e.style.setProperty('--v', i < R.stage ? 1 : i > R.stage ? 0 : Math.min(1, R.growth / STAGE_NEED[i])));
+  $('#stage').firstChild.data = R.won ? 'Giant of the drop' : STAGE_NAME[R.stage]; $('#gen').textContent = `Generation ${lineage(R).gen}`; [...pips.children].forEach((e, i) => { e.style.setProperty('--v', i < R.stage ? 1 : i > R.stage ? 0 : Math.min(1, R.growth / STAGE_NEED[i])); e.classList.toggle('now', i === R.stage); });
   const H = R.home, cost = HOME.cost[H.level - 1]; $('#home').textContent = `Reef level ${H.level}, ${H.mates} mate${H.mates === 1 ? '' : 's'}`; const Q = game.inside && R.rivals[game.inside], gift = Q && !['yours', 'allied'].includes(standing(Q)) ? giftCost(Q.level) : 0, price = gift || (game.atHome && cost) || 0; $('#reefbtn').hidden = !price; if (price) $('#reefbtn span').textContent = gift ? `Offer gift, ${gift} DNA` : `Expand reef, ${cost} DNA`; $('#reefbtn').classList.toggle('ready', !!price && R.dna >= price);
   $('#rallybtn').hidden = !(game.follow || (game.atHome && H.mates > 0)); $('#rallybtn span').textContent = game.follow ? 'Send mates home' : 'Rally mates';
   const G = R.geo, dot = (e, x, y) => { const d = Math.hypot(x, y), k = 42 * (1 - Math.exp(-d / 110)) / (d || 1); e.setAttribute('transform', `translate(${50 + x * k} ${50 - y * k})`); }; dot($('#here'), G.x, G.y); dot($('#m-shore'), ...SHORE.at); $('#m-shore').classList.toggle('met', !!(R.called || R.won)); for (const id in RIVALS) { const e = $('#m-' + id), q = R.rivals[id]; e.classList.toggle('met', q.met); e.dataset.s = standing(q); } for (const z in ZONES) { const e = $('#z-' + z); e.classList.toggle('known', R.zones.includes(z)); e.classList.toggle('now', game.zone === z); } $('#place').textContent = Q ? (Q.state === 'taken' ? 'Your outpost' : `${RIVALS[game.inside].name}, ${standing(Q)}`) : ZONES[game.zone].name;
-  $('#info').textContent = P ? `${P.plant && P.meat ? 'Eats algae and meat' : P.meat ? 'Meat eater' : 'Algae eater'}` : ''; $('#matebtn').classList.toggle('ready', !!R.ready); $('#matebtn').hidden = !!game.mate && !game.mate.leave; $('#toxbtn').hidden = !P?.toxin; $('#zapbtn').hidden = !P?.zap;
+  $('#info').textContent = P ? `${P.plant && P.meat ? 'Eats algae and meat' : P.meat ? 'Meat eater' : 'Algae eater'}` : ''; $('#matebtn').hidden = !game.due || (!!game.mate && !game.mate.leave); $('#lookbtn').hidden = !game.atHome || !!game.raid?.here; $('#toxbtn').hidden = !P?.toxin; $('#zapbtn').hidden = !P?.zap;
 }
 
 /* ---------- input ---------- */
@@ -129,9 +148,10 @@ function hud(force) {
 const held = new Set(); let ptr = null, useKeys = false, keysAt = 0, drag0 = null;
 const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 addEventListener('keydown', e => {
+  if (e.target.id === 'line' && e.code !== 'Escape') return;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'intro') intro.skip(); else if (mode === 'finale') epilogue(); else if (!$('#settings').hidden) closeSettings(); else if (!$('#gallery').hidden) closeGallery(); else if (mode === 'pause') resume(); return; }
   if (mode !== 'play') return; sound.unlock(); if (MOVE[e.code]) { held.add(e.code); useKeys = true; keysAt = performance.now(); drag0 = null; e.preventDefault(); } if (e.code === 'Space' || e.code === 'ShiftLeft') { e.preventDefault(); if (!e.repeat) game.input.dash = true; }
-  if (!e.repeat) { if (e.code === 'KeyF') callMate(); if (e.code === 'KeyG') useReef(); if (e.code === 'KeyR') game.rally(); if (e.code === 'KeyE') game.input.toxin = true; if (e.code === 'KeyQ') game.input.zap = true; }
+  if (!e.repeat) { if (e.code === 'KeyF') callMate(); if (e.code === 'KeyG') useReef(); if (e.code === 'KeyC') recolour(); if (e.code === 'KeyR') game.rally(); if (e.code === 'KeyE') game.input.toxin = true; if (e.code === 'KeyQ') game.input.zap = true; }
 });
 addEventListener('keyup', e => { if (held.delete(e.code)) keysAt = performance.now(); }); addEventListener('blur', () => { held.clear(); pause(); });
 const cv = $('#view');
@@ -141,7 +161,7 @@ addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && ptr && M
 cv.addEventListener('pointerdown', e => { sound.unlock(); if (mode !== 'play') return; ptr = { x: e.clientX, y: e.clientY }; if (e.pointerType !== 'mouse') useKeys = false; if (e.pointerType === 'mouse') game.input.dash = true; else cv.setPointerCapture?.(e.pointerId); });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerType !== 'mouse') ptr = null; });
 $('#dashbtn').addEventListener('pointerdown', e => { e.preventDefault(); game.input.dash = true; });
-$('#toxbtn').addEventListener('pointerdown', e => { e.preventDefault(); game.input.toxin = true; }); $('#zapbtn').addEventListener('pointerdown', e => { e.preventDefault(); game.input.zap = true; }); $('#reefbtn').addEventListener('click', e => { e.currentTarget.blur(); useReef(); }); $('#rallybtn').addEventListener('click', e => { e.currentTarget.blur(); game.rally(); }); $('#matebtn').addEventListener('click', e => { e.currentTarget.blur(); callMate(); });
+$('#toxbtn').addEventListener('pointerdown', e => { e.preventDefault(); game.input.toxin = true; }); $('#zapbtn').addEventListener('pointerdown', e => { e.preventDefault(); game.input.zap = true; }); $('#reefbtn').addEventListener('click', e => { e.currentTarget.blur(); useReef(); }); $('#rallybtn').addEventListener('click', e => { e.currentTarget.blur(); game.rally(); }); $('#matebtn').addEventListener('click', e => { e.currentTarget.blur(); callMate(); }); $('#lookbtn').addEventListener('click', e => { e.currentTarget.blur(); recolour(); });
 // zoom: wheel, + and - keys, pinch, or the slider in settings
 let zoomT; function zoom(v) { settings.zoom = game.zoom = Math.max(.7, Math.min(2, v)); $('#s-zoom').value = 270 - settings.zoom * 100; clearTimeout(zoomT); zoomT = setTimeout(() => store.set(SET, settings), 400); }
 cv.addEventListener('wheel', e => { if (mode !== 'play') return; e.preventDefault(); zoom(settings.zoom * (1 + Math.max(-1, Math.min(1, e.deltaY / 60)) * .07)); }, { passive: false });
@@ -189,13 +209,14 @@ function tune(dt) {
   if (mode !== 'play' && mode !== 'pause') fight = 0; else if (mode === 'play' && (blowT -= dt) < 0) fight = Math.max(0, fight - dt / 4);
   sound.mood({ fight: mode === 'play' ? Math.max(fight, game.raid?.here ? .8 : 0) : 0 });
   const shore = mode === 'finale' || mode === 'win' || (mode === 'play' && !!world.shore);
-  sound.mood({ theme: mode === 'edit' ? 'editor' : shore ? 'shore' : mode === 'menu' ? 'open' : game.zone, stage: mode === 'menu' ? 1 : mode === 'finale' || mode === 'win' ? 4 : game.stage, danger: mode !== 'play' ? 0 : Math.max(near, game.raid?.here ? .7 : 0, P && P.hp < P.max * .3 ? .5 : 0), quiet: mode === 'pause' || mode === 'dead' ? 1 : 0, swim: mode === 'play' && P ? Math.min(1, P.effort * .8) : 0 });
+  sound.mood({ theme: mode === 'edit' || mode === 'birth' ? 'editor' : shore ? 'shore' : mode === 'menu' ? 'open' : game.zone, stage: mode === 'menu' ? 1 : mode === 'finale' || mode === 'win' ? 4 : game.stage, danger: mode !== 'play' ? 0 : Math.max(near, game.raid?.here ? .7 : 0, P && P.hp < P.max * .3 ? .5 : 0), quiet: mode === 'pause' || mode === 'dead' ? 1 : 0, swim: mode === 'play' && P ? Math.min(1, P.effort * .8) : 0 });
 }
 let raised = false; const sharp = world.ratio; let halted = false, last = 0, slow = 0, fast = 0, saveT = 0, drift = 0;
 function step(dt, draw = true) {
   if (intro) { pad(); intro?.step(dt, draw); return; }
   gallery.frame(); tune(dt);
   if (mode === 'edit') { editor.frame(dt); if (draw) world.render(); return; }
+  if (mode === 'birth') { birth.frame(dt); if (draw) world.render(); return; }
   if (mode === 'finale') { game.update(dt); if (mode === 'finale') finale(dt); } else if (mode === 'play') { steer(); game.update(dt); if ((saveT += dt) > 5) { saveT = 0; save(); } } else if (mode === 'menu' || mode === 'dead') game.update(dt * (mode === 'dead' ? .5 : 1));
   if (mode === 'menu') { drift += dt; game.anchor.x += Math.cos(drift * .07) * dt * .9; game.anchor.y += Math.sin(drift * .05) * dt * .5; }
   const still = mode === 'pause' || mode === 'win'; world.frame(still ? dt * .15 : dt, game.anchor.x + (game.player?.vx || 0) * .34, game.anchor.y + (game.player?.vy || 0) * .34, game.viewHalf() * (game.mate?.dance ? .5 : game.finale ? 1.45 : 1)); if (still) game.animate(dt * .3); if (mode !== 'menu' && mode !== 'finale') hud(); if (draw) world.render();
@@ -210,5 +231,5 @@ addEventListener('resize', () => world.resize()); document.addEventListener('vis
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); save(); pause(); toast('Graphics paused', 'The browser stopped the 3D view. Reload the page to carry on from your save.'); });
 menu(); world.warmUp(); $('#boot').remove();
 const hot = window.claude?.hot; hot?.snapshot?.(() => { save(); return { run: game.run }; }); hot?.ready?.(d => { const s = validSave(d?.run); if (s) { play(s); pause(); } });
-window.__game = { sound, gallery, found, finish: epilogue, game, editor, settings, world, step, get mode() { return mode; }, play, begin, newRun, get intro() { return intro; }, stop: () => { halted = true; }, setPtr: p => { ptr = p; useKeys = false; } };
+window.__game = { sound, gallery, found, finish: epilogue, game, editor, birth, settings, world, step, get mode() { return mode; }, play, begin, newRun, get intro() { return intro; }, stop: () => { halted = true; }, setPtr: p => { ptr = p; useKeys = false; } };
 requestAnimationFrame(t => { last = t; loop(t); });
