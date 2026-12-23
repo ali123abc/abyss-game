@@ -90,7 +90,7 @@ export class Game {
     this.places(dt); this.regrow(dt); this.collide(); this.digest(dt); this.trails(dt); this.feed(dt);
     for (const cl of this.world.clouds) if (cl.wild) this.poison(cl, dt); else for (const c of this.cells) if (!c.player && !(P && this.pals(P, c)) && !c.immune && hyp(c.x - cl.x, c.y - cl.y) < cl.r + c.r * .5) { this.hurt(c, weight(this.ref) * (6 + 3 * (P?.toxin || 0)) * dt, P, true); c.sick = 5; c.ai.state = 'flee'; c.ai.from = cl; c.ai.hold = 1; }
     for (const p of this.world.plants) { p.t -= dt; if (p.t <= 0) { p.t = rand(4, 8); if (this.pellets.length < 36) { const a = rand(0, 6.28); this.addPellet('plant', p.x + Math.cos(a) * p.r, p.y + Math.sin(a) * p.r, STAGE_R[this.stage] * rand(.2, .32), Math.cos(a) * .4, Math.sin(a) * .4); } } }
-    for (let i = this.cells.length - 1; i >= 0; i--) if (this.cells[i].hp <= 0) this.die(this.cells[i]);
+    for (const c of [...this.cells]) if (c.hp <= 0 && this.cells.includes(c)) this.die(c);   // a copy, as one death can remove other cells too
     this.animate(dt);
     if (this.player && !this.mate?.dance) this.vitals(dt);
   }
@@ -531,7 +531,7 @@ export class Game {
   /* ---------- evolving and coming back ---------- */
   // the young you chose (pick is 'you', 'mate' or 'egg') hatches as the new design of the whole family
   hatch(pick, cell) {
-    const R = this.run, was = this.stage, up = R.ready && this.stage < 4, elder = copyCell(R.cell), { how, sibs } = settle(R, pick, cell); R.elder = elder; this.settledTraits = establish(R); this.prowlT = this.level.prowl ? 14 : 0; if (up) { R.stage = ++this.stage; R.growth = 0; R.ready = false; R.slips = 0; R.told = false; R.hunger = 100; R.energy = 100; R.next = .5; } else R.brood = false;
+    const R = this.run, was = this.stage, up = R.ready && this.stage < 4, elder = copyCell(R.cell), { how, sibs } = settle(R, pick, cell); R.elder = elder; this.settledTraits = establish(R); this.prowlT = this.level.prowl ? 14 : 0; if (up) { R.stage = ++this.stage; R.growth = 0; R.ready = false; R.slips = 0; R.told = false; R.hunger = 100; R.energy = 100; R.next = .5; } R.brood = false;
     const s = cellStats(R.cell); if (s.meat !== s.plant) R.diet = s.meat ? 'meat' : 'plant'; record(R, this.stage, R.diet, how, sibs);
     // the two you did not choose join the reef, in place of mates that carried something else if it is full
     const H = R.home, slots = SLOTS[this.stage]; for (const gene of sibs) { if (H.mates < this.mateCap()) H.mates++; else { const i = R.kin.findIndex(q => !q.up); if (i < 0) continue; R.kin.splice(i, 1); } R.kin.push({ id: R.kid = (R.kid || 0) + 1, gene, up: GROW }); }
@@ -539,14 +539,16 @@ export class Game {
     this.remake(up); if (was !== this.stage) this.world.reef.grow = .3; const { x, y, r } = this.player;
     this.world.setStage(this.stage); this.world.addRing(x, y, r * 6, '#fff3c4', 1); this.world.addRing(x, y, r * 4, '#ff9fcb', .7); this.world.burst(x, y, '#fff3c4', 40, r * 6, r * .5, 1.4); this.world.burst(x, y, '#ff8a70', 24, r * 4, r * .4, 1.2); return up;
   }
-  // swaps the bodies of you and your mates for the current design, where you are
+  // swaps the bodies of you and your mates for the current design, where you are. Rival colonies are redrawn at your new size when you grow, but a raid carries on
   remake(heal) {
     const o = this.player, { x, y, h, r, hp, max } = o; this.cells.splice(this.cells.indexOf(o), 1); o.model.dispose(); this.spawnPlayer(x, y, h); const P = this.player; Object.assign(P, { r, age: .1, safe: 5 }); P.max = 10 * weight(r) * P.tough; P.hp = heal ? P.max : P.max * hp / max; P.model.kick(9);
     for (const c of this.cells) if (c.ai.target === o) { c.ai.target = null; c.ai.state = 'wander'; c.ai.tired = 5; }
-    const crew = this.cells.filter(c => c.follow).length; for (const c of this.cells.filter(c => c.kin || c.clan)) this.vanish(c); this.syncKin().filter(q => !q.up).slice(-crew || 1e9).forEach(q => { if (this.mate?.kid !== q.id) this.addKin(x + rand(-4, 4) * r, y + rand(-4, 4) * r, { follow: true, kid: q.id, gene: q.gene }); });
+    const crew = this.cells.filter(c => c.follow).length; for (const c of this.cells.filter(c => c.kin || (heal && c.clan && !c.raider && !c.helper))) this.vanish(c); this.syncKin().filter(q => !q.up).slice(-crew || 1e9).forEach(q => { if (this.mate?.kid !== q.id) this.addKin(x + rand(-4, 4) * r, y + rand(-4, 4) * r, { follow: true, kid: q.id, gene: q.gene }); });
   }
-  // new colours or pattern, chosen at the reef
-  recolour(cell) { const R = this.run; for (const k of ['a', 'b', 'c', 'pat', 'ps', 'pc']) if (cell[k] != null) { R.cell[k] = cell[k]; if (R.base) R.base[k] = cell[k]; } Object.assign(R.tree.at(-1).cell, R.cell, { parts: R.tree.at(-1).cell.parts }); this.remake(false); }
+  // new colours or pattern, chosen at the reef. Only looks change: whatever was chasing you still is, and you are no safer than before
+  recolour(cell) { const R = this.run; for (const k of ['a', 'b', 'c', 'pat', 'ps', 'pc']) if (cell[k] != null) { R.cell[k] = cell[k]; if (R.base) R.base[k] = cell[k]; } Object.assign(R.tree.at(-1).cell, R.cell, { parts: R.tree.at(-1).cell.parts });
+    const { safe, cool, dash, age } = this.player, after = this.cells.filter(c => c.ai.target === this.player).map(c => [c, { ...c.ai }]); this.remake(false); const P = this.player; Object.assign(P, { safe, cool, dash, age }); for (const [c, ai] of after) if (this.cells.includes(c)) Object.assign(c.ai, ai, { target: P });
+  }
   // everything death costs is settled at once, so closing the game on that screen changes nothing
   passOn() {
     const R = this.run; if (!R.ready) R.growth *= .75; R.hunger = 80; R.energy = 100; R.hp = 1; this.heir = carryOn(R, SLOTS[this.stage]); if (this.heir.egg) this.bornT = Math.min(this.bornT, 12);

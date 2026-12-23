@@ -42,3 +42,15 @@ test.describe('on a phone', () => {
     for (const id of ['#pausebtn', '#dashbtn', '#health']) await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
   });
 });
+
+for (const [width, height] of [[667, 375], [780, 360], [932, 430]]) test.describe(`on a phone held sideways, ${width} by ${height}`, () => {
+  test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+  test('every button fits on the screen without covering another', async ({ game, page }) => {
+    await game.jump({ stage: 3, brood: true, dna: 400, home: { level: 4, mates: 5 } }, 'plant'); await game.pass(1);
+    await page.evaluate(() => { for (const b of document.querySelectorAll('#acts button')) b.hidden = false; });   // the most there can ever be
+    const boxes = await page.evaluate(() => [...document.querySelectorAll('#acts button, #pausebtn, #dashbtn, #vitals .bar, #map svg, #dna')].map(e => { const r = e.getBoundingClientRect(); return { name: e.id || e.parentElement.id, l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
+    const wrong = boxes.filter(q => q.l < 0 || q.t < 0 || q.r > width || q.b > height).map(q => `${q.name} is off the screen`);
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => { if (a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1) wrong.push(`${a.name} covers ${b.name}`); }));
+    expect(wrong).toEqual([]);
+  });
+});

@@ -61,3 +61,27 @@ for (const [name, save] of Object.entries(old)) test(`a save from ${name} still 
 test('a damaged save does not stop the game from opening', async ({ game, page }) => {
   await page.evaluate(() => { __game.stop(); __game.game.run = null; localStorage.setItem('firstdrop.save.v1', '{"stage":2,"diet":"meat","seen":'); }); await game.reload(); await expect(page.locator('#new')).toBeVisible(); await expect(page.locator('#continue')).toBeHidden();
 });
+
+test('new colours do not make you safer or shake off a hunter', async ({ game, page }) => {
+  await game.jump({ stage: 1 }, 'plant');
+  const r = await page.evaluate(() => { const g = __game.game, P = g.player; P.safe = 1; const c = g.addCell('razorfin', P.x + P.r * 5, P.y); Object.assign(c.ai, { state: 'hunt', target: P, tired: 0 }); g.recolour({ a: '#ff0000' }); return { colour: g.run.cell.a, safe: g.player.safe, hunting: c.ai.state === 'hunt' && c.ai.target === g.player && g.player !== P }; });
+  expect(r).toEqual({ colour: '#ff0000', safe: 1, hunting: true });
+});
+
+test('dying next to the relative who takes over does not break the game', async ({ game, page }) => {
+  await game.jump({ stage: 1, home: { level: 3, mates: 5 } }, 'plant'); await game.pass(1);
+  for (let i = 0; i < 3; i++) {
+    // with you last in the list, your death and the relative stepping in leave it two shorter, which used to break the count
+    const mates = await page.evaluate(() => { const g = __game.game, P = g.player; P.safe = 0; P.hp = -9; g.cells = [...g.cells.filter(c => c !== P), P]; return g.cells.filter(c => c.kin).length; });
+    expect(mates).toBeGreaterThan(0); await game.pass(.1); expect(await game.mode()).toBe('dead'); await expect(page.locator('#dead')).toBeVisible(); await page.click('#again'); await game.pass(1); expect(await game.mode()).toBe('play');
+  }
+});
+
+test('having young during a raid does not beat the raiders', async ({ game, page }) => {
+  await game.jump({ stage: 2, ready: true, home: { level: 4, mates: 3 } }, 'plant');
+  const count = () => page.evaluate(() => __game.game.cells.filter(c => c.raider).length);
+  await page.evaluate(() => { const g = __game.game; g.player.safe = 1e3; g.raidT = 0; }); for (let i = 0; i < 60 && !await count(); i++) await game.pass(1);
+  const before = await count(); expect(before, 'raiders have arrived').toBeGreaterThan(0);
+  await page.evaluate(() => { const g = __game.game; g.emit('birth', null); }); await game.chooseYoung(); await page.click('#hatch'); expect(await game.mode()).toBe('play');
+  expect(await count()).toBe(before); expect(await page.evaluate(() => [!!__game.game.raid, __game.game.run.brood])).toEqual([true, false]);
+});
