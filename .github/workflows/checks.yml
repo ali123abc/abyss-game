@@ -1,0 +1,45 @@
+# Plays the game automatically on every pull request, and again on main after a merge.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run that is still going
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  game-works:
+    name: Game works
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the lists of species, parts and places
+        run: npm run test:unit
+      - name: Get a browser
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Play the game
+        run: npm run test:browser
+      - name: Keep pictures of anything that failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: what-went-wrong
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 14
