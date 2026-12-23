@@ -5,9 +5,11 @@ test('the menu appears, with nothing to continue yet', async ({ game, page }) =>
 });
 
 for (const [diet, name] of [['plant', 'algae eater'], ['meat', 'meat eater']]) test(`a new ${name} can swim and dash with the keyboard`, async ({ game, page }) => {
-  await game.begin(diet); const before = await page.evaluate(() => ({ x: __game.game.player.x, energy: __game.game.run.energy }));
-  await page.keyboard.down('KeyD'); await expect.poll(() => page.evaluate(() => __game.game.player.x)).toBeGreaterThan(before.x + 1);
-  await page.keyboard.press('Space'); await expect.poll(() => page.evaluate(() => __game.game.run.energy)).toBeLessThan(before.energy); await page.keyboard.up('KeyD');
+  await game.begin(diet); const look = () => page.evaluate(() => ({ x: __game.game.player.x, energy: __game.game.run.energy, time: __game.game.time }));
+  const start = await look(); await expect.poll(async () => (await look()).time, 'the game runs by itself').toBeGreaterThan(start.time);
+  // from here the check moves the clock on, so that a slow computer gives the same result as a fast one
+  await page.evaluate(() => __game.stop()); const before = await look(); await page.keyboard.down('KeyD'); await game.pass(2); const swum = await look(); expect(swum.x).toBeGreaterThan(before.x + 1);
+  await page.keyboard.press('Space'); await game.pass(.2); expect((await look()).energy).toBeLessThan(swum.energy - 5); await page.keyboard.up('KeyD');
   expect((await game.run()).diet).toBe(diet);
 });
 
