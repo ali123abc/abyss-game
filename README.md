@@ -1,6 +1,6 @@
 # Abyss (working title: First Drop)
 
-A 3D evolution game that runs in the browser. You start as a speck in a tide pool, eat algae or meat, redesign your cell in a 3D editor, raise a family on a home reef, deal with four rival colonies, and finally swim for the shore.
+A 3D evolution game that runs in the browser. You start as a speck in a tide pool, eat algae or meat, claim an old reef as your first home, raise a family there, redesign your cell in a 3D editor, deal with four rival colonies, and finally swim for the shore.
 
 ## Playing it
 
@@ -26,6 +26,8 @@ Then open http://localhost:8000.
 The game follows whichever you used last, the keys or the mouse. To lock it to one, use Steering in the settings.
 
 Bites only count on soft spots, which pulse pink on nearby cells. Spikes hurt whoever bites them, and shell blocks hits until it cracks.
+
+You start alone. Once you have eaten a little, a faint light at the edge of the screen shows the way to an old, empty reef. Stay beside it for 20 seconds and its colour comes back: it is your first home, and two mates join you. Until then you can't have young, no one raids you, and dying puts you back where you began.
 
 You can have young twice in each growth stage: at half growth, and when fully grown. Swim up to a mate whose difference you like and call it. Three young hatch, you choose one, and then shape it in the creator. The gallery keeps your family tree.
 

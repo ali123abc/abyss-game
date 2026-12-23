@@ -72,7 +72,7 @@ export const SPECIES = {
 export const HOME = { size: [9, 12.5, 16.5, 21, 26], mates: [2, 3, 5, 7, 9], cost: [40, 110, 220, 360] }; // territory radius in body lengths, mates it can support, DNA to reach the next level
 // A new game starts with no home: home.level is 0 until you claim the old reef in the middle of the map.
 // at = where you hatch, meals or wait (in seconds) = when the light first shows, hold = seconds beside the reef to claim it, mates = how many cells then join you
-export const START = { at: [-46, 44], meals: 5, wait: 75, hold: 20, mates: 2 };
+export const START = { at: [-46, 44], meals: 8, wait: 90, hold: 20, mates: 2 };
 const P = (...a) => a.map(([t, x]) => ({ t, a: x }));
 // rival colonies: each gains parts from its design as its reef levels up. mood below -20 attacks on sight, 60 or more is an ally
 export const RIVALS = {
