@@ -52,5 +52,20 @@ Progress is saved in the browser.
 | `js/score.js` | The music of that scene, played with the recordings in `audio/` |
 | `js/main.js` | Menus, on-screen display, controls and saving |
 | `vendor/` | Three.js (MIT licence, see `vendor/three-LICENSE.txt`) |
-| `tests/` | Automated players and checks. They need Playwright and expect the game at `~/cellgame`. |
+| `tests/unit/`, `tests/browser/` | The automatic checks, described below |
+| `tests/*.mjs` | Older automated players, run by hand for balance and pictures. They need Playwright and expect the game at `~/cellgame`. |
 | `docs/story-brief.pdf` | The story the game is growing towards |
+
+## Automatic checks
+
+Every pull request is checked by GitHub before it is merged, and main is checked again after each merge. A green tick means everything passed. A red cross means something is broken, so do not merge until it is fixed.
+
+The checks open the real game in a browser and play it: starting out, swimming, eating, growing up, designing a cell, saving, dying, the ending, and a phone-sized screen. An automatic player also spends eight minutes of game time as each kind of eater, looking for anything that breaks. They cannot tell whether the game is fun or looks right, which still needs a person.
+
+To run them on a computer with Node.js 22 or later:
+
+    npm install
+    npx playwright install chromium
+    npm test
+
+A change to how the game works should come with a change to its checks, in the same pull request.
