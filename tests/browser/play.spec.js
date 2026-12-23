@@ -33,7 +33,7 @@ test('a cell with no mouth is not allowed to hatch', async ({ game, page }) => {
 test('dying brings you back at your reef with your design', async ({ game, page }) => {
   await game.jump({ stage: 1, dna: 60, geo: { x: 40, y: 0 } }, 'meat'); const cell = (await game.run()).cell;
   await page.evaluate(() => { const g = __game.game; g.player.safe = 0; g.player.hp = 0; }); await game.pass(.2); expect(await game.mode()).toBe('dead');
-  await expect(page.locator('#dead')).toBeVisible(); await page.click('#again'); await game.pass(.5); expect(await game.mode()).toBe('play'); const run = await game.run(); expect(run.cell).toEqual(cell); expect(run.dna).toBe(60);
+  await expect(page.locator('#dead')).toBeVisible(); await page.click('#again'); await game.pass(.5); expect(await game.mode()).toBe('play'); const run = await game.run(); expect(run.cell).toEqual(cell); expect(run.dna, 'nothing is lost, though mates may already have earned a little').toBeGreaterThanOrEqual(60);
   expect(await page.evaluate(() => __game.game.atHome && __game.game.player.hp > 0)).toBe(true);
 });
 
