@@ -29,6 +29,8 @@ Bites only count on soft spots, which pulse pink on nearby cells. Spikes hurt wh
 
 You can have young twice in each growth stage: at half growth, and when fully grown. Swim up to a mate whose difference you like and call it. Three young hatch, you choose one, and then shape it in the creator. The gallery keeps your family tree.
 
+The two young you don't choose join your reef and need about a minute to grow up. Defend them: a hunter may come for them. Newborns copy mates that are still alive, so useful differences spread. A part your family has carried for three generations becomes a family trait that every mate has. When you die, a relative from the reef carries on.
+
 Progress is saved in the browser.
 
 ## What is where

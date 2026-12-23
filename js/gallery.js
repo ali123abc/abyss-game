@@ -1,5 +1,5 @@
 // The gallery: every species met so far, and your own family tree.
-import { SPECIES, ZONES, STAGE_NAME } from './data.js';
+import { SPECIES, ZONES, STAGE_NAME, PARTS } from './data.js';
 import { express, geneName } from './family.js';
 
 const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -25,7 +25,7 @@ export class Gallery {
   family(R) {
     return R.tree.map((f, i) => {
       const row = el('div', 'gen'), me = this.form(f, `Generation ${f.gen}`, `${STAGE_NAME[f.stage]}, ${f.diet === 'meat' ? 'meat eater' : 'algae eater'}`), how = el('div', 'how'), last = R.tree[i - 1];
-      if (f.how) how.append(el('strong', '', geneName(f.how)), el('span', '', f.how.why)); else how.append(el('strong', '', i ? 'An ancestor' : 'The first cell'), el('span', '', i ? 'It lived before your family kept records.' : 'It all began here.')); row.append(me, how);
+      if (f.how) how.append(el('strong', '', geneName(f.how)), el('span', '', f.how.why)); else how.append(el('strong', '', i ? 'An ancestor' : 'The first cell'), el('span', '', i ? 'It lived before your family kept records.' : 'It all began here.')); if (f.on) how.append(el('span', 'on', `${f.on.n > 1 ? `Carried on by ${f.on.n} relatives. The last brought` : 'Carried on by a relative, which brought'}: ${geneName(f.on.gene).toLowerCase()}.`)); row.append(me, how);
       if (f.sibs?.length && last) { const s = el('div', 'sibs'); for (const g of f.sibs) { const { cell } = express(last.cell, g), c = el('div', 'sib'); c.append(this.pic(cell, JSON.stringify(cell)), el('span', '', geneName(g))); s.append(c); } row.append(s); } return row;
     });
   }
@@ -34,7 +34,7 @@ export class Gallery {
     if (this.tab === VIEW[0]) {
       const all = Object.entries(SPECIES).sort((a, b) => a[1].r - b[1].r); note = `${all.filter(([k]) => D.seen.includes(k)).length} of ${all.length} found, smallest first.`;
       out = all.map(([k, s]) => { const known = D.seen.includes(k), c = el('div', 'spec' + (known ? '' : ' unknown')); c.append(this.pic(s.look, k), el('strong', '', known ? s.name : 'Unknown'), el('span', '', known ? s.note : clue(s))); if (known) c.append(el('em', '', diet(s))); return c; });
-    } else if (this.tab === VIEW[1]) { out = D.run ? this.family(D.run) : []; note = out.length ? 'Your family, from the first cell down to you.' : 'Start a game and your family will appear here.'; }
+    } else if (this.tab === VIEW[1]) { out = D.run ? this.family(D.run) : []; note = out.length ? 'Your family, from the first cell down to you.' + (D.run.traits.length ? ` Family traits: ${D.run.traits.map(p => PARTS[p.t].name.toLowerCase()).join(', ')}.` : '') : 'Start a game and your family will appear here.'; }
     else { out = D.done.map(f => this.form(f, f.diet === 'meat' ? 'Meat eater' : 'Algae eater', f.note)); note = out.length ? 'Cells of yours that finished the journey.' : 'Cells that finish the journey will be kept here.'; }
     $('#galnote').textContent = note; list.replaceChildren(...out); const tree = this.tab === VIEW[1] && out.length > 0; list.classList.toggle('tree', tree); $('#linebox').hidden = !tree; list.scrollTop = tree ? list.scrollHeight : 0; if (tree) { const i = $('#line'); i.value = D.run.line || ''; i.oninput = () => { D.run.line = i.value.trim(); D.named?.(); }; }
   }
