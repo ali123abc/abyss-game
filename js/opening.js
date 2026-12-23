@@ -7,12 +7,10 @@ import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
 import { WATER, SPECIES } from './data.js';
+import { LENGTH, LINES, STIR, SHADOW, BEAT, PUSHES, HATCH, WAKE, LEAVE } from './opening-times.js';
+import { Score } from './score.js';
 import { CellModel, Parts, waterColor } from './cell.js';
 
-/* ---------- the script: when things happen, in seconds ---------- */
-export const LENGTH = 43;
-export const LINES = [[3, 7.5, 'Four billion years ago'], [36.5, 41.5, 'You are the first.']];
-const STIR = 11.2, SHADOW = [12.6, 19.4], BEAT = 18.6, PUSHES = [20.6, 22.9, 25], HATCH = 27.2, WAKE = 29.8, LEAVE = 33.4;
 const FOV = 38, TILT = .3, ROCK = V(0, 0, .72), SIZE = 1.3;
 
 /* ---------- small helpers ---------- */
@@ -103,11 +101,13 @@ export class Opening {
    * renderer: a THREE.WebGLRenderer to draw with (its settings are put back by dispose)
    * cell: the design that hatches, as made by startCell()
    * sound: the game's Sound, or null
+   * instrument: who plays the scene's music, a key of INSTRUMENTS in score.js
+   * handover: start the game's own music as the scene ends
    * half: how much water the last frame shows above and below the cell, in cell radii
    * onLine(text): show these words, or hide them when empty.  onEnd(): the scene is over
    */
-  constructor({ renderer, cell, sound = null, half = 9.5, calm = false, onLine = () => {}, onEnd = () => {} }) {
-    Object.assign(this, { renderer, sound, calm, onLine, onEnd }); this.half = half; this.t = 0; this.done = false; this.line = ''; this.cue = 0;
+  constructor({ renderer, cell, sound = null, instrument = 'piano', handover = true, half = 9.5, calm = false, onLine = () => {}, onEnd = () => {} }) {
+    Object.assign(this, { renderer, sound, handover, calm, onLine, onEnd }); this.score = new Score(sound, instrument); this.half = half; this.t = 0; this.done = false; this.line = ''; this.cue = 0;
     this.kept = { exposure: renderer.toneMappingExposure, mapping: renderer.toneMapping, water: waterColor.value.clone() };
     renderer.toneMapping = THREE.NeutralToneMapping;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(FOV, 1, .1, 400); this.cam.up.set(0, 0, 1);
@@ -277,39 +277,32 @@ export class Opening {
   /* ---------- sound ---------- */
   makeCues() {
     const S = this.sound, list = this.cues = []; if (!S) return; const at = (t, f) => list.push([t, f]), size = s => ({ near: 1, size: s });
-    const low = (note, len, vol) => S.on && S.pad(440 * Math.pow(2, (note - 69) / 12), len, S.ac.currentTime + .02, vol);
-    // a soft swell of pure tones, with none of the buzz of a synth pad
-    const hum = (note, len, vol) => { if (!S.on) return; const f = 440 * Math.pow(2, (note - 69) / 12), t = S.ac.currentTime + .02; [[1, 1], [2, .3], [3, .08]].forEach(([k, v]) => S.osc('sine', f * k, t, len, S.env(vol * v, t, len * .45, len, S.duck))); };
-    const bell = (note, vol, wait = 0) => S.on && S.voice('glass', 440 * Math.pow(2, (note - 69) / 12), S.ac.currentTime + .02 + wait, vol, 0, Math.random() - .5);
-    // deep water: slow waves with quiet between them, a few far-off notes, and one distant call. Nothing here may hold steady, or it sounds like a machine
+    // deep water: slow waves with quiet between them. It must not hold steady, or it sounds like a machine. The music is in score.js
     for (let t = .2; t < 34; t += 5.4) { at(t, () => this.waves(.085, 1.1)); at(t + 2.3, () => this.waves(.006, .9)); }
-    at(1.4, () => { hum(38, 4.5, .035); bell(50, .05); }); at(3.1, () => bell(57, .04)); at(4.3, () => S.bubbles()); at(5.8, () => { hum(45, 4, .025); bell(62, .04); }); at(7.1, () => S.tone(196, 138, 2.4, 'sine', .07)); at(9.2, () => { hum(41, 4, .03); bell(65, .035); }); at(10.5, () => S.bubbles());
-    at(STIR, () => { S.play('block', size(9)); S.puff(.25, 300, 120, .8); }); at(12.4, () => { low(25, 9, .08); low(31, 8, .04); }); at(14.6, () => { S.play('growl', { near: .45, size: 14 }); S.puff(.15, 160, 70, 3, 0, 'lowpass'); }); at(15.6, () => S.play('growl', { near: .45, size: 20 }));
+    at(4.3, () => S.bubbles()); at(10.5, () => S.bubbles());
+    at(STIR, () => { S.play('block', size(9)); S.puff(.25, 300, 120, .8); }); at(14.6, () => { S.play('growl', { near: .45, size: 14 }); S.puff(.15, 160, 70, 3, 0, 'lowpass'); }); at(15.6, () => S.play('growl', { near: .45, size: 20 }));
     for (let t = BEAT, gap = 1.25; t < HATCH - .3; t += gap, gap = Math.max(.56, gap * .93)) { const v = .28 + .3 * (t - BEAT) / (HATCH - BEAT); at(t, () => S.on && S.drum(S.ac.currentTime + .02, v)); at(t + .2, () => S.on && S.drum(S.ac.currentTime + .02, v * .6)); }
-    at(19.2, () => { low(38, 9, .06); low(45, 9, .04); }); PUSHES.forEach((t, i) => { at(t, () => { S.play('crack', size(5 - i)); S.tone(90, 38, .5, 'sine', .5); }); at(t + .16, () => S.play('crack', size(1.6))); at(t + .5, () => S.play('crack', size(.8))); at(t + .9, () => S.bubbles()); });
-    at(24.6, () => { low(50, 5, .05); low(54, 5, .04); low(57, 5, .04); });
-    at(HATCH, () => { S.play('crack', size(6)); S.play('pop', size(2)); S.puff(.45, 200, 1300, 1.6); [38, 50, 57, 62, 66].forEach((n, i) => low(n, 9, .13 - i * .012)); }); at(HATCH + .4, () => { S.bubbles(); [62, 66, 69, 74, 78].forEach((n, i) => bell(n, .17, i * .19)); });
+    PUSHES.forEach((t, i) => { at(t, () => { S.play('crack', size(5 - i)); S.tone(90, 38, .5, 'sine', .5); }); at(t + .16, () => S.play('crack', size(1.6))); at(t + .5, () => S.play('crack', size(.8))); at(t + .9, () => S.bubbles()); });
+    at(HATCH, () => { S.play('crack', size(6)); S.play('pop', size(2)); S.puff(.45, 200, 1300, 1.6); }); at(HATCH + .4, () => S.bubbles());
     for (const p of this.pieces) if (!p.stays) at(p.lands, () => { S.tone(120, 45, .22, 'sine', .3); S.puff(.16, 500, 120, .4); });
-    at(WAKE, () => bell(81, .07)); at(WAKE + .35, () => S.play('tend')); at(31.6, () => S.play('tend')); at(LEAVE, () => { S.play('dash', { near: .5 }); S.bubbles(); }); at(LEAVE + .4, () => S.play('love')); at(36.4, () => S.play('discover'));
-    // the game's own music takes over as the cell reaches open water
-    at(35.2, () => this.score());
+    at(LEAVE, () => { S.play('dash', { near: .5 }); S.bubbles(); });
     list.sort((a, b) => a[0] - b[0]);
   }
   // hands over to the game's own music and its usual water sound (.16 is the level set in audio.js)
-  score() { const S = this.sound; S.mood({ theme: 'open', quiet: 0, danger: 0, stage: 0, swim: .15 }); this.waves(.16, 1.5); if (S.on) { S.step = 0; S.theme = null; S.next = S.ac.currentTime + .1; } }
+  release() { const S = this.sound; if (!S) return; this.waves(this.handover ? .16 : .02, 1.5); if (this.handover) S.mood({ theme: 'open', quiet: 0, danger: 0, stage: 0, swim: .15 }); if (this.handover && S.on) { S.step = 0; S.theme = null; S.next = S.ac.currentTime + .1; } }
   waves(level, slowness) { const S = this.sound; if (S?.on) S.sea.g.gain.setTargetAtTime(level, S.ac.currentTime, slowness); }
   hush() { const S = this.sound; if (S) { S.mood({ quiet: 0, danger: 0, swim: 0 }); S.next = Infinity; if (S.on) S.sea.g.gain.cancelScheduledValues(0); this.waves(0, .05); } }   // holds back the score until its cue
 
   /* ---------- playing ---------- */
-  start() { this.t = 0; this.cue = 0; this.done = false; this.hush(); this.pose(0); }
+  start() { this.t = 0; this.score.stop(); this.score.prepare(); this.cue = 0; this.done = false; this.hush(); this.pose(0); }
   // call once a frame with the seconds that have passed
   update(dt) {
-    dt = Math.min(dt, .1); const before = this.t; this.t += dt; while (this.cue < this.cues.length && this.cues[this.cue][0] <= this.t) { const [when, play] = this.cues[this.cue++]; if (when > before - .3) play(); }
+    dt = Math.min(dt, .1); const before = this.t; this.t += dt; while (this.cue < this.cues.length && this.cues[this.cue][0] <= this.t) { const [when, play] = this.cues[this.cue++]; if (when > before - .3) play(); } this.score.between(before, this.t);
     this.pose(dt); const said = LINES.find(l => this.t >= l[0] && this.t < l[1])?.[2] || ''; if (said !== this.line) this.onLine(this.line = said);
-    if (this.t >= LENGTH && !this.done) { this.done = true; this.onEnd(); }
+    if (this.t >= LENGTH && !this.done) { this.done = true; this.release(); this.onEnd(); }
   }
   // jump straight to the last moment
-  skip() { if (this.done) return; const S = this.sound; if (this.t < 35.2 && S) this.score(); this.cue = this.cues.length; if (this.line) this.onLine(this.line = ''); this.t = LENGTH - .05; for (let i = 0; i < 40; i++) this.pose(1 / 30); }
+  skip() { if (this.done) return; this.score.stop(1); this.cue = this.cues.length; if (this.line) this.onLine(this.line = ''); this.t = LENGTH - .05; for (let i = 0; i < 40; i++) this.pose(1 / 30); }
 
   // everything visible follows from the clock
   pose(dt) {
@@ -359,6 +352,7 @@ export class Opening {
   resize(w, h, ratio) { this.w = w; this.h = h; this.ratio = ratio; this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(ratio); this.composer.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.u.uAsp.value = w / h; this.u.uRes.value.set(w * ratio, h * ratio); this.u.uPx.value = h * ratio / Math.tan(FOV * Math.PI / 360); }
   render() { this.composer.render(); }
   dispose() {
+    this.score.stop();
     for (const m of [this.cell, this.giant, ...this.others.map(o => o.m)]) m.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); o.material?.dispose(); });
     for (const p of this.composer.passes) p.dispose?.(); this.composer.dispose(); this.renderer.toneMappingExposure = this.kept.exposure; this.renderer.toneMapping = this.kept.mapping; waterColor.value.copy(this.kept.water);
   }

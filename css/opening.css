@@ -17,3 +17,5 @@ button.main{background:var(--coral);color:#3a0d0a}button.main:hover{background:#
 #skip{position:fixed;right:18px;bottom:18px;font-size:16px;min-height:44px;padding:8px 20px;opacity:.75}#skip:hover,#skip:focus-visible{opacity:1}
 @keyframes in{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){#after{animation:none}}
+#music{position:fixed;top:18px;left:0;right:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 12px}#music button{font-size:16px;min-height:44px;padding:8px 20px}#music button[aria-pressed=true]{background:var(--ink);color:#06303b}
+body.playing #music{opacity:.55;transition:opacity .4s}body.playing #music:is(:hover,:focus-within){opacity:1}
