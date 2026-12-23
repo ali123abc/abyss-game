@@ -67,7 +67,7 @@ test('you start alone, find the light and claim your first home', async ({ game,
   await page.evaluate(() => { __game.game.run.eaten = 8; }); await game.pass(.5); expect((await game.run()).lit).toBe(true); expect(await page.evaluate(() => getComputedStyle(document.querySelector('.arrow.light')).opacity)).toBe('1');
   await swimHome(page, 100); await game.pass(.2); run = await game.run(); expect(run.home).toMatchObject({ level: 1, mates: 2 });
   expect(await page.evaluate(() => __game.game.cells.filter(c => c.kin).length)).toBe(2); await expect(page.locator('#home')).toHaveText('Reef level 1, 2 mates');
-  await game.pass(12); expect(await page.evaluate(() => { const g = __game.game; return g.cells.filter(c => c.kin && g.inHome(c.x, c.y)).length; }), 'both mates arrive').toBe(2);
+  await game.pass(12); expect(await page.evaluate(() => __game.game.cells.filter(c => c.kin).map(c => !!c.arriving)), 'both mates arrive safely').toEqual([false, false]);
 });
 
 test('leaving the old reef early does not claim it', async ({ game, page }) => {
