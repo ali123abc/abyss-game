@@ -75,3 +75,10 @@ test('a save with a part that no longer exists loses the part and carries on', (
   const s = { ...D.freshFamily(), stage: 1, diet: 'plant', seen: [], dna: 5, cell: { ...D.startCell('plant'), parts: [{ t: 'gone', a: 0 }, { t: 'eye', a: 1 }] }, unlocked: ['gone', 'eye'], kin: [{ id: 1, gene: { k: 'strong', t: 'gone' } }], dormant: [{ t: 'gone', a: 1 }] }, u = D.upgradeSave(s);
   assert.ok(u); assert.deepEqual(u.cell.parts.map(p => p.t).sort(), ['eye', 'filter']); assert.deepEqual(u.unlocked, ['eye']); assert.equal(u.kin.length + u.dormant.length, 0);
 });
+
+test('every branch favours parts that exist, and broken saves lose only what is broken', () => {
+  for (const id in D.RIVALS) { assert.ok(D.BRANCHES[id], id); for (const t of D.BRANCHES[id].favours) assert.ok(D.PARTS[t], t); }
+  const cell = D.startCell('plant'), save = more => D.upgradeSave({ diet: 'plant', stage: 1, growth: 0, dna: 0, seen: [], cell, unlocked: [...D.START_PARTS], ...more });
+  assert.deepEqual(save({}).branches, {}); assert.equal(save({}).as, null);
+  const s = save({ branches: { nightglass: { cell }, sunspear: { cell: { parts: [{ t: 'nonsense', a: 0 }] } } }, as: 'sunspear', main: { cell, base: null, diet: 'plant' } }); assert.deepEqual(Object.keys(s.branches), ['nightglass']); assert.equal(s.as, null); assert.deepEqual(s.cell, cell);
+});

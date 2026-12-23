@@ -131,4 +131,4 @@ export function settle(run, pick, cell) {
 }
 export const NEXT = (run, stage) => stage < 4 ? 99 : run.next < 1 ? 2 : run.next + 1;   // the growth, in bars, at which the next young can be had
 export const lineage = run => run.tree[run.tree.length - 1];
-export const record = (run, stage, diet, how, sibs) => { run.tree.push({ gen: lineage(run).gen + 1, stage, diet, cell: copyCell(run.cell), how, sibs }); if (run.tree.length > 200) run.tree.splice(1, 1); };
+export const record = (run, stage, diet, how, sibs) => { run.tree.push({ gen: lineage(run).gen + 1, ...(run.as && { as: run.as }), stage, diet, cell: copyCell(run.cell), how, sibs }); if (run.tree.length > 200) run.tree.splice(1, 1); };
