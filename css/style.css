@@ -81,3 +81,5 @@ select{font:600 16px Nunito,sans-serif;color:var(--ink);background:#04303a;borde
 #m-shore.met circle{animation:ready 1s infinite alternate}
 @media(max-width:620px){.pic{width:92px;height:92px}#gallist{grid-template-columns:1fr 1fr;gap:8px}.line .spec{width:84px}.line .pic{width:80px;height:80px}.line .spec strong{font-size:14px}}
 @media(max-height:560px){#menu .btns{grid-template-columns:1fr 1fr;width:min(480px,100%);gap:8px}}
+
+.float.shell,.float.spikes,.float.pricked{color:#ffe9b8}.float.weak{color:#ff9fcb}.float.cracked{color:var(--sun);font-size:23px}
