@@ -4,6 +4,7 @@ import { Game } from './game.js';
 import { Sound } from './audio.js';
 import { Editor } from './editor.js';
 import { Gallery } from './gallery.js';
+import { Intro } from './intro.js';
 import { SHORE, ENDING, RIVALS, newRivals, standing, giftCost, HOME, ZONES, SPECIES, PARTS, CHALLENGE, START_PARTS, STAGE_NEED, STAGE_NAME, startCell, upgradeSave, cellStats } from './data.js';
 
 const $ = s => document.querySelector(s), KEY = 'firstdrop.save.v1', SET = 'firstdrop.settings.v1', GAL = 'firstdrop.gallery.v1';
@@ -23,7 +24,11 @@ const found = { seen: [], done: [], ...store.get(GAL) }; if (!Array.isArray(foun
 function remember(run) { let n = 0; for (const k of run?.seen || []) if (!found.seen.includes(k) && SPECIES[k]) { found.seen.push(k); n++; } if (n) store.set(GAL, found); }
 function save() { if (game.run) { memory = game.run; store.set(KEY, game.run); remember(game.run); } }
 function menu() { save(); game.run = null; game.demo(); setMode('menu', 'menu'); const s = loadSave(); $('#continue').hidden = !s; if (s) $('#continue small').textContent = `${STAGE_NAME[s.stage]}, ${s.dna} DNA`; $('#continue').classList.toggle('main', !!s); $('#new').classList.toggle('main', !s); show('menu'); }
-function play(run) { game.level = CHALLENGE[settings.level] || CHALLENGE.normal; game.start(run); hideTip(); hud(true); setMode('play'); document.activeElement?.blur(); if (!run.taught) hint(0); if (run.ready) events.ready(); }
+function play(run) { game.level = CHALLENGE[settings.level] || CHALLENGE.normal; game.start(run); enter(run); }
+// a new game opens with the hatching scene, played over the game that is already waiting underneath
+let intro = null;
+function begin(run) { game.level = CHALLENGE[settings.level] || CHALLENGE.normal; game.start(run); hideTip(); setMode('intro'); document.activeElement?.blur(); intro = new Intro({ world, game, sound, calm: !settings.shake, onDone() { intro = null; enter(run); } }); }
+function enter(run) { hideTip(); hud(true); setMode('play'); document.activeElement?.blur(); if (!run.taught) hint(0); if (run.ready) events.ready(); }
 function pause() { if (mode !== 'play') return; save(); const r = game.run; $('#sum').textContent = `${STAGE_NAME[r.stage]} stage. ${r.eaten} meals, ${r.kills} cells beaten, ${r.seen.length} of ${Object.keys(SPECIES).length} species found.`; $('#rivals').replaceChildren(...Object.keys(RIVALS).map(id => { const q = r.rivals[id], e = document.createElement('div'); e.dataset.s = q.met ? standing(q) : ''; const i = document.createElement('i'), a = document.createElement('b'), s = document.createElement('span'); i.style.background = q.met ? RIVALS[id].line : '#4a6a72'; a.textContent = q.met ? RIVALS[id].name : 'Unknown colony'; s.textContent = !q.met ? 'Not found yet' : { yours: 'Your outpost', allied: 'Ally', hostile: 'Hostile', wary: 'Wary' }[standing(q)] + (q.state === 'taken' ? '' : `, reef level ${q.level}`); e.append(i, a, s); return e; })); setMode('pause', 'pause'); }
 function resume() { setMode('play'); document.activeElement?.blur(); }
 const newRun = diet => ({ diet, stage: 0, growth: 0, dna: 0, forms: [{ stage: 0, diet, cell: startCell(diet) }], home: { level: 1, mates: 2 }, rivals: newRivals(), hunger: 85, energy: 100, hp: 1, cell: startCell(diet), unlocked: [...START_PARTS], ready: false, geo: { x: 3, y: 0 }, zones: ['open'], seen: [], eaten: 0, kills: 0, deaths: 0, time: 0, won: false, taught: false });
@@ -124,7 +129,7 @@ function hud(force) {
 const held = new Set(); let ptr = null, useKeys = false, keysAt = 0, drag0 = null;
 const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 addEventListener('keydown', e => {
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'finale') epilogue(); else if (!$('#settings').hidden) closeSettings(); else if (!$('#gallery').hidden) closeGallery(); else if (mode === 'pause') resume(); return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'intro') intro.skip(); else if (mode === 'finale') epilogue(); else if (!$('#settings').hidden) closeSettings(); else if (!$('#gallery').hidden) closeGallery(); else if (mode === 'pause') resume(); return; }
   if (mode !== 'play') return; sound.unlock(); if (MOVE[e.code]) { held.add(e.code); useKeys = true; keysAt = performance.now(); drag0 = null; e.preventDefault(); } if (e.code === 'Space' || e.code === 'ShiftLeft') { e.preventDefault(); if (!e.repeat) game.input.dash = true; }
   if (!e.repeat) { if (e.code === 'KeyF') callMate(); if (e.code === 'KeyG') useReef(); if (e.code === 'KeyR') game.rally(); if (e.code === 'KeyE') game.input.toxin = true; if (e.code === 'KeyQ') game.input.zap = true; }
 });
@@ -149,7 +154,7 @@ for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => fing
 const padWas = {}; let padOn = false;
 function pad() {
   let g = null; try { g = [...(navigator.getGamepads?.() || [])].find(p => p?.connected); } catch { /* not allowed here */ } if (!g) return null; const b = i => !!g.buttons[i]?.pressed, hit = (i, f) => { if (b(i) && !padWas[i]) f(); padWas[i] = b(i); };
-  if (mode === 'play') { hit(0, () => { game.input.dash = true; }); hit(7, () => { game.input.dash = true; }); hit(1, callMate); hit(2, useReef); hit(3, () => game.rally()); hit(4, () => { game.input.toxin = true; }); hit(5, () => { game.input.zap = true; }); hit(9, pause); } else if (mode === 'pause') hit(9, resume); else hit(9, () => {});
+  if (mode === 'play') { hit(0, () => { game.input.dash = true; }); hit(7, () => { game.input.dash = true; }); hit(1, callMate); hit(2, useReef); hit(3, () => game.rally()); hit(4, () => { game.input.toxin = true; }); hit(5, () => { game.input.zap = true; }); hit(9, pause); } else if (mode === 'pause') hit(9, resume); else if (mode === 'intro') hit(9, () => intro.skip()); else hit(9, () => {});
   let x = (b(15) ? 1 : 0) - (b(14) ? 1 : 0) || g.axes[0] || 0, y = (b(12) ? 1 : 0) - (b(13) ? 1 : 0) || -(g.axes[1] || 0); const m = Math.hypot(x, y); return m > .22 ? { x: x / Math.max(1, m), y: y / Math.max(1, m) } : { x: 0, y: 0 };
 }
 function steer() {
@@ -162,8 +167,8 @@ function steer() {
 /* ---------- buttons and settings ---------- */
 const on = (id, f) => $(id).addEventListener('click', () => { sound.unlock(); sound.play('click'); f(); });
 on('#continue', () => { const s = loadSave(); if (s) play(s); }); on('#new', () => { for (const d of ['plant', 'meat']) { const b = $('#pick-' + d); if (!b.querySelector('canvas')) b.prepend(world.portrait(startCell(d), 320)); } $('#warn').hidden = !loadSave(); show('pick'); });
-on('#pick-plant', () => play(newRun('plant'))); on('#pick-meat', () => play(newRun('meat'))); on('#pickback', () => show('menu'));
-on('#resume', resume); on('#pausebtn', pause); on('#restart', () => show('pick')); on('#tomenu', menu); on('#again', () => { game.revive(); save(); hideTip(); resume(); if (game.run.ready) events.ready(); }); on('#deadmenu', () => { if (!game.run.ready) game.run.growth *= .75; game.run.hunger = 80; game.run.hp = 1; menu(); }); on('#roam', () => { leaveEnding(); resume(); }); on('#winmenu', () => { leaveEnding(); menu(); }); on('#skip', epilogue); on('#gal1', openGallery); on('#gal2', openGallery); on('#galdone', closeGallery);
+on('#pick-plant', () => begin(newRun('plant'))); on('#pick-meat', () => begin(newRun('meat'))); on('#pickback', () => show('menu'));
+on('#resume', resume); on('#pausebtn', pause); on('#restart', () => show('pick')); on('#tomenu', menu); on('#again', () => { game.revive(); save(); hideTip(); resume(); if (game.run.ready) events.ready(); }); on('#deadmenu', () => { if (!game.run.ready) game.run.growth *= .75; game.run.hunger = 80; game.run.hp = 1; menu(); }); on('#roam', () => { leaveEnding(); resume(); }); on('#winmenu', () => { leaveEnding(); menu(); }); on('#skip', () => intro ? intro.skip() : epilogue()); on('#gal1', openGallery); on('#gal2', openGallery); on('#galdone', closeGallery);
 $('#restart').addEventListener('click', () => { for (const d of ['plant', 'meat']) { const b = $('#pick-' + d); if (!b.querySelector('canvas')) b.prepend(world.portrait(startCell(d), 320)); } $('#warn').hidden = false; });
 $('#pickback').addEventListener('click', () => { if (mode === 'pause') show('pause'); });
 const openSettings = () => { back = mode; show('settings'); }, closeSettings = () => { store.set(SET, settings); show(back === 'pause' ? 'pause' : 'menu'); };
@@ -184,6 +189,7 @@ function tune(dt) {
 }
 let raised = false; const sharp = world.ratio; let halted = false, last = 0, slow = 0, fast = 0, saveT = 0, drift = 0;
 function step(dt, draw = true) {
+  if (intro) { pad(); intro?.step(dt, draw); return; }
   gallery.frame(); tune(dt);
   if (mode === 'edit') { editor.frame(dt); if (draw) world.render(); return; }
   if (mode === 'finale') { game.update(dt); if (mode === 'finale') finale(dt); } else if (mode === 'play') { steer(); game.update(dt); if ((saveT += dt) > 5) { saveT = 0; save(); } } else if (mode === 'menu' || mode === 'dead') game.update(dt * (mode === 'dead' ? .5 : 1));
@@ -193,11 +199,12 @@ function step(dt, draw = true) {
 function loop(t) {
   if (halted) return; requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (raw > .5 || raw <= 0) return; step(Math.min(raw, .05));
   // lower the resolution if this computer struggles
-  if (raw > .024) { slow++; fast = 0; } else { slow = Math.max(0, slow - .5); fast++; } if (fast > 1200 && world.ratio < sharp && !raised) { raised = true; fast = 0; world.ratio = Math.min(sharp, world.ratio / .8); world.resize(); }   // and give some sharpness back, once, if it copes if (slow > 50) { slow = 0; if (world.ratio > .8) { world.ratio = Math.max(.75, world.ratio * .8); world.resize(); } else if (world.glow && !game.lowSet) { game.lowSet = true; world.glow = false; } }
+  if (raw > .024) { slow++; fast = 0; } else { slow = Math.max(0, slow - .5); fast++; } if (fast > 1200 && world.ratio < sharp && !raised) { raised = true; fast = 0; world.ratio = Math.min(sharp, world.ratio / .8); world.resize(); }   // and give some sharpness back, once, if it copes
+  if (slow > 50) { slow = 0; if (world.ratio > .8) { world.ratio = Math.max(.75, world.ratio * .8); world.resize(); } else if (world.glow && !game.lowSet) { game.lowSet = true; world.glow = false; } }
 }
 addEventListener('resize', () => world.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('pagehide', save);
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); save(); pause(); toast('Graphics paused', 'The browser stopped the 3D view. Reload the page to carry on from your save.'); });
 menu(); world.warmUp(); $('#boot').remove();
 const hot = window.claude?.hot; hot?.snapshot?.(() => { save(); return { run: game.run }; }); hot?.ready?.(d => { const s = validSave(d?.run); if (s) { play(s); pause(); } });
-window.__game = { sound, gallery, found, finish: epilogue, game, editor, settings, world, step, get mode() { return mode; }, play, newRun, stop: () => { halted = true; }, setPtr: p => { ptr = p; useKeys = false; } };
+window.__game = { sound, gallery, found, finish: epilogue, game, editor, settings, world, step, get mode() { return mode; }, play, begin, newRun, get intro() { return intro; }, stop: () => { halted = true; }, setPtr: p => { ptr = p; useKeys = false; } };
 requestAnimationFrame(t => { last = t; loop(t); });

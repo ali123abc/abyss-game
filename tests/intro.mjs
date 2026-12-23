@@ -1,0 +1,15 @@
+// A new game opens with the hatching scene and hands over to the game; it can be skipped at any point; Continue goes straight in.
+import { open } from './shot.mjs';
+const out = process.argv[2], { b, p } = await open(640, 360); let bad = 0; const check = (name, ok, more = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', name, more); };
+const state = () => p.evaluate(() => { const G = __game; return { mode: G.mode, intro: !!G.intro, running: !!G.intro?.running, t: G.intro?.opening?.t, lines: !document.querySelector('#lines').hidden, P: !!G.game.player, exposure: G.world.renderer.toneMappingExposure, music: G.sound.next }; });
+const start = async id => { await p.click('#new'); await p.click(id); await p.waitForFunction('__game.intro?.running', null, { timeout: 30000 }); };
+await start('#pick-plant'); let s = await state(); check('new game plays the scene', s.mode === 'intro' && s.lines, JSON.stringify(s)); await p.evaluate(() => __game.stop());
+// run it to the end with the page's own loop stopped
+await p.evaluate(() => { const G = __game; while (G.intro && G.intro.opening.t < 42.9) G.step(1 / 20, false); }); s = await state(); check('it reaches the end', s.t > 42.8);
+await p.evaluate(() => { const G = __game; while (G.intro) G.step(1 / 60, true); window.h0 = G.game.player.h; window.r0 = { dna: G.game.run.dna, eaten: G.game.run.eaten, seen: G.game.run.seen.length }; for (let i = 0; i < 2; i++) G.step(1 / 60, true); }); if (out) await p.screenshot({ path: out + '/fade.png' });
+s = await state(); check('the game takes over', s.mode === 'play' && !s.intro && !s.lines && s.P && isFinite(s.music), JSON.stringify(s)); check('the new game starts from nothing', await p.evaluate(() => !r0.dna && !r0.eaten && !r0.seen)); check('tone settings are restored', Math.abs(s.exposure - 1.05) < 1e-6);
+await p.waitForTimeout(2200); check('the sheet is gone', await p.evaluate(() => !document.querySelector('.sheet'))); await p.evaluate(() => { for (let i = 0; i < 60; i++) __game.step(1 / 30, i === 59); }); if (out) await p.screenshot({ path: out + '/play.png' });
+await p.reload(); await p.waitForFunction('window.__game'); await p.click('#continue'); s = await state(); check('Continue goes straight into the game', s.mode === 'play' && !s.intro);
+await p.keyboard.press('Escape'); await p.click('#restart'); await p.click('#pick-meat'); await p.waitForFunction('__game.intro?.running', null, { timeout: 30000 }); await p.click('#skip'); await p.waitForFunction('!__game.intro', null, { timeout: 20000 }); s = await state(); check('Skip works after a restart', s.mode === 'play' && await p.evaluate(() => __game.game.run.diet === 'meat'));
+await p.keyboard.press('Escape'); await p.click('#restart'); await p.click('#pick-plant'); await p.keyboard.press('Escape'); await p.waitForFunction('!__game.intro', null, { timeout: 20000 }); s = await state(); check('Escape works before the scene is even built', s.mode === 'play' && !s.lines);
+await b.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

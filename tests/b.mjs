@@ -1,7 +1,7 @@
 import { open, run } from './shot.mjs';
 const { b, p } = await open(); const ev = (f, a) => p.evaluate(f, a), S = n => p.screenshot({ path: `/tmp/${n}.png` });
 // live loop with real keyboard
-await p.click('#new'); await p.click('#pick-plant'); await p.keyboard.down('KeyD'); await p.waitForTimeout(2500); await p.keyboard.press('Space'); await p.waitForTimeout(200); await p.keyboard.up('KeyD');
+await p.click('#new'); await p.click('#pick-plant'); await p.evaluate(() => __game.intro?.skip()); await p.keyboard.down('KeyD'); await p.waitForTimeout(2500); await p.keyboard.press('Space'); await p.waitForTimeout(200); await p.keyboard.up('KeyD');
 console.log('keyboard', await ev(() => [__game.mode, __game.game.player.x.toFixed(2), __game.game.run.energy.toFixed(0)]));
 await p.keyboard.press('Escape'); console.log('paused', await ev(() => __game.mode)); await p.waitForTimeout(500); await S('4pause'); await p.click('#resume');
 await ev(() => __game.stop());
