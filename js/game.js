@@ -1,5 +1,5 @@
 // The simulation: survival rules, feeding, fighting, growth and the behaviour of every other cell.
-import { SHORE, RIVALS, HOSTILE, ALLY, giftCost, HOME, ZONES, zoneAt, SPECIES, PARTS, CHALLENGE, STAGE_R, STAGE_NEED, cellStats, single, armourOf } from './data.js';
+import { SHORE, RIVALS, HOSTILE, ALLY, giftCost, HOME, ZONES, zoneAt, SPECIES, PARTS, CHALLENGE, STAGE_R, STAGE_NEED, cellStats, sides, armourOf } from './data.js';
 import { CellModel } from './cell.js';
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot;
@@ -30,7 +30,7 @@ export class Game {
   }
   applyStats(P) {
     Object.assign(P, cellStats(this.run.cell)); P.mouths = []; P.max = 10 * weight(P.r) * P.tough; P.diet = P.meat && !P.plant ? 'meat' : 'plant';
-    for (const p of this.run.cell.parts) for (const q of single(p) || p.solo ? [1] : [1, -1]) { if (['filter', 'jaw', 'proboscis', 'beak'].includes(p.t)) P.mouths.push({ t: p.t, a: p.a * q }); }
+    for (const p of this.run.cell.parts) for (const q of sides(p)) { if (['filter', 'jaw', 'proboscis', 'beak'].includes(p.t)) P.mouths.push({ t: p.t, a: p.a * q }); }
   }
   playerRadius() { return STAGE_R[this.stage] * (1 + .2 * clamp(this.run.growth / STAGE_NEED[this.stage], 0, 1)); }
   viewHalf() { return STAGE_R[this.stage] * 7.6 * (this.run ? this.zoom : 1.1) * (this.player ? this.player.view : 1); }
@@ -244,7 +244,8 @@ export class Game {
       if (c.glow) { const q = c.lure ? 1.5 : 0; W.light(c.x + Math.cos(c.h) * c.r * q, c.y + Math.sin(c.h) * c.r * q, c.r * (c.lure ? 1.3 : 3.2), c.glow, (.25 + .75 * D) * (.75 + .25 * Math.sin(this.time * 2 + c.age)) * (c.lure ? 1 : .55)); }
     }
     for (const o of this.orbs) W.light(o.x, o.y, o.r * 5, '#ffd75c', .5 + .3 * D); for (const o of this.rocks) W.light(o.x, o.y, o.r * 4, '#ffcf5c', .3 + .5 * D);
-    if (P && this.run) for (const c of this.cells) if (c.weak != null && !c.player && !(c.fog > .4) && !this.pals(P, c)) { const d = hyp(c.x - P.x, c.y - P.y) - c.r, far = P.r * (5 + 4 * Math.min(2, P.feelers || 0)); if (d < far) { const a = c.h + c.weak; W.light(c.x + Math.cos(a) * c.r * .95, c.y + Math.sin(a) * c.r * .95, c.r * .85, '#ff3f86', (.5 + .3 * Math.sin(this.time * 5)) * Math.min(1, (far - d) / P.r)); } }
+    if (P && this.run) for (const c of this.cells) if (c.weak != null && !c.player && !(c.fog > .4) && !this.pals(P, c)) { const d = hyp(c.x - P.x, c.y - P.y) - c.r, far = P.r * (5 + 4 * Math.min(2, P.feelers || 0)); if (d < far) { const a = c.h + c.weak; W.spot(c.x + Math.cos(a) * c.r, c.y + Math.sin(a) * c.r, clamp(c.r * .42, P.r * .3, P.r * .9), Math.min(1, (far - d) / P.r)); } }
+    W.spotsDone();
     if (D > .3) for (const p of this.pellets.slice(0, 45)) W.light(p.x, p.y, p.r * 3.4, p.kind === 'meat' ? '#ff5a6e' : '#8dff5a', .55 * D);
     if (P) { const q = W.toScreen(P.x, P.y); W.darkU.uP.value.set(q.x / innerWidth * 2 - 1, 1 - q.y / innerHeight * 2); if (P.lamp) W.light(P.x, P.y, P.r * (4 + P.lamp), '#ffe9a8', .16 + .3 * D); W.darkU.uR.value = .95 * (1 + .28 * Math.min(2, P.lamp || 0)) * P.view * P.view * 7.6 * STAGE_R[this.stage] / W.half; } W.lightsDone();
   }

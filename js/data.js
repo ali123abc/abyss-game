@@ -128,27 +128,29 @@ export const PARTS = {
 };
 export const START_PARTS = ['filter', 'jaw', 'flagellum', 'spike', 'eye'];
 export const SWATCHES = ['#eaf77a', '#8fe04c', '#2fa866', '#7ff0d4', '#7fd4ff', '#3d7bff', '#6a4fd8', '#c79bff', '#ff8fd0', '#ef4a4a', '#ff8a4c', '#ffd25e', '#fff4dc', '#3a2a55'];
-export const PATTERNS = [['Plain', 0], ['Spots', 1], ['Stripes', 2], ['Rings', 3]];
+export const PATTERNS = [['Plain', 0], ['Spots', 1], ['Stripes', 2], ['Rings', 3], ['Fade', 4], ['Speckles', 5], ['Swirl', 6], ['Tiger', 7]];
 export const startCell = diet => diet === 'meat'
   ? { len: 1.2, taper: .22, lump: 0, freq: 6, a: '#ffc27a', b: '#ef4a4a', pat: 2, parts: [{ t: 'jaw', a: 0 }, { t: 'flagellum', a: Math.PI }, { t: 'eye', a: .75 }] }
   : { len: 1.15, taper: .12, lump: 0, freq: 6, a: '#eaf77a', b: '#58b83a', pat: 1, parts: [{ t: 'filter', a: 0 }, { t: 'flagellum', a: Math.PI }, { t: 'eye', a: .75 }] };
-export const single = p => p.a < .01 || p.a > 3.13;           // on the centre line, so not mirrored
+export const single = p => Math.abs(p.a) < .01 || Math.abs(p.a) > 3.13;           // on the centre line, so not mirrored
+export const sides = p => single(p) || p.solo ? [1] : [1, -1];     // which copies of a part exist
+export const costOf = p => p.solo && !single(p) ? Math.ceil(PARTS[p.t].cost * .6) : PARTS[p.t].cost;
 export const slotsUsed = c => c.parts.length;
 
 // where a cell is protected, as angles around its body (0 is the front). Anything not covered is a weak spot.
 export function armourOf(look) {
   const out = [], add = (k, a, w) => out.push({ k, a, w, hp: 3, t: 0 }), both = (k, a, w) => { add(k, a, w); if (a > .01 && a < 3.13) add(k, -a, w); };
-  if (look.parts) { for (const p of look.parts) { const z = p.s || 1; if (p.t === 'spike' || p.t === 'horn') p.solo ? add('spike', p.a, .24 + .08 * z) : both('spike', p.a, .24 + .08 * z); if (p.t === 'plate') p.solo ? add('plate', p.a, .46 * z) : both('plate', p.a, .46 * z); } return out; }
+  if (look.parts) { for (const p of look.parts) { const z = p.s || 1; if (p.t === 'spike' || p.t === 'horn') sides(p).forEach(q => add('spike', p.a * q, .24 + .08 * z)); if (p.t === 'plate') sides(p).forEach(q => add('plate', p.a * q, .46 * z)); } return out; }
   const n = look.spikes || 0; for (let k = 0; k < n; k++) add('spike', angleIn(.75 + (k + .5) / n * (Math.PI * 2 - 1.5)), .3); for (const a of look.plates || []) both('plate', a, .46); if (look.horns) add('spike', 0, .3); if (look.tails > 4) add('spike', Math.PI, 1.1); return out;
 }
 const angleIn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // turns a design into the numbers the game plays with
 export function cellStats(c) {
-  const n = t => c.parts.filter(p => p.t === t).reduce((s, p) => s + (single(p) ? 1 : 1.6), 0);
-  const push = c.parts.filter(p => p.t === 'flagellum').reduce((s, p) => s + (single(p) ? 1 : 1.6) * (p.a > 1.7 ? 1 : .45), 0), plates = n('plate'), slim = c.len - 1.15;
-  const s = { speed: 4.2 * (1 + .24 * Math.pow(push, .75)) * (1 + slim * .22) * Math.pow(.96, plates), turn: 5 * (1 + .3 * Math.pow(n('cilia'), .7)) * (1 - slim * .35), accel: 3.2 * (1 + .28 * Math.pow(n('cilia'), .7)),
-    tough: 1.75 * (1 - slim * .3) * (1 + .1 * plates), view: Math.min(1.5, .9 + .065 * n('eye') + .13 * n('stalk')), dashCost: 26 * Math.pow(.72, Math.min(2, n('jet'))), dashPow: 2.5 + .45 * Math.min(2, n('jet')), toxin: n('toxin'), zap: n('zap'), spikes: n('spike'), plates };
+  const amount = p => (sides(p).length > 1 ? 1.6 : 1) * (p.s || 1), n = t => c.parts.filter(p => p.t === t).reduce((s, p) => s + amount(p), 0);
+  const push = c.parts.filter(p => p.t === 'flagellum').reduce((s, p) => s + amount(p) * (Math.abs(p.a) > 1.7 ? 1 : .45), 0), plates = n('plate'), slim = c.len - 1.15, wide = ((c.fw || 1) + (c.mw || 1) + (c.bw || 1)) / 3 - 1, bulk = c.parts.reduce((s, p) => s + (p.t === 'flagellum' ? 0 : ((p.s || 1) - 1) * sides(p).length), 0);
+  const s = { speed: 4.2 * (1 + .24 * Math.pow(push, .75)) * (1 + slim * .22) * (1 - wide * .3) * Math.max(.8, 1 - .035 * bulk) * Math.pow(.96, plates), turn: 5 * (1 + .3 * Math.pow(n('cilia'), .7)) * (1 - slim * .35), accel: 3.2 * (1 + .28 * Math.pow(n('cilia'), .7)),
+    tough: 1.75 * (1 - slim * .3) * (1 + wide * .4) * (1 + .1 * plates), view: Math.min(1.5, .9 + .065 * n('eye') + .13 * n('stalk')), dashCost: 26 * Math.pow(.72, Math.min(2, n('jet'))), dashPow: 2.5 + .45 * Math.min(2, n('jet')), toxin: n('toxin'), zap: n('zap'), spikes: n('spike'), plates };
   s.plant = n('filter') + n('proboscis') > 0; s.meat = n('jaw') + n('proboscis') + n('beak') > 0; s.fins = n('fin'); s.horn = n('horn'); s.feelers = n('feeler'); s.lamp = n('lamp'); s.power = (n('jaw') + n('beak') ? 1 + .25 * Math.min(2, n('jaw') + n('beak') - 1) : 0) || (n('proboscis') ? .5 : 0);
   return s;
 }

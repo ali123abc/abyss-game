@@ -22,8 +22,8 @@
   <div id="edtop"><h2 id="edtitle"></h2><p><b id="eddna">0</b> DNA to spend, <span id="edslots"></span></p></div>
   <div id="left"><div id="tabs"></div><div id="shelf"></div></div>
   <div id="right"><div id="diet"></div><div id="stats"></div><button class="main" id="hatch">Hatch this cell</button><button id="cancel">Leave unchanged</button></div>
-  <div id="tools"><div id="picked" hidden><span></span><button id="removepart">Remove</button></div><button id="undo">Undo</button></div>
-  <div id="edmsg" role="status"></div><p id="edhelp">Drag parts to move them, or off the cell to sell them. Drag the water to turn.</p>
+  <div id="tools"><div id="picked" hidden><span></span><label>Size<input type="range" id="psize" min=".65" max="1.45" step=".01"></label><label>Turn<input type="range" id="pturn" min="-.8" max=".8" step=".02"></label><button id="solo"></button><button id="removepart">Remove</button></div><button id="undo">Undo</button><button id="redo">Redo</button><button id="resetview">Reset view</button></div>
+  <div id="bin">Drop here to sell</div><div id="edmsg" role="status"></div><p id="edhelp">Drag a part to move it. Tap one to resize or turn it. Drag the water to look around.</p>
 </section>
 <section class="screen" id="pause" hidden><h2>Paused</h2><p id="sum"></p><div id="rivals"></div><div class="btns"><button class="main" id="resume">Resume</button><button id="gal2">Gallery</button><button id="set2">Settings</button><button id="restart">Restart</button><button id="tomenu">Main menu</button></div></section>
 <section class="screen" id="dead" hidden><h2>Back to the drop</h2><p id="deadby"></p><p>You keep your design and DNA, but lose some growth. You will hatch at your reef.</p><div class="btns"><button class="main" id="again">Hatch again</button><button id="deadmenu">Main menu</button></div></section>

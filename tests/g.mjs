@@ -4,12 +4,9 @@ await ev(() => { const g = __game.game; g.level = { ...g.level, bite: 0 }; g.run
 await p.keyboard.press('KeyF'); for (let i = 0; i < 40 && !(await ev(() => __game.game.mate?.dance > 1)); i++) await run(p, .3); await S('a2'); for (let i = 0; i < 20 && await ev(() => __game.mode) === 'play'; i++) await run(p, .3);
 console.log('mode', await ev(() => __game.mode)); await run(p, .5); await S('a3');
 const n = () => ev(() => [__game.editor.cell.parts.map(q => q.t + '@' + q.a.toFixed(2)).join(' '), __game.editor.dna]);
-await p.click('.tab[data-t=Defence]'); const box = await (await p.$('.part[data-p=spike]')).boundingBox(); await p.mouse.move(box.x + 40, box.y + 40); await p.mouse.down(); await p.mouse.move(500, 300, { steps: 4 }); await p.mouse.move(600, 250, { steps: 5 }); await p.mouse.up(); console.log('drag add', await n());
+await p.click('.tab[data-t=Defence]'); const box = await (await p.$('.part[data-p=spike]')).boundingBox(); await p.mouse.move(box.x + 40, box.y + 40); await p.mouse.down(); await p.mouse.move(500, 300, { steps: 4 }); await p.mouse.move(600, 280, { steps: 5 }); await p.mouse.up(); console.log('drag add', await n());
 await p.click('.part[data-p=plate]'); console.log('click add', await n()); await p.click('.tab[data-t=Abilities]'); await p.click('.part[data-p=zap]'); await run(p, 1); await S('a4');
 await p.click('.tab[data-t=Senses]'); await p.click('.part[data-p=stalk]'); console.log('over slots?', await n());
-// move the spike, then drag it off
-const m = await ev(() => { const e = __game.editor, q = e.screen(e.cell.parts.find(q => q.t === 'spike'), 1); return [q.x, q.y]; }); await p.mouse.move(...m); await p.mouse.down(); await p.mouse.move(m[0] - 60, m[1] + 30, { steps: 5 }); await p.mouse.up(); console.log('moved', await n()); await run(p, .1);
-const m2 = await ev(() => { const e = __game.editor, q = e.screen(e.cell.parts.find(q => q.t === 'spike'), 1); return [q.x, q.y]; }); await p.mouse.move(...m2); await p.mouse.down(); await p.mouse.move(640, 740, { steps: 8 }); await p.mouse.up(); console.log('dropped', await n()); await p.click('#undo'); console.log('undo', await n());
 await p.click('.tab[data-t=Body]'); await p.fill('#b-len', '1.6'); await p.fill('#b-lump', '0.06'); await p.click('.tab[data-t=Colour]'); await p.click('.dot >> nth=6'); await p.click('.pat >> nth=3'); await run(p, 1); await S('a5');
 await p.click('#hatch'); await run(p, .5); console.log(await ev(() => [__game.mode, __game.game.player.zap, __game.game.run.dna])); await ev(() => { const g = __game.game; for (const k of ['nipper', 'mote', 'pufflet']) g.addCell(k, g.player.x + 2, g.player.y + Math.random() * 4 - 2); g.run.energy = 100; }); await run(p, .6); await p.keyboard.press('KeyQ'); await run(p, .2); await S('a6');
 // old save
