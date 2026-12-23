@@ -143,3 +143,12 @@ test('a reef that grows keeps its coral, and you are not pushed about', async ({
   });
   expect(r.kept).toBe(true); expect(r.first).toBe(true); expect(r.banks).toBe(r.plan); expect(r.moved).toBeLessThan(1);
 });
+test('armoured prey does not keep its shell towards you for ever', async ({ game, page }) => {
+  await game.jump({ stage: 4, geo: { x: 40, y: 0 }, home: { level: 1, mates: 0, hp: 100 }, kin: [] }, 'meat');
+  const r = await page.evaluate(() => {
+    const G = __game, g = G.game; g.populate = () => {}; g.cells.filter(c => !c.player).forEach(c => g.vanish(c)); const P = g.player, S = P.r, c = g.addCell('veil', P.x + S * 4, P.y); let open = 0;
+    for (let i = 0; i < 1800; i++) { const a = i / 30 * .9; P.x = c.x + Math.cos(a) * (P.r + c.r) * 1.6; P.y = c.y + Math.sin(a) * (P.r + c.r) * 1.6; P.hp = P.max; g.run.hunger = 90; c.hp = c.max; c.ai.state = 'flee'; c.ai.from = P; c.ai.hold = 1; G.step(1 / 30, false); const v = c.h + c.weak - Math.atan2(P.y - c.y, P.x - c.x); if (Math.abs(Math.atan2(Math.sin(v), Math.cos(v))) < .8) open += 1 / 30; }
+    return { open, weak: c.weak };
+  });
+  expect(r.weak).not.toBeNull(); expect(r.open).toBeGreaterThan(3);
+});

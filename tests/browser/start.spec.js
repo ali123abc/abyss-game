@@ -71,7 +71,8 @@ test('you start alone, find the light and claim your first home', async ({ game,
 });
 
 test('leaving the old reef early does not claim it', async ({ game, page }) => {
-  await alone(game, page, { geo: { x: 4, y: 0 }, lit: true }); await game.pass(10); const half = await page.evaluate(() => __game.game.claim); expect(half).toBeGreaterThan(.4); expect(half).toBeLessThan(.6);
+  await alone(game, page, { geo: { x: 4, y: 0 }, lit: true }); await page.evaluate(() => { const W = __game.world; W.addStream = () => {}; while (W.streams.length) W.removeStream(W.streams[0]); });   // a current could carry an idle cell away
+  await game.pass(10); const half = await page.evaluate(() => __game.game.claim); expect(half).toBeGreaterThan(.4); expect(half).toBeLessThan(.6);
   await page.evaluate(() => { const g = __game.game; g.run.geo.x += 40; }); await game.pass(24); expect(await page.evaluate(() => [__game.game.claim, __game.game.homeless])).toEqual([0, true]);
 });
 
