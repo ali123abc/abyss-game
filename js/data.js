@@ -85,6 +85,15 @@ export const RIVALS = {
   nightglass: { name: 'Nightglass', note: 'Silent, armoured, and at home in the dark.', at: [-8, -116], mood: -30, line: '#8ab0ff', glow: '#7a9cff', coral: [['#3a4fc9', '#a8c4ff'], ['#6a3ac9', '#dcb8ff'], ['#1f8aa8', '#a0f4ff']],
     cell: { len: 1.5, taper: .12, lump: 0, freq: 6, a: '#8fa8ff', b: '#251a66', pat: 3, parts: P(['jaw', 0], ['flagellum', Math.PI], ['stalk', .8], ['plate', 1.4], ['spike', 2], ['plate', 2.2], ['zap', 1.1], ['flagellum', 2.7], ['spike', 1.7], ['cilia', 2.5]) } },
 };
+// Feeding grounds: places outside your home that a guardian holds until you beat it. guard = which creature it is, size = compared with your growth stage, tough = compared with an ordinary one of its kind.
+// Each one you hold gives room for one more mate, plus its own benefit (see `held` in game.js).
+export const GROUND = { level: 2, dna: 40, perStage: 15, heal: 40, room: 1, hear: 3 };   // reef size, DNA for winning, seconds for a guardian to heal fully once you leave, extra mates, and the reef level at which you hear about the grounds
+export const GROUNDS = {
+  shelf: { name: 'Tide Shelf', at: [72, 118], guard: 'ramhorn', title: 'Old Ramhorn', tip: 'It charges in a straight line. Step aside, then strike while it is worn out.', gain: 'Your young now grow up twice as fast.', size: 1.45, tough: 1.35, line: '#ffe6a0', coral: [['#e8c47a', '#fff4d0'], ['#d99a6a', '#ffe0c0'], ['#8fcfc0', '#e0fff4']] },
+  tangle: { name: 'Weed Tangle', at: [-118, 66], guard: 'lurker', title: 'Giant Lurker', tip: 'It hides and lunges. Strike while it is worn out.', gain: 'Hunters now lose sight of you sooner.', size: 1.45, tough: 1.35, line: '#a8d878', coral: [['#4f8f4a', '#c8f09a'], ['#2f6d58', '#98d8b8'], ['#7a6b3a', '#d8c88a']] },
+  fall: { name: 'The Long Fall', at: [66, -118], guard: 'lantern', title: 'Great Lantern', tip: 'Its light looks like food. Strike while it is worn out.', gain: 'Sinking remains now bring you extra DNA.', size: 1.45, tough: 1.35, line: '#8fa0e0', coral: [['#4a5aa8', '#b0c0ff'], ['#5a4a90', '#d0b8f0'], ['#2f7a90', '#98e0f0']] },
+};
+export const newGrounds = () => Object.fromEntries(Object.keys(GROUNDS).map(k => [k, { state: 'wild', hp: 1, met: false, keeper: null }]));
 export const HOSTILE = -20, ALLY = 60, giftCost = level => 30 + level * 15;
 export const newRivals = () => Object.fromEntries(Object.keys(RIVALS).map(k => [k, { level: k === 'sunspear' ? 1 : 2, guards: k === 'sunspear' ? 3 : 4, hp: 100, mood: RIVALS[k].mood, state: 'rival', met: false }]));
 export const standing = s => s.state === 'taken' ? 'yours' : s.mood >= ALLY ? 'allied' : s.mood <= HOSTILE ? 'hostile' : 'wary';

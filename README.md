@@ -31,6 +31,8 @@ You start alone. Once you have eaten a little, a faint light at the edge of the 
 
 You can have young twice in each growth stage: at half growth, and when fully grown. Swim up to a mate whose difference you like and call it. Three young hatch, you choose one, and then shape it in the creator. The gallery keeps your family tree.
 
+Three feeding grounds lie further out, and appear on your map when your reef reaches level 3. A guardian holds each one. It stays on its ground, heals if you leave, and grows as you do. Wait until it is worn out, then bite or ram it. Win, and the ground gives room for one more mate, a benefit of its own, and a mate moves in to look after it.
+
 The two young you don't choose join your reef and need about a minute to grow up. Defend them: a hunter may come for them. Newborns copy mates that are still alive, so useful differences spread. A part your family has carried for three generations becomes a family trait that every mate has. When you die, a relative from the reef carries on.
 
 Progress is saved in the browser.
