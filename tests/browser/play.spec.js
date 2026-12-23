@@ -85,3 +85,27 @@ test('having young during a raid does not beat the raiders', async ({ game, page
   await page.evaluate(() => { const g = __game.game; g.emit('birth', null); }); await game.chooseYoung(); await page.click('#hatch'); expect(await game.mode()).toBe('play');
   expect(await count()).toBe(before); expect(await page.evaluate(() => [!!__game.game.raid, __game.game.run.brood])).toEqual([true, false]);
 });
+
+test('coral is solid: you slide round it without being hurt', async ({ game, page }) => {
+  await game.jump({ home: { level: 3, mates: 0, hp: 100 }, kin: [] });
+  const r = await page.evaluate(() => {
+    const G = __game, g = G.game, out = []; g.cells.filter(c => !c.player).forEach(c => g.vanish(c)); g.populate = () => {};
+    for (const bank of g.world.reef.plan) for (const dash of [false, true]) {   // swim straight at the middle of every bank
+      const P = g.player, h = g.homePos(), l = bank.lobes[1], x = h.x + l.x, y = h.y + l.y, d = Math.hypot(l.x, l.y), at = g.open(x - l.x / d * 5, y - l.y / d * 5, 1); P.x = at.x; P.y = at.y; P.vx = P.vy = 0; g.last.x = P.x; g.last.y = P.y; g.run.geo.x = P.x - h.x; g.run.geo.y = P.y - h.y;
+      P.hp = P.max; g.run.hunger = 100; g.run.energy = 100; let deep = 0; const a = Math.atan2(y - P.y, x - P.x); P.h = a;
+      for (let i = 0; i < 90; i++) { g.input.x = Math.cos(a); g.input.y = Math.sin(a); g.input.dash = dash && i === 20; G.step(1 / 30, false); for (const s of g.solid) deep = Math.max(deep, s.r + P.r * .85 - Math.hypot(P.x - s.x, P.y - s.y)); }
+      out.push({ deep, hurt: P.max - P.hp });
+    }
+    return out;
+  });
+  for (const o of r) { expect(o.deep).toBeLessThan(.1); expect(o.hurt).toBeLessThan(.01); }
+});
+test('every cell keeps out of the coral, and raiders still reach the heart', async ({ game, page }) => {
+  await game.jump({ stage: 2, home: { level: 3, mates: 1, hp: 100 } });
+  const r = await page.evaluate(() => {
+    const G = __game, g = G.game; g.run.rivals.emberjaw.mood = -60; g.raidT = .1; let deep = 0, low = 100;
+    for (let i = 0; i < 1800; i++) { g.run.hunger = 90; g.player.hp = g.player.max; g.player.safe = 5; G.step(1 / 30, false); if (G.mode !== 'play') break; low = Math.min(low, g.run.home.hp); for (const c of g.cells) if (!c.ai.on && c.age > 1) for (const s of g.coralFor(c)) deep = Math.max(deep, (s.r + c.r * .9 - Math.hypot(c.x - s.x, c.y - s.y)) / c.r); }
+    return { deep, low };
+  });
+  expect(r.deep).toBeLessThan(.15); expect(r.low).toBeLessThan(95);
+});

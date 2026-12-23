@@ -41,6 +41,7 @@ Progress is saved in the browser.
 | `js/game.js` | The simulation: survival, fighting, behaviour, reefs and raids |
 | `js/cell.js` | Builds and animates every cell |
 | `js/world.js` | Water, lighting, particles, reefs and camera |
+| `js/coral.js` | Where the coral of each reef stands, what makes it solid, and how cells find their way round it |
 | `js/family.js` | Generations: how traits are inherited, how mutations happen, and the odds |
 | `js/birth.js` | The screen where you choose one of three young |
 | `js/editor.js` | The cell editor |

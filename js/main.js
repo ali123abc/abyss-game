@@ -64,7 +64,7 @@ const events = {
   zone(z) { sound.play('zone'); toast(z.name, z.fresh ? `${z.note} +15 DNA` : z.note); bump('#map'); save(); },
   event(kind) { toast({ bloom: 'Algae bloom', fall: 'Something big has died', herd: 'A herd is passing' }[kind], { bloom: 'A cloud of food has opened up nearby.', fall: 'Meat is scattered nearby.', herd: 'Follow them, or watch who does.' }[kind]); },
   poison() { warn('Poisoned water! Get out.'); }, leech() { warn('A leech has latched on. Dash to shake it off.'); }, tend() { sound.play('tend'); }, buzz() { sound.play('zap'); },
-  crack() { sound.play('crack'); }, block() { sound.play('block'); },
+  bump() { sound.play('bump'); }, crack() { sound.play('crack'); }, block() { sound.play('block'); },
   clash(c) { stir(.25); // tell the player why a hit did or did not count
     const t = { spikes: 'Clash!', pricked: c.mine ? 'Spikes!' : '', shell: c.mine ? 'Shell' : 'Blocked', cracked: c.mine ? 'Shell cracked!' : 'Your shell cracked!', weak: 'Weak spot!' }[c.kind]; if (c.kind !== 'weak') sound.play(c.kind === 'cracked' ? 'crack' : 'block', heard(c)); if (t) floating(c.x, c.y, t, c.kind);
     if (c.mine && c.kind !== 'weak' && c.kind !== 'cracked' && !game.run.armourTip) { game.run.armourTip = true; toast('That side is protected', 'Swim round and hit the pink glowing weak spot.'); }

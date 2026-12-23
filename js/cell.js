@@ -248,16 +248,22 @@ export class CellModel {
 
 const HOMECORAL = [['#ff7f6b', '#ffd0b0'], ['#ff9fcb', '#ffe3f0'], ['#ffb347', '#fff0b8'], ['#a97bff', '#e6d2ff'], ['#46d6b8', '#d4fff0']];
 export function heartGeometry(c0, c1) { const g = new Parts(); g.ball(V(), .62, c0, [0, 1, .03, 0], V(1, 1, .85), 18); for (let k = 0; k < 9; k++) { const a = k * .698, x = Math.cos(a), y = Math.sin(a); g.ball(V(x * .62, y * .62, .1), .24, k % 2 ? c1 : c0, [x, y, .05, k], undefined, 9); g.tube(t => V(x * (.5 + .55 * t), y * (.5 + .55 * t), -.1 - .3 * t), t => .13 * (1 - t * .6), 6, 6, c0, c1, t => [-y, x, .09 * t, t * 2 + k]); } g.ball(V(-.12, .16, .5), .26, c1, [0, 1, .03, 0], undefined, 12); return g.build(); }
-export function reefGeometry(level, CORAL = HOMECORAL) {
+// The coral of a reef, on the outcrops of its plan (js/coral.js). Each is a mound of rock at swimming height with coral growing on top.
+export function reefGeometry(plan, CORAL = HOMECORAL) {
   const g = new Parts(), rnd = i => { const s = Math.sin(i * 57.3 + 4.1) * 9431; return s - Math.floor(s); };
-  const branch = (p, a, len, w, depth, c, id) => { const q = V(p.x + Math.cos(a) * len, p.y + Math.sin(a) * len, p.z + len * .28); g.tube(t => V(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, p.z + (q.z - p.z) * t + Math.sin(t * 3.14) * len * .1), t => w * (1 - t * .35), 5, 7, c[0], depth ? c[0] : c[1]); if (!depth) { g.ball(q, w * .85, c[1], undefined, undefined, 8); return; } for (const s of [-1, 1]) branch(q, a + s * (.38 + rnd(id + s) * .3), len * .74, w * .68, depth - 1, c, id * 2 + s); };
-  const n = 4 + level * 3;
-  for (let k = 0; k < n; k++) {
-    const a = k * 2.39996, R = .5 + Math.sqrt(k) * 1.15, x = Math.cos(a) * R, y = Math.sin(a) * R, c = CORAL[k % CORAL.length], kind = k % 4;
-    if (kind === 0) for (let j = 0; j < 4; j++) branch(V(x, y, -1.7), a + j * 1.57 + rnd(k) * .8, .8, .19, 2, c, k * 7 + j);
-    else if (kind === 1) { g.ball(V(x, y, -1.6), .85, c[0], undefined, V(1, 1, .75), 14); for (let j = 0; j < 14; j++) { const b = j * 2.4, q = Math.sqrt(j / 14) * .72; g.ball(V(x + Math.cos(b) * q, y + Math.sin(b) * q, -1.6 + .6 * Math.sqrt(1 - q * q)), .13, c[1], undefined, undefined, 6); } }
-    else if (kind === 2) for (let j = 0; j < 6; j++) { const b = j * 1.05 + rnd(k), q = j ? .5 : 0, h = .8 + rnd(k * 9 + j) * .6; g.tube(t => V(x + Math.cos(b) * q * (1 + t * .5), y + Math.sin(b) * q * (1 + t * .5), -2 + h * t), t => .22 + .1 * t * t, 6, 9, c[0], c[1]); g.ball(V(x + Math.cos(b) * q * 1.5, y + Math.sin(b) * q * 1.5, -2 + h), .22, '#4a1a3a', undefined, V(1, 1, .3), 8); }
-    else for (let j = 0; j < 11; j++) { const b = j * .571 + rnd(k), L = .9 + rnd(k + j) * .5; g.tube(t => V(x + Math.cos(b) * L * t, y + Math.sin(b) * L * t, -1.9 + 1.1 * Math.sin(t * 1.9)), t => .1 * (1 - t * .5), 9, 6, c[0], c[1], t => [-Math.sin(b), Math.cos(b), .14 * t, t * 2 + j]); }
+  const branch = (p, a, len, w, depth, c, id) => { const q = V(p.x + Math.cos(a) * len * .7, p.y + Math.sin(a) * len * .7, p.z + len * .6); g.tube(t => V(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, p.z + (q.z - p.z) * t), t => w * (1 - t * .35), 4, 7, c[0], depth ? c[0] : c[1]); if (!depth) { g.ball(q, w * .95, c[1], undefined, undefined, 7); return; } for (const s of [-1, 1]) branch(q, a + s * (.45 + rnd(id + s) * .35), len * .74, w * .7, depth - 1, c, id * 2 + s); };
+  for (const o of plan) {
+    const main = CORAL[o.k % CORAL.length], base = '#' + new THREE.Color(main[0]).lerp(new THREE.Color('#3a3150'), .8).getHexString(), rim = '#' + new THREE.Color(main[0]).lerp(new THREE.Color('#5b4b6e'), .6).getHexString(), deep = '#' + new THREE.Color(main[0]).lerp(new THREE.Color('#1c2440'), .88).getHexString();
+    o.lobes.forEach((l, n) => {
+      const id = o.k * 13 + n * 5, H = .5, kind = (o.k + n) % 4, c = n % 3 === 1 ? CORAL[(o.k + 2) % CORAL.length] : main, top = (x, y) => -.35 + H * l.r * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / (l.r * l.r)));
+      g.ball(V(l.x, l.y, -.35), l.r * .95, base, undefined, V(1, 1, H), 18); g.ball(V(l.x + Math.cos(id) * .2, l.y + Math.sin(id) * .2, -2.1), l.r * 1.25, deep, undefined, V(1, 1, 1.1), 12);   // the rock it stands on
+      for (let j = 0; j < 11; j++) { const a = j * .571 + rnd(id + j) * .3, q = l.r * (.2 + rnd(id + j * 3) * .06); g.ball(V(l.x + Math.cos(a) * (l.r - q), l.y + Math.sin(a) * (l.r - q), -.3 + rnd(j + id) * .2), q, j % 3 ? base : rim, undefined, V(1, 1, .8), 9); }   // a knobbly edge, never past the solid part
+      const put = (a, d, f) => { const x = Math.cos(a) * d * l.r, y = Math.sin(a) * d * l.r; f(l.x + x, l.y + y, top(x, y), a); };
+      if (kind === 1) for (let j = 0; j < 15; j++) put(j * 2.4 + id, Math.sqrt((j + .5) / 15) * .8, (x, y, z) => { const q = l.r * .2 * (.7 + rnd(id + j) * .7); g.ball(V(x, y, z), q, c[0], undefined, V(1, 1, .8), 9); g.ball(V(x, y, z + q * .55), q * .55, c[1], undefined, undefined, 7); });   // buttons
+      else if (kind === 0) { for (let j = 0; j < 6; j++) put(j * 1.05 + rnd(id), j ? .38 : 0, (x, y, z, a) => branch(V(x, y, z - .1), a + rnd(id + j) * .6, l.r * .44, l.r * .12, 2, c, id * 7 + j)); }   // antlers
+      else if (kind === 2) { for (let j = 0; j < 12; j++) put(j * 2.4 + id, Math.sqrt((j + .3) / 12) * .74, (x, y, z, a) => { const h = l.r * (.35 + rnd(id * 9 + j) * .35), lx = Math.cos(a) * .16 * l.r, ly = Math.sin(a) * .16 * l.r; g.tube(t => V(x + lx * t, y + ly * t, z - .1 + h * t), t => l.r * (.12 + .05 * t * t), 5, 10, c[0], c[1]); g.ball(V(x + lx, y + ly, z - .1 + h), l.r * .13, '#4a1a3a', undefined, V(1, 1, .3), 8); }); }   // tubes
+      else for (let j = 0; j < 26; j++) put(j * 2.4, Math.sqrt((j + .5) / 26) * .72, (x, y, z, a) => { const L = l.r * (.4 + rnd(id + j) * .22); g.tube(t => V(x + Math.cos(a) * L * .55 * t, y + Math.sin(a) * L * .55 * t, z - .05 + L * Math.sin(t * 1.7)), t => l.r * .055 * (1.1 - t * .4), 7, 6, c[0], c[1], t => [-Math.sin(a), Math.cos(a), .1 * t, t * 2 + j]); g.ball(V(x + Math.cos(a) * L * .55, y + Math.sin(a) * L * .55, z - .05 + L * .99), l.r * .055, c[1], [-Math.sin(a), Math.cos(a), .1, 2 + j], undefined, 6); });   // soft fingers
+    });
   }
   return g.build();
 }
