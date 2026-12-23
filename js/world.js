@@ -6,7 +6,7 @@ import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
 import { WATER, SPECIES } from './data.js';
 import { ShaderPass } from '../vendor/postprocessing/ShaderPass.js';
-import { heartGeometry, reefGeometry, CellModel, Parts, limbMaterial, waterColor, partAnchor } from './cell.js';
+import { heartGeometry, HOMECORAL, reefGeometry, CellModel, Parts, limbMaterial, waterColor, partAnchor } from './cell.js';
 import { coralPlan } from './coral.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -159,6 +159,11 @@ export class World {
       fragmentShader: `varying vec2 v; uniform float uT,uP; uniform vec3 uC; void main(){ float d=length(v),a=atan(v.y,v.x+1e-5); float w=d+.006*sin(a*18.+uT*.8); float line=smoothstep(.014,.003,abs(w-.985))*(.55+.45*smoothstep(-.2,.3,sin(a*46.+uT*.5))); float in_=smoothstep(1.,.96,w)*(.035+.12*smoothstep(.72,1.,w)); gl_FragColor=vec4(mix(uC,vec3(1.,.95,.85),uP),min(1.,line*.8+in_+uP*smoothstep(1.,.9,w)*.35)); ${END} }` })); e.renderOrder = -20; g.add(e);
     this.reefs[id] = { plan, g, m, e, h, grow: 0, pulse: 1, hit: 0 }; this.scene.add(g);
   }
+  // the old, empty reef you find at the start: grey and still. Its colour comes back as k goes from 0 to 1
+  setOldReef(k) {
+    const mix = (c, old) => '#' + new THREE.Color(old).lerp(new THREE.Color(c), k).getHexString();
+    this.setReef(1, 'home', HOMECORAL.map(([a, b]) => [mix(a, '#6b7880'), mix(b, '#a9b5b8')]), mix('#ff9e85', '#8fa9b0'), [mix('#ff7f6b', '#5f6b74'), mix('#ffe3d6', '#a3afb3')]); Object.assign(this.reefs.home, { grow: 1, pulse: 0, still: true });
+  }
   // the shore: a bank of pale sand with waves sliding over it, and sunlight pouring in
   setShore(on) {
     if (!on) { if (this.shore) { this.shore.removeFromParent(); this.shore.geometry.dispose(); this.shore.material.dispose(); this.shore = null; } return; } if (this.shore) return;
@@ -174,7 +179,7 @@ export class World {
   placeShore(dt, x, y, R) { const m = this.shore; if (!m) return; const u = m.material.uniforms.uA; u.value = Math.min(1, u.value + dt * .6); m.position.set(x, y, -R * .03); m.scale.setScalar(R); }
   clearReef(id = 'home') { const q = this.reefs[id]; if (!q) return; q.g.removeFromParent(); for (const m of [q.m, q.e, q.h]) { m.geometry.dispose(); m.material.dispose(); } delete this.reefs[id]; }
   placeReef(id, dt, x, y, S, R, health = 1) {
-    const q = this.reefs[id]; if (!q) return; q.grow = Math.min(1, q.grow + dt * .8); q.pulse = Math.max(0, q.pulse - dt * .7); q.hit = Math.max(0, q.hit - dt * 4); const k = 1 - Math.pow(1 - q.grow, 3), n = this.bgU.uT.value, beat = Math.pow(Math.max(0, Math.sin(n * (health < .5 ? 5 : 2.4))), 6);
+    const q = this.reefs[id]; if (!q) return; q.grow = Math.min(1, q.grow + dt * .8); q.pulse = Math.max(0, q.pulse - dt * .7); q.hit = Math.max(0, q.hit - dt * 4); const k = 1 - Math.pow(1 - q.grow, 3), n = this.bgU.uT.value, beat = q.still ? 0 : Math.pow(Math.max(0, Math.sin(n * (health < .5 ? 5 : 2.4))), 6);
     q.g.position.set(x, y, 0); q.m.scale.set(S, S, S * (.2 + .8 * k)); q.m.position.z = -S * 2.4 * (1 - k); q.up = k; /* new coral rises from below */ q.m.material.uniforms.uPhase.value = n * 1.2; q.e.scale.setScalar(R * 1.06 * (.8 + .2 * k)); q.e.position.z = -S; q.e.material.uniforms.uP.value = q.pulse;
     q.h.scale.setScalar(S * 1.25 * (1 + beat * .07 - q.hit * .1) * (.75 + .25 * health)); q.h.rotation.z = n * .1; q.h.material.uniforms.uPhase.value = n * 2; q.h.material.uniforms.uFlash.value = q.hit;
   }

@@ -246,7 +246,7 @@ export class CellModel {
   dispose() { this.group.removeFromParent(); this.lm.dispose(); this.mm.dispose(); this.eyeMat.dispose(); if (this.geo.own) { this.geo.limbs.dispose(); this.geo.jaw?.dispose(); this.geo.bill?.dispose(); } }
 }
 
-const HOMECORAL = [['#ff7f6b', '#ffd0b0'], ['#ff9fcb', '#ffe3f0'], ['#ffb347', '#fff0b8'], ['#a97bff', '#e6d2ff'], ['#46d6b8', '#d4fff0']];
+export const HOMECORAL = [['#ff7f6b', '#ffd0b0'], ['#ff9fcb', '#ffe3f0'], ['#ffb347', '#fff0b8'], ['#a97bff', '#e6d2ff'], ['#46d6b8', '#d4fff0']];
 export function heartGeometry(c0, c1) { const g = new Parts(); g.ball(V(), .62, c0, [0, 1, .03, 0], V(1, 1, .85), 18); for (let k = 0; k < 9; k++) { const a = k * .698, x = Math.cos(a), y = Math.sin(a); g.ball(V(x * .62, y * .62, .1), .24, k % 2 ? c1 : c0, [x, y, .05, k], undefined, 9); g.tube(t => V(x * (.5 + .55 * t), y * (.5 + .55 * t), -.1 - .3 * t), t => .13 * (1 - t * .6), 6, 6, c0, c1, t => [-y, x, .09 * t, t * 2 + k]); } g.ball(V(-.12, .16, .5), .26, c1, [0, 1, .03, 0], undefined, 12); return g.build(); }
 // The coral of a reef, on the outcrops of its plan (js/coral.js). Each is a mound of rock at swimming height with coral growing on top.
 export function reefGeometry(plan, CORAL = HOMECORAL) {

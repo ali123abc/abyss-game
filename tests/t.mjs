@@ -1,4 +1,4 @@
-import { open, run } from './shot.mjs'; const { b, p } = await open(1280, 760); await p.evaluate(() => { __game.stop(); __game.play({ ...__game.newRun('meat'), stage: 1, dna: 300, taught: true }); const g = __game.game; g.player.safe = 99; g.level = { ...g.level, bite: 0 }; }); const S = n => p.screenshot({ path: `/tmp/t${n}.png` });
+import { open, run } from './shot.mjs'; const { b, p } = await open(1280, 760); await p.evaluate(() => { __game.stop(); __game.play({ ...__game.settledRun('meat'), stage: 1, dna: 300, taught: true }); const g = __game.game; g.player.safe = 99; g.level = { ...g.level, bite: 0 }; }); const S = n => p.screenshot({ path: `/tmp/t${n}.png` });
 await run(p, 4); await p.waitForTimeout(300); await S(1); console.log(await p.evaluate(() => { const g = __game.game; return [g.atHome, g.cells.filter(c => c.kin).length, g.run.home]; }));
 await p.keyboard.press('KeyG'); await run(p, 1.2); await S(2); console.log(await p.evaluate(() => [__game.game.run.home, __game.game.run.dna]));
 // swallow
