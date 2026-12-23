@@ -30,10 +30,12 @@ test('a cell with no mouth is not allowed to hatch', async ({ game, page }) => {
   await page.evaluate(() => { const e = __game.editor; e.remove(e.cell.parts.findIndex(p => p.t === 'filter')); }); await page.click('#hatch'); await expect(page.locator('#edmsg')).toHaveText(/needs a mouth/); expect(await game.mode()).toBe('edit');
 });
 
-test('dying brings you back at your reef with your design', async ({ game, page }) => {
-  await game.jump({ stage: 1, dna: 60, geo: { x: 40, y: 0 } }, 'meat'); const cell = (await game.run()).cell;
+test('when you die, a relative carries on from your reef with your design and one difference of its own', async ({ game, page }) => {
+  await game.jump({ stage: 1, dna: 60, growth: 40, geo: { x: 40, y: 0 } }, 'meat'); const before = await game.run();
   await page.evaluate(() => { const g = __game.game; g.player.safe = 0; g.player.hp = 0; }); await game.pass(.2); expect(await game.mode()).toBe('dead');
-  await expect(page.locator('#dead')).toBeVisible(); await page.click('#again'); await game.pass(.5); expect(await game.mode()).toBe('play'); const run = await game.run(); expect(run.cell).toEqual(cell); expect(run.dna).toBe(60);
+  await expect(page.locator('#dead')).toBeVisible(); await page.click('#again'); await game.pass(.5); expect(await game.mode()).toBe('play'); const run = await game.run(); expect(run.dna).toBe(60);
+  expect(run.growth).toBeCloseTo(30, 0); expect(run.home.mates).toBe(before.home.mates - 1); expect(run.base, 'the family design is unchanged').toEqual(before.cell); expect(run.cell, 'the relative has a difference').not.toEqual(before.cell);
+  expect(run.cell.parts.length - before.cell.parts.length, 'at most one extra part').toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => __game.game.atHome && __game.game.player.hp > 0)).toBe(true);
 });
 
