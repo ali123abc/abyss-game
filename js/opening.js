@@ -281,8 +281,10 @@ export class Opening {
     // a soft swell of pure tones, with none of the buzz of a synth pad
     const hum = (note, len, vol) => { if (!S.on) return; const f = 440 * Math.pow(2, (note - 69) / 12), t = S.ac.currentTime + .02; [[1, 1], [2, .3], [3, .08]].forEach(([k, v]) => S.osc('sine', f * k, t, len, S.env(vol * v, t, len * .45, len, S.duck))); };
     const bell = (note, vol, wait = 0) => S.on && S.voice('glass', 440 * Math.pow(2, (note - 69) / 12), S.ac.currentTime + .02 + wait, vol, 0, Math.random() - .5);
-    at(.3, () => { hum(38, 14, .05); hum(45, 14, .03); }); at(4, () => S.bubbles()); at(5, () => { hum(50, 11, .022); bell(69, .035); }); at(9, () => { bell(64, .035); hum(45, 9, .03); }); at(10.5, () => S.bubbles());
-    at(STIR, () => { S.play('block', size(9)); S.puff(.25, 300, 120, .8); }); at(12.4, () => { low(25, 9, .2); low(31, 8, .1); }); at(14.6, () => { S.play('growl', size(14)); S.puff(.35, 160, 70, 3, 0, 'lowpass'); }); at(15.6, () => S.play('growl', size(20)));
+    // deep water: slow waves with quiet between them, a few far-off notes, and one distant call. Nothing here may hold steady, or it sounds like a machine
+    for (let t = .2; t < 34; t += 5.4) { at(t, () => this.waves(.085, 1.1)); at(t + 2.3, () => this.waves(.006, .9)); }
+    at(1.4, () => { hum(38, 4.5, .035); bell(50, .05); }); at(3.1, () => bell(57, .04)); at(4.3, () => S.bubbles()); at(5.8, () => { hum(45, 4, .025); bell(62, .04); }); at(7.1, () => S.tone(196, 138, 2.4, 'sine', .07)); at(9.2, () => { hum(41, 4, .03); bell(65, .035); }); at(10.5, () => S.bubbles());
+    at(STIR, () => { S.play('block', size(9)); S.puff(.25, 300, 120, .8); }); at(12.4, () => { low(25, 9, .08); low(31, 8, .04); }); at(14.6, () => { S.play('growl', { near: .45, size: 14 }); S.puff(.15, 160, 70, 3, 0, 'lowpass'); }); at(15.6, () => S.play('growl', { near: .45, size: 20 }));
     for (let t = BEAT, gap = 1.25; t < HATCH - .3; t += gap, gap = Math.max(.56, gap * .93)) { const v = .28 + .3 * (t - BEAT) / (HATCH - BEAT); at(t, () => S.on && S.drum(S.ac.currentTime + .02, v)); at(t + .2, () => S.on && S.drum(S.ac.currentTime + .02, v * .6)); }
     at(19.2, () => { low(38, 9, .06); low(45, 9, .04); }); PUSHES.forEach((t, i) => { at(t, () => { S.play('crack', size(5 - i)); S.tone(90, 38, .5, 'sine', .5); }); at(t + .16, () => S.play('crack', size(1.6))); at(t + .5, () => S.play('crack', size(.8))); at(t + .9, () => S.bubbles()); });
     at(24.6, () => { low(50, 5, .05); low(54, 5, .04); low(57, 5, .04); });
@@ -290,10 +292,13 @@ export class Opening {
     for (const p of this.pieces) if (!p.stays) at(p.lands, () => { S.tone(120, 45, .22, 'sine', .3); S.puff(.16, 500, 120, .4); });
     at(WAKE, () => bell(81, .07)); at(WAKE + .35, () => S.play('tend')); at(31.6, () => S.play('tend')); at(LEAVE, () => { S.play('dash', { near: .5 }); S.bubbles(); }); at(LEAVE + .4, () => S.play('love')); at(36.4, () => S.play('discover'));
     // the game's own music takes over as the cell reaches open water
-    at(35.2, () => { S.mood({ theme: 'open', quiet: 0, danger: 0, stage: 0, swim: .15 }); if (S.on) { S.step = 0; S.theme = null; S.next = S.ac.currentTime + .1; } });
+    at(35.2, () => this.score());
     list.sort((a, b) => a[0] - b[0]);
   }
-  hush() { const S = this.sound; if (S) { S.mood({ quiet: 0, danger: 0, swim: 0 }); S.next = Infinity; } }   // holds back the score until its cue
+  // hands over to the game's own music and its usual water sound (.16 is the level set in audio.js)
+  score() { const S = this.sound; S.mood({ theme: 'open', quiet: 0, danger: 0, stage: 0, swim: .15 }); this.waves(.16, 1.5); if (S.on) { S.step = 0; S.theme = null; S.next = S.ac.currentTime + .1; } }
+  waves(level, slowness) { const S = this.sound; if (S?.on) S.sea.g.gain.setTargetAtTime(level, S.ac.currentTime, slowness); }
+  hush() { const S = this.sound; if (S) { S.mood({ quiet: 0, danger: 0, swim: 0 }); S.next = Infinity; if (S.on) S.sea.g.gain.cancelScheduledValues(0); this.waves(0, .05); } }   // holds back the score until its cue
 
   /* ---------- playing ---------- */
   start() { this.t = 0; this.cue = 0; this.done = false; this.hush(); this.pose(0); }
@@ -304,7 +309,7 @@ export class Opening {
     if (this.t >= LENGTH && !this.done) { this.done = true; this.onEnd(); }
   }
   // jump straight to the last moment
-  skip() { if (this.done) return; const S = this.sound; if (this.t < 35.2 && S) { S.mood({ theme: 'open', quiet: 0 }); if (S.on) { S.step = 0; S.theme = null; S.next = S.ac.currentTime + .1; } } this.cue = this.cues.length; if (this.line) this.onLine(this.line = ''); this.t = LENGTH - .05; for (let i = 0; i < 40; i++) this.pose(1 / 30); }
+  skip() { if (this.done) return; const S = this.sound; if (this.t < 35.2 && S) this.score(); this.cue = this.cues.length; if (this.line) this.onLine(this.line = ''); this.t = LENGTH - .05; for (let i = 0; i < 40; i++) this.pose(1 / 30); }
 
   // everything visible follows from the clock
   pose(dt) {
