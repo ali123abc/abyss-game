@@ -1,6 +1,6 @@
 import { createRequire } from 'module'; const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 import http from 'http'; import fs from 'fs'; import path from 'path';
-const root = process.env.HOME + '/cellgame', T = { js: 'text/javascript', css: 'text/css', html: 'text/html' };
+const root = process.env.GAME || process.env.HOME + '/cellgame', T = { js: 'text/javascript', css: 'text/css', html: 'text/html' };
 let port; http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': T[f.split('.').pop()] || 'text/plain' }); r.end(d); }); }).listen(0, function () { port = this.address().port; });
 export const open = async (w = 1280, h = 760, o = {}) => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: w, height: h }, ...o });

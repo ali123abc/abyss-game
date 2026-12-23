@@ -16,7 +16,8 @@ Then open http://localhost:8000.
 | Swim | Mouse, WASD or arrow keys, a game controller, or drag on a touchscreen |
 | Dash | Click, Space or Shift |
 | Zoom | Mouse wheel, + and -, or pinch |
-| Call a mate | F |
+| Call a mate, once you can have young | F |
+| Change your colours, at your reef | C |
 | Expand the reef, or offer a gift | G |
 | Rally mates | R |
 | Poison, shock | E, Q (once your cell has the parts) |
@@ -25,6 +26,8 @@ Then open http://localhost:8000.
 The game follows whichever you used last, the keys or the mouse. To lock it to one, use Steering in the settings.
 
 Bites only count on soft spots, which pulse pink on nearby cells. Spikes hurt whoever bites them, and shell blocks hits until it cracks.
+
+You can have young twice in each growth stage: at half growth, and when fully grown. Swim up to a mate whose difference you like and call it. Three young hatch, you choose one, and then shape it in the creator. The gallery keeps your family tree.
 
 Progress is saved in the browser.
 
@@ -36,8 +39,10 @@ Progress is saved in the browser.
 | `js/game.js` | The simulation: survival, fighting, behaviour, reefs and raids |
 | `js/cell.js` | Builds and animates every cell |
 | `js/world.js` | Water, lighting, particles, reefs and camera |
+| `js/family.js` | Generations: how traits are inherited, how mutations happen, and the odds |
+| `js/birth.js` | The screen where you choose one of three young |
 | `js/editor.js` | The cell editor |
-| `js/gallery.js` | The species gallery |
+| `js/gallery.js` | The species gallery and the family tree |
 | `js/audio.js` | Generated music and sound effects |
 | `js/opening.js` | The hatching scene from Chapter 1. To watch it on its own, open `/opening.html` |
 | `js/intro.js` | Plays that scene when a new game starts, and fades from it into the game |
