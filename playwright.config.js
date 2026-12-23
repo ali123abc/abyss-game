@@ -9,7 +9,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,                          // a check that only passes sometimes should be fixed, not hidden
   fullyParallel: true,
-  workers: 3,
+  workers: process.env.CI ? 2 : 3,
   reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     actionTimeout: 30_000,
