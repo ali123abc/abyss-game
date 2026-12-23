@@ -39,7 +39,8 @@ Progress is saved in the browser.
 | `js/editor.js` | The cell editor |
 | `js/gallery.js` | The species gallery |
 | `js/audio.js` | Generated music and sound effects |
-| `js/opening.js` | The hatching scene from Chapter 1. Not joined to the game yet: watch it by opening `/opening.html` |
+| `js/opening.js` | The hatching scene from Chapter 1. To watch it on its own, open `/opening.html` |
+| `js/intro.js` | Plays that scene when a new game starts, and fades from it into the game |
 | `js/opening-times.js` | When each thing in that scene happens, and its words |
 | `js/score.js` | The music of that scene, played with the recordings in `audio/` |
 | `js/main.js` | Menus, on-screen display, controls and saving |
