@@ -101,12 +101,13 @@ export class Opening {
    * renderer: a THREE.WebGLRenderer to draw with (its settings are put back by dispose)
    * cell: the design that hatches, as made by startCell()
    * sound: the game's Sound, or null
+   * musicLevel: how loud the piano and harp are against the effects
    * handover: start the game's own music as the scene ends
    * half: how much water the last frame shows above and below the cell, in cell radii
    * onLine(text): show these words, or hide them when empty.  onEnd(): the scene is over
    */
-  constructor({ renderer, cell, sound = null, handover = true, half = 9.5, calm = false, onLine = () => {}, onEnd = () => {} }) {
-    Object.assign(this, { renderer, sound, handover, calm, onLine, onEnd }); this.score = new Score(sound); this.half = half; this.t = 0; this.done = false; this.line = ''; this.cue = 0;
+  constructor({ renderer, cell, sound = null, handover = true, musicLevel = 1, half = 9.5, calm = false, onLine = () => {}, onEnd = () => {} }) {
+    Object.assign(this, { renderer, sound, handover, calm, onLine, onEnd }); this.score = new Score(sound, musicLevel); this.half = half; this.t = 0; this.done = false; this.line = ''; this.cue = 0;
     this.kept = { exposure: renderer.toneMappingExposure, mapping: renderer.toneMapping, water: waterColor.value.clone() };
     renderer.toneMapping = THREE.NeutralToneMapping;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(FOV, 1, .1, 400); this.cam.up.set(0, 0, 1);

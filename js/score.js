@@ -37,7 +37,7 @@ let files = null; const decoded = new WeakMap();   // recordings already fetched
 const fetchAll = () => files ||= Promise.all(Object.entries(INSTRUMENTS).flatMap(([id, I]) => I.notes.map(async n => { const r = await fetch(new URL(`../audio/${id}/${n}.mp3`, import.meta.url)); if (!r.ok) throw new Error(`Missing note ${id}/${n}`); return [id + n, await r.arrayBuffer()]; }))).catch(e => { files = null; console.warn(e); return []; });
 
 export class Score {
-  constructor(sound) { this.sound = sound; this.live = []; this.ready = fetchAll(); }
+  constructor(sound, level = 1) { this.sound = sound; this.level = level; this.live = []; this.ready = fetchAll(); }
   // turns the recordings into playable sound; needs the audio to have been switched on by a click
   async prepare() {
     const ac = this.sound?.ac; if (!ac) return;
@@ -49,7 +49,7 @@ export class Score {
   note(who, n, loud, wait = 0) {
     const S = this.sound; if (!S?.on || !this.bank?.size) return;
     const I = INSTRUMENTS[who], near = I.notes.reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a), a = S.ac, t = a.currentTime + .02 + wait, src = a.createBufferSource(), g = a.createGain();
-    src.buffer = this.bank.get(who + near); src.playbackRate.value = Math.pow(2, (n - near) / 12); g.gain.value = loud * I.level; src.connect(g).connect(S.duck); src.start(t);
+    src.buffer = this.bank.get(who + near); src.playbackRate.value = Math.pow(2, (n - near) / 12); g.gain.value = loud * I.level * this.level; src.connect(g).connect(S.duck); src.start(t);
     const v = { src, g }; this.live.push(v); src.onended = () => { this.live = this.live.filter(x => x !== v); };
   }
   stop(fade = .3) { const a = this.sound?.ac; for (const { src, g } of this.live) { g.gain.setTargetAtTime(0, a.currentTime, fade / 3); src.stop(a.currentTime + fade * 2); } this.live = []; }
