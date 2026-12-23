@@ -85,6 +85,33 @@ export const RIVALS = {
   nightglass: { name: 'Nightglass', note: 'Silent, armoured, and at home in the dark.', at: [-8, -116], mood: -30, line: '#8ab0ff', glow: '#7a9cff', coral: [['#3a4fc9', '#a8c4ff'], ['#6a3ac9', '#dcb8ff'], ['#1f8aa8', '#a0f4ff']],
     cell: { len: 1.5, taper: .12, lump: 0, freq: 6, a: '#8fa8ff', b: '#251a66', pat: 3, parts: P(['jaw', 0], ['flagellum', Math.PI], ['stalk', .8], ['plate', 1.4], ['spike', 2], ['plate', 2.2], ['zap', 1.1], ['flagellum', 2.7], ['spike', 1.7], ['cilia', 2.5]) } },
 };
+// Feeding grounds: places outside your home that somebody holds until you beat them. guard = the creature that holds it, or owner = the colony whose champion does.
+// algae and prey = how many mates of each kind of eater it feeds. What each benefit does is in grounds.js and game.js, wherever `held` is asked.
+// level = reef size, dna and perStage = reward for winning, heal = seconds for a guardian to heal fully, root = seconds to claim free ground, hear = the reef level at which you hear about the grounds,
+// size and tough = a guardian compared with your growth stage and its own kind, home = mates your home can feed, keepers = the most mates that can stay on one ground, finish = how many you need to reach the shore
+export const GROUND = { level: 2, dna: 40, perStage: 15, heal: 40, root: 8, hear: 3, size: 1.45, tough: 1.35, home: 5, keepers: 3, finish: 3 };
+export const GROUNDS = {
+  shelf: { name: 'Tide Shelf', at: [72, 118], zone: 'shallows', algae: 3, prey: 2, open: true, guard: 'ramhorn', title: 'Old Ramhorn', tip: 'It charges in a straight line. Step aside, then strike while it is worn out.', gain: 'Your young grow up twice as fast.', risk: 'Open on all sides, so it is attacked more often.', line: '#ffe6a0', coral: [['#e8c47a', '#fff4d0'], ['#d99a6a', '#ffe0c0'], ['#8fcfc0', '#e0fff4']] },
+  meadow: { name: 'Sun Meadow', at: [-64, 118], zone: 'shallows', algae: 4, prey: 1, owner: 'sunspear', gain: 'The most algae in the sea.', risk: 'Suffers most when the light fades.', line: '#fff0a0', coral: [['#ffd84d', '#fff6c4'], ['#a6d94d', '#eaffb0'], ['#ffb03b', '#ffe9b0']] },
+  tangle: { name: 'Weed Tangle', at: [-118, 66], zone: 'forest', algae: 3, prey: 2, guard: 'lurker', title: 'Giant Lurker', tip: 'It hides and lunges. Strike while it is worn out.', gain: 'Hunters lose sight of you sooner.', risk: 'Lurkers hide nearby.', line: '#a8d878', coral: [['#4f8f4a', '#c8f09a'], ['#2f6d58', '#98d8b8'], ['#7a6b3a', '#d8c88a']] },
+  stone: { name: 'Stone Garden', at: [-118, -66], zone: 'forest', algae: 2, prey: 1, owner: 'thornweed', gain: 'Rocky shelter, with room for two more mates.', risk: 'Little food.', line: '#c8c8b0', coral: [['#8a8a7a', '#e0e0cc'], ['#6a7a6a', '#c0d8c0'], ['#9a8a6a', '#e8dcc0']] },
+  ember: { name: 'Ember Shelf', at: [118, 64], zone: 'vents', algae: 1, prey: 4, owner: 'emberjaw', gain: 'The most prey in the sea.', risk: 'Patches of poison nearby.', line: '#ff9a6a', coral: [['#c95a2a', '#ffc08a'], ['#8a2f2e', '#ff9a7a'], ['#e88a3a', '#ffe0a0']] },
+  chimneys: { name: 'Warm Chimneys', at: [118, -66], zone: 'vents', algae: 2, prey: 3, owner: 'emberjaw', gain: 'Stays warm when the sea turns cold.', risk: 'Suffers most when the vents erupt.', line: '#ffb08a', coral: [['#7a4a5a', '#e8b0b8'], ['#a85a3a', '#ffcaa0'], ['#5a3a4a', '#c890a8']] },
+  glimmer: { name: 'Glimmer Field', at: [-68, -118], zone: 'deep', algae: 2, prey: 2, owner: 'nightglass', gain: 'Glowing shoals light up the dark for you.', risk: 'Lanterns and Sparkeels hunt nearby.', line: '#7dffe0', coral: [['#1aa7a0', '#a8ffef'], ['#3a6fc9', '#a8d8ff'], ['#6a4ac9', '#d0c0ff']] },
+  fall: { name: 'The Long Fall', at: [66, -118], zone: 'deep', algae: 0, prey: 3, guard: 'lantern', title: 'Great Lantern', tip: 'Its light looks like food. Strike while it is worn out.', gain: 'Sinking remains bring you extra DNA.', risk: 'No algae at all.', line: '#8fa0e0', coral: [['#4a5aa8', '#b0c0ff'], ['#5a4a90', '#d0b8f0'], ['#2f7a90', '#98e0f0']] },
+};
+const newGround = D => ({ state: D.owner ? 'rival' : 'wild', owner: D.owner || null, hp: 1, hold: 100, met: false, claim: 0, keepers: [] });
+export const newGrounds = () => Object.fromEntries(Object.keys(GROUNDS).map(k => [k, newGround(GROUNDS[k])]));
+// what a save remembers, with anything missing filled in
+export function loadGrounds(saved, rivals) {
+  const all = newGrounds(); for (const k in all) { const q = saved?.[k]; if (q && ['wild', 'rival', 'free', 'yours'].includes(q.state)) Object.assign(all[k], q); const g = all[k]; if (!Array.isArray(g.keepers)) g.keepers = []; if (g.keeper) g.keepers.push(g.keeper); delete g.keeper; if (g.state === 'rival' && (!rivals[g.owner] || rivals[g.owner].state === 'taken')) Object.assign(g, { state: 'free', owner: null }); }
+  return all;
+}
+// what a colony can learn after losing to you, by how you hurt it most: the part it grows, and what the game says
+export const LESSONS = {
+  close: { part: 'spike', text: 'spikes, against bites and jabs' }, ram: { part: 'plate', text: 'shell, against ramming' },
+  poison: { part: 'toxin', text: 'to live with poison' }, shock: { part: 'cilia', text: 'to shake off shocks' },
+};
 export const HOSTILE = -20, ALLY = 60, giftCost = level => 30 + level * 15;
 export const newRivals = () => Object.fromEntries(Object.keys(RIVALS).map(k => [k, { level: k === 'sunspear' ? 1 : 2, guards: k === 'sunspear' ? 3 : 4, hp: 100, mood: RIVALS[k].mood, state: 'rival', met: false }]));
 export const standing = s => s.state === 'taken' ? 'yours' : s.mood >= ALLY ? 'allied' : s.mood <= HOSTILE ? 'hostile' : 'wary';
@@ -99,6 +126,31 @@ const EDGE = 75; // distance from the start to each zone, in body lengths
 export function zoneAt(x, y) { const w = Math.sin(x * .05 + 1) * 9 + Math.sin(y * .043) * 9, d = Math.max(Math.abs(x), Math.abs(y)) + w * .6; if (d < EDGE) return 'open'; return Math.abs(y) + w > Math.abs(x) ? (y > 0 ? 'shallows' : 'deep') : x < 0 ? 'forest' : 'vents'; }
 
 
+/* ---------- the changing seas ----------
+   Now and then the whole sea changes for a while, with a warning first. Each change makes some food scarce, so a large family has to be spread out or suited to it.
+   warn, last, calm = seconds of warning, of the change itself, and of quiet water before the next warning. first = how soon the first warning can come once you hold a feeding ground or reach stage `from`
+   patience = seconds that hungry mates wait before the first one leaves, and leave = seconds between one leaving and the next. floor = the fewest mates that hunger leaves you with
+   back = seconds between births while the family wins back the mates it lost, finish = how many changes to live through before you can reach the shore
+   giveUp = how likely it is, from 0 to 1, that a hungry rival colony leaves one of its grounds during a change */
+export const SEA = { warn: 60, last: 150, calm: 90, first: 45, from: 3, patience: 40, leave: 20, floor: 2, back: 14, finish: 2, giveUp: .7 };
+// algae and prey = how much food is left in each region (open includes your home, 1 is the usual amount). worst = the ground that suffers twice as much
+// pal = the water colour, tint = how strongly it shows. hunters, dark, dna, slow and poison change the water itself
+// helps = what to tell the player, parts and shapes = what the young are more likely to be born with, suits = how well a cell copes, from 0 (badly) to 1. A well suited family loses half as much food
+const some = (n, most) => Math.max(0, Math.min(1, n / most)), sight = s => some(s.view - 1, .25) * .7 + some(s.feelers, 2) * .3;
+export const SEAS = {
+  clouded: { name: 'Clouded sea', soon: 'The water is turning cloudy', note: 'Algae is fading in the shallows and the weed forest.', born: 'Born in the clouded sea', helps: 'Good eyes and feelers, to find what food is left.', parts: ['eye', 'stalk', 'feeler'], shapes: [],
+    algae: { open: .8, shallows: .5, forest: .5 }, prey: { open: .8, shallows: .8, forest: .8 }, pal: ['#d9d2a6', '#8a8f6a', '#3c4a3a'], tint: .72, suits: sight },
+  erupting: { name: 'Erupting vents', soon: 'The vents are rumbling', note: 'Food is dying in the vent field, and poison is spreading towards your home.', born: 'Born while the vents erupted', helps: 'A toxin sac, shell and a tough body.', parts: ['toxin', 'plate'], shapes: ['round', 'broad'],
+    algae: { open: .8, vents: .5, shallows: 1.25 }, prey: { open: .8, vents: .5 }, worst: 'chimneys', poison: true, pal: ['#ffc078', '#b8683a', '#4a1f1c'], tint: .75, suits: s => some(s.toxin, 1.6) * .6 + some(s.tough - 1.75, .9) * .5 },
+  cold: { name: 'Cold sea', soon: 'The water is getting colder', note: 'There is less food everywhere but the vents, and everything swims more slowly.', born: 'Born in the cold sea', helps: 'A round, broad body, a strong tail, or holding Warm Chimneys.', parts: ['flagellum'], shapes: ['round', 'broad'],
+    algae: { open: .65, shallows: .67, forest: .67, deep: .67 }, prey: { open: .65, shallows: .67, forest: .67, deep: .67 }, warm: 'chimneys', slow: .88, pal: ['#eaf6ff', '#8fb8d8', '#2d4a78'], tint: .72, suits: (s, c) => some(1.15 - c.len, .3) * .4 + some(((c.fw || 1) + (c.mw || 1) + (c.bw || 1)) / 3 - 1, .3) * .4 + some(s.speed / 4.2 - 1.22, .4) * .4 },
+  hunters: { name: 'Hunters gather', soon: 'Hunters are gathering', note: 'More hunters roam, and there is less prey for your family.', born: 'Born among hunters', helps: 'Spikes, shell and horns.', parts: ['spike', 'plate', 'horn'], shapes: ['broad'],
+    algae: { open: .8, shallows: .8 }, prey: { open: .6, shallows: .67, forest: .67, vents: .67 }, hunters: 1.8, pal: ['#ff8a90', '#96263e', '#2c0716'], tint: .7, suits: s => some(s.spikes, 5) * .5 + some(s.plates, 3) * .4 + some(s.horn, 1) * .3 },
+  dark: { name: 'Dark sea', soon: 'The light is fading', note: 'Darkness reaches all the way home. Algae fades, but DNA is worth more.', born: 'Born in the dark sea', helps: 'Eyes, feelers and lamps.', parts: ['eye', 'stalk', 'feeler', 'lamp'], shapes: [],
+    algae: { open: .65, shallows: .6, forest: .6 }, prey: { open: .8, shallows: .8 }, worst: 'meadow', dark: .8, dna: 1.5, pal: ['#4a5a98', '#1a2358', '#070a24'], tint: .8, suits: s => Math.min(1, sight(s) + some(s.lamp, 1.6) * .5) },
+};
+// what a save remembers about the sea: phase is 'calm', 'warn' or 'on', t the seconds left of it, lived how many changes you have come through and lost the mates still to win back
+export const loadSea = q => ({ begun: false, phase: 'calm', kind: null, last: null, t: SEA.first, lived: 0, lost: 0, met: [], ...(q && ['calm', 'warn', 'on'].includes(q.phase) && isFinite(q.t) && (q.phase === 'calm' || SEAS[q.kind]) ? q : {}) });
 
 /* ---------- the ending ----------
    Everything the ending says and where it happens. Add, remove or reword lines freely: each one is shown in turn. */

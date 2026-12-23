@@ -1,6 +1,6 @@
 // Generations: how traits pass from parent to young, how mutations happen, and the record of the family.
 // Nothing here draws or moves anything. A "gene" is one small change to a design, such as a stronger part or a longer body.
-import { PARTS, SLOTS, SIZES, MAXG, cellStats, single } from './data.js';
+import { SEAS, PARTS, SLOTS, SIZES, MAXG, cellStats, single } from './data.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), any = l => l[Math.floor(Math.random() * l.length)];
 export const copyCell = c => ({ ...c, parts: c.parts.map(p => ({ ...p })) });
@@ -10,7 +10,7 @@ const weighted = (l, w) => { let t = Math.random() * l.reduce((s, o) => s + w(o)
 export const GUIDE_COST = 30;                                   // DNA to choose what kind of part the surprise changes
 export const ODDS = { strong: 40, extra: 25, shape: 20, back: 10, new: 5 };
 export const GROW = 60;                                         // seconds a newborn at the reef takes to grow up
-const FRESH = 1 / 3, SETTLED = 3;                               // how many newborns get a difference of their own, and generations until a part is a family trait
+const TIDE = .6, FRESH = 1 / 3, SETTLED = 3;                               // how many newborns get a difference of their own, generations until a part is a family trait, and (TIDE) how often a change of the sea shapes the surprise
 export const GROUPS = ['Mouths', 'Movement', 'Defence', 'Abilities', 'Senses'];
 // what counts as a lot of something in one generation, and what the game says when that caused the surprise
 const LOTS = { Mouths: 40, Movement: 16, Defence: 5, Abilities: 5, Senses: 45 };
@@ -98,6 +98,9 @@ export function mutate(run, group = null, avoid = []) {
     new: () => { const l = Object.keys(PARTS).filter(t => !run.unlocked.includes(t) && inGroup(t)); return l.length && { k: 'new', t: weighted(l, w) }; },
     known: () => { const l = Object.keys(PARTS).filter(t => inGroup(t) && !cell.parts.some(p => p.t === t)); return l.length && { k: 'new', t: weighted(l, w) }; },
   };
+  // young born during a change of the sea often have something that helps with it
+  const sea = run.sea?.phase === 'on' && !group && Math.random() < TIDE && SEAS[run.sea.kind], apt = !sea ? [] : [...sea.parts.map(t => own.includes(t) ? cell.parts.some(p => p.t === t && (p.g || 0) < MAXG) ? { k: 'strong', t } : { k: 'extra', t } : { k: 'new', t }), ...sea.shapes.map(t => ({ k: 'shape', t }))].filter(g => fits(g, cell, slots) && !taken(g));
+  if (apt.length) return { ...any(apt), why: `${sea.born}. This will help.` };
   let g = null; for (let i = 0; i < 40 && !g; i++) { const kind = i < 12 ? weighted(Object.keys(ODDS), k => ODDS[k]) : any(['strong', 'extra', 'shape', 'known']), q = make[kind]() || make.strong(); if (q && fits(q, cell, slots) && (i > 25 || !taken(q))) g = q; }
   g = g || kinGene(cell, slots); const from = groupOf(g); return { ...g, why: group ? 'You guided this change.' : g.k === 'back' ? 'An old family trait has come back.' : amountOf(run, from) >= .6 ? WHY[from] : 'Pure chance.' };
 }

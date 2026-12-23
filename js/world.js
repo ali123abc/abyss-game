@@ -201,9 +201,12 @@ export class World {
     this.darkM.visible = true; this.composer.render(); if (!this.glow) this.renderer.render(this.scene, this.cam); q.g.removeFromParent(); for (const m of list) m.removeFromParent(); this.warm = list; this.spotN = 0; this.spotsDone();
   }
   setStage(s, now) { this.stage = s; this.tint(now); }
-  setZone(z, now) { this.zone = z; this.darkTo = z.dark; if (now) this.dark = z.dark; this.tint(now); }
+  setZone(z, now) { this.zone = z; this.shade(now); }
+  // a change of the sea colours the water everywhere: { pal, k = how strongly, dark }, or null when it is over
+  setSea(sea, now) { this.sea = sea; this.shade(now); }
+  shade(now) { this.darkTo = Math.max(this.zone?.dark || 0, this.sea?.dark || 0); if (now) this.dark = this.darkTo; this.tint(now); }
   // water colour comes mostly from the zone, with a hint of the growth stage
-  tint(now) { WATER[this.stage || 0].forEach((c, i) => { this.waterTo[i].set(c); if (this.zone?.pal) this.waterTo[i].lerp(new THREE.Color(this.zone.pal[i]), .82); if (now) this.water[i].copy(this.waterTo[i]); }); }
+  tint(now) { WATER[this.stage || 0].forEach((c, i) => { this.waterTo[i].set(c); if (this.zone?.pal) this.waterTo[i].lerp(new THREE.Color(this.zone.pal[i]), .82); if (this.sea) this.waterTo[i].lerp(new THREE.Color(this.sea.pal[i]), this.sea.k); if (now) this.water[i].copy(this.waterTo[i]); }); }
   resize() {
     const w = innerWidth, h = innerHeight; if (!w || !h) return;
     this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h); this.pxU.value.set(1 / (w * this.ratio), 1 / (h * this.ratio));
