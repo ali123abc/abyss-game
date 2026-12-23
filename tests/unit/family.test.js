@@ -17,7 +17,7 @@ test('every young is a legal cell, for many generations', () => {
   for (let k = 0; k < 100; k++) { const run = newRun(k % 2 ? 'meat' : 'plant'); for (let i = 0; i < 12; i++) { run.stage = Math.min(4, i >> 1); birth(run, ['you', 'mate', 'egg'][i % 3]); legal(run.cell, F.slotsNow(run)); assert.equal(run.clutch, null); } }
 });
 
-test('the three young stay the same until one is chosen', () => { const run = newRun(); F.makeClutch(run, null); F.openEgg(run); const { you, egg } = structuredClone(run.clutch); F.makeClutch(run, null); assert.deepEqual([run.clutch.you, run.clutch.egg], [you, egg]); });
+test('the three young stay the same until one is chosen', () => { const run = newRun(), mate = { k: 'shape', t: 'long' }; F.makeClutch(run, mate); F.openEgg(run); const { you, egg } = structuredClone(run.clutch); F.makeClutch(run, mate); assert.deepEqual([run.clutch.you, run.clutch.egg], [you, egg]); });
 
 test('guiding the surprise costs DNA and gives the chosen kind of part', () => {
   const run = newRun(); F.makeClutch(run, null); const g = F.guideEgg(run, 'Senses'); assert.equal(run.dna, 100 - F.GUIDE_COST); assert.equal(D.PARTS[g.t].group, 'Senses'); assert.equal(F.guideEgg(run, 'Mouths'), null, 'only once');
