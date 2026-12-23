@@ -136,8 +136,8 @@ test('now and then a hostile visitor comes into your home, and goes again', asyn
 
 test('a message that tells you what to do is not wiped out by the next one', async ({ game, page }) => {
   await game.jump(); const says = () => page.locator('#toast strong').textContent();
-  await page.evaluate(() => { const e = __game.game.emit; e('light'); e('discover', { name: 'Mote', note: 'Small.' }); e('event', 'bloom'); });
-  expect(await says()).toBe('Something is glowing, far away'); await expect.poll(says, { timeout: 8000 }).toBe('Algae bloom');
+  const first = await page.evaluate(() => { const e = __game.game.emit; e('light'); e('discover', { name: 'Mote', note: 'Small.' }); e('event', 'bloom'); return document.querySelector('#toast strong').textContent; });
+  expect(first).toBe('Something is glowing, far away'); await expect.poll(says, { timeout: 8000 }).toBe('Algae bloom');
 });
 test('danger is shown at once, and the message it interrupts comes back', async ({ game, page }) => {
   await game.jump(); const says = () => page.locator('#toast strong').textContent();
