@@ -187,8 +187,9 @@ function tune(dt) {
   const P = game.player, T = mode === 'play' ? game.threats() : [], near = T.reduce((m, c) => Math.max(m, Math.min(1, 1.5 - Math.hypot(c.x - P.x, c.y - P.y) / (P.r * 11))), 0); growlT -= dt;
   if (T.length > chased && growlT < 0 && T.some(c => c.r > P.r * .9)) { growlT = 5; sound.play('growl', heard(T.reduce((a, b) => b.r > a.r ? b : a))); } chased = T.length;
   if (mode !== 'play' && mode !== 'pause') fight = 0; else if (mode === 'play' && (blowT -= dt) < 0) fight = Math.max(0, fight - dt / 4);
+  sound.mood({ fight: mode === 'play' ? Math.max(fight, game.raid?.here ? .8 : 0) : 0 });
   const shore = mode === 'finale' || mode === 'win' || (mode === 'play' && !!world.shore);
-  sound.mood({ theme: mode === 'edit' ? 'editor' : shore ? 'shore' : mode === 'menu' ? 'open' : game.zone, stage: mode === 'menu' ? 1 : mode === 'finale' || mode === 'win' ? 4 : game.stage, danger: mode !== 'play' ? 0 : Math.max(near, game.raid?.here ? .7 : 0, P && P.hp < P.max * .3 ? .5 : 0), fight: mode === 'play' ? Math.max(fight, game.raid?.here ? .8 : 0) : 0, quiet: mode === 'pause' || mode === 'dead' ? 1 : 0, swim: mode === 'play' && P ? Math.min(1, P.effort * .8) : 0 });
+  sound.mood({ theme: mode === 'edit' ? 'editor' : shore ? 'shore' : mode === 'menu' ? 'open' : game.zone, stage: mode === 'menu' ? 1 : mode === 'finale' || mode === 'win' ? 4 : game.stage, danger: mode !== 'play' ? 0 : Math.max(near, game.raid?.here ? .7 : 0, P && P.hp < P.max * .3 ? .5 : 0), quiet: mode === 'pause' || mode === 'dead' ? 1 : 0, swim: mode === 'play' && P ? Math.min(1, P.effort * .8) : 0 });
 }
 let raised = false; const sharp = world.ratio; let halted = false, last = 0, slow = 0, fast = 0, saveT = 0, drift = 0;
 function step(dt, draw = true) {
