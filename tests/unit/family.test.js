@@ -42,3 +42,10 @@ test('differences that help mates survive spread through the reef', () => {
 test('older saves gain a family, and newer ones are left alone', () => {
   const old = { diet: 'meat', stage: 2, growth: 5, dna: 9, seen: [], cell: D.startCell('meat'), unlocked: [...D.START_PARTS], forms: [{ stage: 0, diet: 'meat', cell: D.startCell('meat') }, { stage: 2, diet: 'meat', cell: D.startCell('meat') }] }, now = D.upgradeSave(old); assert.equal(now.tree.length, 2); assert.deepEqual(now.traits, []); assert.deepEqual(D.upgradeSave(structuredClone(now)), now);
 });
+
+test('young born during a change of the sea often have something that helps with it', () => {
+  for (const kind in D.SEAS) for (const diet of ['plant', 'meat']) {
+    const S = D.SEAS[kind], apt = g => S.parts.includes(g.t) || (g.k === 'shape' && S.shapes.includes(g.t)), share = sea => { let n = 0; for (let i = 0; i < 400; i++) { const run = newRun(diet, { stage: 2, sea }), g = F.mutate(run); assert.ok(F.fits(g, run.cell, F.slotsNow(run))); if (apt(g)) n++; } return n / 400; };
+    assert.ok(share({ phase: 'on', kind }) > share({ phase: 'calm', kind: null }) + .15, `${kind} ${diet}`);
+  }
+});

@@ -5,7 +5,7 @@
 //   state    'wild' (a big creature holds it), 'rival' (the champion of the colony `owner` does), 'free' (nobody does) or 'yours'
 //   hp       health of the guardian, from 0 to 1        hold     how firmly you hold it, from 0 to 100: raiders bring it down
 //   keepers  the mates that live there                  claim    how far your coral has taken root on free ground, from 0 to 1
-import { GROUND, GROUNDS, RIVALS, HOSTILE, ALLY, HOME, STAGE_R, PARTS, cellStats } from './data.js';
+import { SEA, GROUND, GROUNDS, RIVALS, HOSTILE, ALLY, HOME, STAGE_R, PARTS, cellStats } from './data.js';
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, weight = r => Math.pow(r, 1.5);
 const CARRIES = Object.fromEntries(Object.entries(PARTS).filter(p => p[1].from).map(([k, p]) => [p.from, k]));
@@ -18,8 +18,10 @@ export const territory = {
 
   /* ---------- how large the family can be ---------- */
   room() { return this.homeless ? 0 : HOME.mates[this.run.home.level - 1] + 2 * Object.values(this.run.rivals).filter(q => q.state === 'taken').length + (this.held('stone') ? 2 : 0); },
-  worth(id) { const D = GROUNDS[id], P = cellStats(this.run.cell); return (P.plant ? D.algae : 0) + (P.meat ? D.prey : 0); },   // in mates fed, for what your kind can eat
-  food() { let n = GROUND.home; for (const id in GROUNDS) if (this.held(id)) n += this.worth(id); else if (this.shared(id)) n += Math.floor(this.worth(id) / 2); return n; },
+  // in mates fed, for what your kind can eat. kind is a change of the sea, if you want to know what a ground gives during it
+  worth(id, kind = this.sea) { const D = GROUNDS[id], P = cellStats(this.run.cell); return (P.plant ? D.algae * this.tide('algae', id, kind) : 0) + (P.meat ? D.prey * this.tide('prey', id, kind) : 0); },
+  homeFood(kind = this.sea) { const P = cellStats(this.run.cell); return GROUND.home * Math.max(P.plant || !P.meat ? this.tide('algae', null, kind) : 0, P.meat ? this.tide('prey', null, kind) : 0); },
+  food(kind = this.sea) { let n = this.homeFood(kind); for (const id in GROUNDS) if (this.held(id)) n += this.worth(id, kind); else if (this.shared(id)) n += Math.floor(this.worth(id, kind) / 2); return Math.floor(n + .001); },
   mateCap() { return Math.min(this.room(), this.food()); },
 
   /* ---------- every step ---------- */
@@ -45,10 +47,11 @@ export const territory = {
     if (inside !== this.ground) { this.ground = inside; this.emit('ground', inside); }
     if (this.stage === 4 && this.full) this.checkCall();
   },
-  // the way to the shore opens when you are fully grown and your family has spread far enough
+  // the way to the shore opens when you are fully grown, your family has spread far enough and it has lived through enough changes of the sea
   checkCall() {
     const R = this.run; if (R.called || R.won || this.stage < 4 || !this.full) return; const have = this.reach();
     if (have < GROUND.finish) { if (R.toldGrounds !== have) { R.toldGrounds = have; this.emit('needgrounds', have); } return; }
+    if (R.sea.lived < SEA.finish) { if (R.toldSeas !== R.sea.lived) { R.toldSeas = R.sea.lived; this.emit('needseas', R.sea.lived); } return; }
     R.called = true; this.emit('called');
   },
 

@@ -43,3 +43,16 @@ test('old saves are brought up to date, and broken ones are refused', () => {
   assert.equal(s.dna, 155); assert.ok(s.cell.parts.some(p => p.t === 'spike')); assert.deepEqual(Object.keys(s.rivals).sort(), Object.keys(D.RIVALS).sort()); assert.ok(s.home.level >= 1);
   for (const bad of [null, {}, { stage: 9, diet: 'meat', seen: [] }, { stage: 1, diet: 'rocks', seen: [] }, { ...s, cell: { parts: [{ t: 'wings', a: 0 }] } }]) assert.equal(D.upgradeSave(bad), null);
 });
+
+test('every change of the sea names parts, shapes and places that exist, and leaves some food', () => {
+  for (const [k, S] of Object.entries(D.SEAS)) {
+    for (const t of S.parts) assert.ok(D.PARTS[t], `${k}: ${t}`); for (const id of [S.worst, S.warm]) if (id) assert.ok(D.GROUNDS[id], `${k}: ${id}`);
+    for (const what of ['algae', 'prey']) for (const z in S[what]) { assert.ok(D.ZONES[z], `${k}: ${z}`); assert.ok(S[what][z] > .2 && S[what][z] < 1.5); }
+    for (const diet of ['plant', 'meat']) { const c = D.startCell(diet), v = S.suits(D.cellStats(c), c); assert.ok(v >= 0 && v < .3, `${k}: a new cell should not cope well yet`); }
+  }
+});
+
+test('an old or broken save starts with a calm sea', () => {
+  for (const q of [undefined, null, {}, { phase: 'on', t: 5, kind: 'nonsense' }, { phase: 'on', kind: 'cold' }]) { const s = D.loadSea(q); assert.equal(s.phase, 'calm'); assert.equal(s.lived, 0); }
+  assert.equal(D.loadSea({ phase: 'on', t: 5, kind: 'cold', lived: 1 }).lived, 1);
+});

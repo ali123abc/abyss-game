@@ -121,6 +121,30 @@ const EDGE = 75; // distance from the start to each zone, in body lengths
 export function zoneAt(x, y) { const w = Math.sin(x * .05 + 1) * 9 + Math.sin(y * .043) * 9, d = Math.max(Math.abs(x), Math.abs(y)) + w * .6; if (d < EDGE) return 'open'; return Math.abs(y) + w > Math.abs(x) ? (y > 0 ? 'shallows' : 'deep') : x < 0 ? 'forest' : 'vents'; }
 
 
+/* ---------- the changing seas ----------
+   Now and then the whole sea changes for a while, with a warning first. Each change makes some food scarce, so a large family has to be spread out or suited to it.
+   warn, last, calm = seconds of warning, of the change itself, and of quiet water before the next warning. first = how soon the first warning can come once you hold a feeding ground or reach stage `from`
+   patience = seconds that hungry mates wait before the first one leaves, and leave = seconds between one leaving and the next. floor = the fewest mates that hunger leaves you with
+   back = seconds between births while the family wins back the mates it lost, finish = how many changes to live through before you can reach the shore */
+export const SEA = { warn: 60, last: 150, calm: 90, first: 45, from: 3, patience: 40, leave: 20, floor: 2, back: 14, finish: 2 };
+// algae and prey = how much food is left in each region (open includes your home, 1 is the usual amount). worst = the ground that suffers twice as much
+// pal = the water colour, tint = how strongly it shows. hunters, dark, dna, slow and poison change the water itself
+// helps = what to tell the player, parts and shapes = what the young are more likely to be born with, suits = how well a cell copes, from 0 (badly) to 1. A well suited family loses half as much food
+const some = (n, most) => Math.max(0, Math.min(1, n / most)), sight = s => some(s.view - 1, .25) * .7 + some(s.feelers, 2) * .3;
+export const SEAS = {
+  clouded: { name: 'Clouded sea', soon: 'The water is turning cloudy', note: 'Algae is fading in the shallows and the weed forest.', born: 'Born in the clouded sea', helps: 'Good eyes and feelers, to find what food is left.', parts: ['eye', 'stalk', 'feeler'], shapes: [],
+    algae: { open: .8, shallows: .5, forest: .5 }, prey: { open: .8, shallows: .8, forest: .8 }, pal: ['#d9d2a6', '#8a8f6a', '#3c4a3a'], tint: .72, suits: sight },
+  erupting: { name: 'Erupting vents', soon: 'The vents are rumbling', note: 'Food is dying in the vent field, and poison is spreading towards your home.', born: 'Born while the vents erupted', helps: 'A toxin sac, shell and a tough body.', parts: ['toxin', 'plate'], shapes: ['round', 'broad'],
+    algae: { open: .8, vents: .5, shallows: 1.25 }, prey: { open: .8, vents: .5 }, worst: 'chimneys', poison: true, pal: ['#ffc078', '#b8683a', '#4a1f1c'], tint: .75, suits: s => some(s.toxin, 1.6) * .6 + some(s.tough - 1.75, .9) * .5 },
+  cold: { name: 'Cold sea', soon: 'The water is getting colder', note: 'There is less food everywhere but the vents, and everything swims more slowly.', born: 'Born in the cold sea', helps: 'A round, broad body, a strong tail, or holding Warm Chimneys.', parts: ['flagellum'], shapes: ['round', 'broad'],
+    algae: { open: .65, shallows: .67, forest: .67, deep: .67 }, prey: { open: .65, shallows: .67, forest: .67, deep: .67 }, warm: 'chimneys', slow: .88, pal: ['#eaf6ff', '#8fb8d8', '#2d4a78'], tint: .72, suits: (s, c) => some(1.15 - c.len, .3) * .4 + some(((c.fw || 1) + (c.mw || 1) + (c.bw || 1)) / 3 - 1, .3) * .4 + some(s.speed / 4.2 - 1.22, .4) * .4 },
+  hunters: { name: 'Hunters gather', soon: 'Hunters are gathering', note: 'More hunters roam, and there is less prey for your family.', born: 'Born among hunters', helps: 'Spikes, shell and horns.', parts: ['spike', 'plate', 'horn'], shapes: ['broad'],
+    algae: { open: .8, shallows: .8 }, prey: { open: .6, shallows: .67, forest: .67, vents: .67 }, hunters: 1.8, pal: ['#ff8a90', '#96263e', '#2c0716'], tint: .7, suits: s => some(s.spikes, 5) * .5 + some(s.plates, 3) * .4 + some(s.horn, 1) * .3 },
+  dark: { name: 'Dark sea', soon: 'The light is fading', note: 'Darkness reaches all the way home. Algae fades, but DNA is worth more.', born: 'Born in the dark sea', helps: 'Eyes, feelers and lamps.', parts: ['eye', 'stalk', 'feeler', 'lamp'], shapes: [],
+    algae: { open: .65, shallows: .6, forest: .6 }, prey: { open: .8, shallows: .8 }, worst: 'meadow', dark: .8, dna: 1.5, pal: ['#4a5a98', '#1a2358', '#070a24'], tint: .8, suits: s => Math.min(1, sight(s) + some(s.lamp, 1.6) * .5) },
+};
+// what a save remembers about the sea: phase is 'calm', 'warn' or 'on', t the seconds left of it, lived how many changes you have come through and lost the mates still to win back
+export const loadSea = q => ({ begun: false, phase: 'calm', kind: null, last: null, t: SEA.first, lived: 0, lost: 0, met: [], ...(q && ['calm', 'warn', 'on'].includes(q.phase) && isFinite(q.t) && (q.phase === 'calm' || SEAS[q.kind]) ? q : {}) });
 
 /* ---------- the ending ----------
    Everything the ending says and where it happens. Add, remove or reword lines freely: each one is shown in turn. */
