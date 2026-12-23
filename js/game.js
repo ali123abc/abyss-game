@@ -143,6 +143,11 @@ export class Game {
     const P = this.player; if (!P || !this.atHome || this.raid || this.finale || this.mate || P.safe > 0 || (this.visitT -= dt) > 0) return; this.visitT = this.level.visit * rand(.7, 1.3); if (this.cells.some(c => c.prowl || c.visit > this.time)) return;
     const c = this.hunter(); if (c) { c.visit = this.time + 32; this.emit('visitor', c.name); }
   }
+  // an open spot near a place that is not on top of another cell either, or arriving would shove that cell into the coral
+  roomFor(x, y, r) {
+    let best = null, most = -1e9; for (let i = 0; i < 24; i++) { const p = this.open(x + Math.cos(i * 2.4) * r * i * .3, y + Math.sin(i * 2.4) * r * i * .3, r); let gap = 1e9; for (const c of this.cells) gap = Math.min(gap, hyp(c.x - p.x, c.y - p.y) - c.r - r); if (gap >= 0) return p; if (gap > most) { most = gap; best = p; } }
+    return best;
+  }
   open(x, y, pad = this.ref) { return openSpot(x, y, pad, this.solid); }
   /* ---------- home territory ---------- */
   get homeless() { return !!this.run && !this.run.home.level; }   // a new game starts alone, with no home until you claim one
@@ -162,7 +167,7 @@ export class Game {
   growReef() { const R = this.run, H = R.home, c = HOME.cost[H.level - 1]; if (!c || !this.player || !this.inHome(this.player.x, this.player.y)) return false; if (R.dna < c) { this.emit('poor', c - R.dna); return false; } R.dna -= c; H.level++; H.mates = Math.min(this.mateCap(), H.mates + 1); this.bornT = 12; this.world.setReef(H.level); H.hp = 100; const h = this.homePos(); this.world.addRing(h.x, h.y, this.homeR(), '#ffd0c0', 1.3); this.world.burst(h.x, h.y, '#ffb09a', 40, this.homeR() * .8, this.ref * .4, 1.6); this.emit('reef', H.level); this.checkReady(); return true; }
   // a cell built from an editor-style design: your mates, or members of a rival colony
   addMember(design, x, y, extra) {
-    ({ x, y } = this.open(x, y, STAGE_R[this.stage]));
+    ({ x, y } = this.roomFor(x, y, STAGE_R[this.stage]));
     const s = cellStats(design), k = { ...s, r: STAGE_R[this.stage] * rand(.78, .95), x, y, vx: 0, vy: 0, h: rand(0, 6.28), cool: 0, touch: 0, dash: 0, age: 0, effort: .3, turn: 4, speed: Math.min(5, s.speed * .9), tough: s.tough * (extra.kin ? 1.6 : 1.1), power: Math.max(.6, s.power), spikes: s.spikes ? .6 : 0, toxin: 0, school: 0, food: .6, nerve: rand(.7, 1.3), role: ['guard', 'scout', 'forager'][this.cells.filter(c => c.kin).length % 3], wound: 0, diet: s.meat && !s.plant ? 'meat' : 'plant', look: { ...design, parts: design.parts.map(p => ({ ...p })) }, ai: { state: 'wander', t: 0, dir: rand(0, 6.28), tired: 0 }, ...extra };
     this.arm(k); k.max = k.hp = 10 * weight(k.r) * k.tough; k.model = new CellModel(k.look); this.world.scene.add(k.model.group); this.cells.push(k); return k;
   }
