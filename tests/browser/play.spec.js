@@ -139,6 +139,11 @@ test('a message that tells you what to do is not wiped out by the next one', asy
   await page.evaluate(() => { const e = __game.game.emit; e('light'); e('discover', { name: 'Mote', note: 'Small.' }); e('event', 'bloom'); });
   expect(await says()).toBe('Something is glowing, far away'); await expect.poll(says, { timeout: 8000 }).toBe('Algae bloom');
 });
+test('danger is shown at once, and the message it interrupts comes back', async ({ game, page }) => {
+  await game.jump(); const says = () => page.locator('#toast strong').textContent();
+  await page.evaluate(() => { const e = __game.game.emit; e('light'); e('decoy'); });
+  expect(await says()).toBe('Your false head snapped off'); await expect.poll(says, { timeout: 8000 }).toBe('Something is glowing, far away');
+});
 test('a reef that grows keeps its coral, and you are not pushed about', async ({ game, page }) => {
   await game.jump({ dna: 500 }); await game.pass(1);
   const r = await page.evaluate(() => {
