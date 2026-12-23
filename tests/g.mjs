@@ -1,8 +1,8 @@
 import { open, run } from './shot.mjs'; const { b, p } = await open(); const ev = (f, a) => p.evaluate(f, a), S = n => p.screenshot({ path: `/tmp/${n}.png` });
 await ev(() => __game.stop()); await p.click('#new'); await p.click('#pick-plant'); await run(p, 3, 'G.setPtr({x:900,y:300})');
-await ev(() => { const g = __game.game; g.level = { ...g.level, bite: 0 }; g.run.dna = 300; g.run.unlocked.push('zap', 'plate', 'cilia', 'stalk'); g.addRock(); const r = g.rocks[0]; r.x = g.player.x + 4; r.y = g.player.y + 2; g.addOrb('jet', g.player.x - 3, g.player.y + 2.4); for (const [k, x] of [['nipper', 3]]) g.addCell(k, g.player.x + x, g.player.y - 2); }); await run(p, .7); await S('a1');
+await ev(() => { const g = __game.game; g.level = { ...g.level, bite: 0 }; g.run.dna = 300; g.run.brood = true; g.run.unlocked.push('zap', 'plate', 'cilia', 'stalk'); g.addRock(); const r = g.rocks[0]; r.x = g.player.x + 4; r.y = g.player.y + 2; g.addOrb('jet', g.player.x - 3, g.player.y + 2.4); for (const [k, x] of [['nipper', 3]]) g.addCell(k, g.player.x + x, g.player.y - 2); }); await run(p, .7); await S('a1');
 await p.keyboard.press('KeyF'); for (let i = 0; i < 40 && !(await ev(() => __game.game.mate?.dance > 1)); i++) await run(p, .3); await S('a2'); for (let i = 0; i < 20 && await ev(() => __game.mode) === 'play'; i++) await run(p, .3);
-console.log('mode', await ev(() => __game.mode)); await run(p, .5); await S('a3');
+console.log('mode', await ev(() => __game.mode)); await p.click('.young .main'); await run(p, .5); await S('a3');
 const n = () => ev(() => [__game.editor.cell.parts.map(q => q.t + '@' + q.a.toFixed(2)).join(' '), __game.editor.dna]);
 await p.click('.tab[data-t=Defence]'); const box = await (await p.$('.part[data-p=spike]')).boundingBox(); await p.mouse.move(box.x + 40, box.y + 40); await p.mouse.down(); await p.mouse.move(500, 300, { steps: 4 }); await p.mouse.move(600, 280, { steps: 5 }); await p.mouse.up(); console.log('drag add', await n());
 await p.click('.part[data-p=plate]'); console.log('click add', await n()); await p.click('.tab[data-t=Abilities]'); await p.click('.part[data-p=zap]'); await run(p, 1); await S('a4');
