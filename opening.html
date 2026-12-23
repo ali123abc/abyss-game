@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The hatching (opening preview)</title>
+<meta name="claude:search" content="A preview of the opening scene for a 3D evolution game. The camera glides across a dark, ancient seabed towards an ordinary rock, which trembles, cracks open with warm light, and releases the first living cell, which swims up into open water. About 43 seconds, with sound. Press Watch to play it, or skip to the end.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Nunito:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/opening.css"></head>
+<body>
+<canvas id="view" aria-label="The opening scene: a rock on the seabed cracks open and a cell swims out"></canvas>
+<div id="shade"></div>
+<p id="line" aria-live="polite"></p>
+<button id="skip" hidden>Skip</button>
+<section id="gate"><h1>The hatching</h1><p id="note">An opening scene, 43 seconds long. Best with the sound on.</p><div class="btns"><button class="main" id="watch" disabled>Preparing the seabed&hellip;</button></div></section>
+<section id="after" hidden><div class="btns"><button class="main" id="again">Watch again</button><button id="other"></button></div><p>In the game, you would take control here.</p></section>
+<script>
+{ const say = t => { document.getElementById('note').textContent = t; document.getElementById('watch').hidden = true; };
+  addEventListener('error', e => { if (e.message || e.target?.tagName === 'SCRIPT') say('The scene could not start. It needs a browser with 3D graphics (WebGL) turned on. Try reloading, or open it in a current version of Chrome, Edge, Firefox or Safari.'); }, true); }
+</script>
+<script type="module" src="js/opening-preview.js"></script>
+</body></html>

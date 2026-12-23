@@ -35,6 +35,7 @@ Progress is saved in the browser.
 | `js/editor.js` | The cell editor |
 | `js/gallery.js` | The species gallery |
 | `js/audio.js` | Generated music and sound effects |
+| `js/opening.js` | The hatching scene from Chapter 1. Not joined to the game yet: watch it by opening `/opening.html` |
 | `js/main.js` | Menus, on-screen display, controls and saving |
 | `vendor/` | Three.js (MIT licence, see `vendor/three-LICENSE.txt`) |
 | `tests/` | Automated players and checks. They need Playwright and expect the game at `~/cellgame`. |
