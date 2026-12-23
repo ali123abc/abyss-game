@@ -101,13 +101,12 @@ export class Opening {
    * renderer: a THREE.WebGLRenderer to draw with (its settings are put back by dispose)
    * cell: the design that hatches, as made by startCell()
    * sound: the game's Sound, or null
-   * instrument: who plays the scene's music, a key of INSTRUMENTS in score.js
    * handover: start the game's own music as the scene ends
    * half: how much water the last frame shows above and below the cell, in cell radii
    * onLine(text): show these words, or hide them when empty.  onEnd(): the scene is over
    */
-  constructor({ renderer, cell, sound = null, instrument = 'piano', handover = true, half = 9.5, calm = false, onLine = () => {}, onEnd = () => {} }) {
-    Object.assign(this, { renderer, sound, handover, calm, onLine, onEnd }); this.score = new Score(sound, instrument); this.half = half; this.t = 0; this.done = false; this.line = ''; this.cue = 0;
+  constructor({ renderer, cell, sound = null, handover = true, half = 9.5, calm = false, onLine = () => {}, onEnd = () => {} }) {
+    Object.assign(this, { renderer, sound, handover, calm, onLine, onEnd }); this.score = new Score(sound); this.half = half; this.t = 0; this.done = false; this.line = ''; this.cue = 0;
     this.kept = { exposure: renderer.toneMappingExposure, mapping: renderer.toneMapping, water: waterColor.value.clone() };
     renderer.toneMapping = THREE.NeutralToneMapping;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(FOV, 1, .1, 400); this.cam.up.set(0, 0, 1);
@@ -280,7 +279,7 @@ export class Opening {
     // deep water: slow waves with quiet between them. It must not hold steady, or it sounds like a machine. The music is in score.js
     for (let t = .2; t < 34; t += 5.4) { at(t, () => this.waves(.085, 1.1)); at(t + 2.3, () => this.waves(.006, .9)); }
     at(4.3, () => S.bubbles()); at(10.5, () => S.bubbles());
-    at(STIR, () => { S.play('block', size(9)); S.puff(.25, 300, 120, .8); }); at(14.6, () => { S.play('growl', { near: .45, size: 14 }); S.puff(.15, 160, 70, 3, 0, 'lowpass'); }); at(15.6, () => S.play('growl', { near: .45, size: 20 }));
+    at(STIR, () => { S.play('block', size(9)); S.puff(.25, 300, 120, .8); });
     for (let t = BEAT, gap = 1.25; t < HATCH - .3; t += gap, gap = Math.max(.56, gap * .93)) { const v = .28 + .3 * (t - BEAT) / (HATCH - BEAT); at(t, () => S.on && S.drum(S.ac.currentTime + .02, v)); at(t + .2, () => S.on && S.drum(S.ac.currentTime + .02, v * .6)); }
     PUSHES.forEach((t, i) => { at(t, () => { S.play('crack', size(5 - i)); S.tone(90, 38, .5, 'sine', .5); }); at(t + .16, () => S.play('crack', size(1.6))); at(t + .5, () => S.play('crack', size(.8))); at(t + .9, () => S.bubbles()); });
     at(HATCH, () => { S.play('crack', size(6)); S.play('pop', size(2)); S.puff(.45, 200, 1300, 1.6); }); at(HATCH + .4, () => S.bubbles());
@@ -308,7 +307,7 @@ export class Opening {
   pose(dt) {
     const t = this.t, u = this.u, end = ease(34, 40.5, t), sea = (key, a, b, c) => u[key].value.set(a).lerp(this.tmp.set(b), ease(2, 18, t)).lerp(this.tmp.set(c), end); this.tmp ||= new THREE.Color();
     u.uT.value = t; sea('uDeep', '#010509', '#06202b', WATER[0][2]); sea('uMid', '#04141f', '#105664', WATER[0][1]); sea('uHigh', '#0a3444', '#3aa9b2', WATER[0][0]); u.uEnd.value = end; u.uFog.value = mix(mix(.062, .043, ease(3, 18, t)), .11, end);
-    const shade = ease(SHADOW[0], SHADOW[0] + 2.4, t) * (1 - ease(SHADOW[1] - 2.4, SHADOW[1], t)); u.uKey.value = 1 - shade * .72;
+    const shade = ease(SHADOW[0], SHADOW[0] + 2.4, t) * (1 - ease(SHADOW[1] - 2.4, SHADOW[1], t)); u.uKey.value = 1 - shade * .3;
     this.renderer.toneMappingExposure = mix(1.4, 1.1, end) * ease(.4, 4.5, t);
 
     // how hard the rock is shaking, and how far it has opened
