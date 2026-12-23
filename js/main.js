@@ -8,7 +8,7 @@ import { SHORE, ENDING, RIVALS, newRivals, standing, giftCost, HOME, ZONES, SPEC
 
 const $ = s => document.querySelector(s), KEY = 'firstdrop.save.v1', SET = 'firstdrop.settings.v1', GAL = 'firstdrop.gallery.v1';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
-const settings = { sfx: .7, music: .5, glow: true, zoom: 1.25, level: 'normal', shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get(SET) };
+const settings = { sfx: .7, music: .5, glow: true, zoom: 1.25, steer: 'auto', level: 'normal', shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get(SET) };
 const sound = new Sound(); sound.set(settings);
 const world = new World($('#view')); world.glow = settings.glow;
 let mode = 'menu', back = 'menu', memory = null;   // memory keeps progress if the browser blocks storage
@@ -31,12 +31,13 @@ const newRun = diet => ({ diet, stage: 0, growth: 0, dna: 0, forms: [{ stage: 0,
 /* ---------- messages from the simulation ---------- */
 // how a sound should reach you: from the left or right, and quieter when far away
 const heard = o => o && isFinite(o.x) ? { pan: (o.x - world.focus.x) / world.halfW * .8, near: Math.max(.25, Math.min(1, 1.25 - Math.hypot(o.x - world.focus.x, o.y - world.focus.y) / world.halfW * .7)), size: o.r ? o.r / game.ref : 1 } : undefined;
+const floating = (x, y, text, cls) => { const p = world.toScreen(x, y), e = document.createElement('b'); e.className = 'float ' + cls; e.textContent = text; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; $('#marks').append(e); setTimeout(() => e.remove(), 1100); };
 const events = {
   eat(p) { sound.play('eat', heard({ ...p, r: 0 })); bump('#dna'); if (hintAt === 1) hint(2); },
   bite(o) { sound.play('bite', heard(o)); }, ouch() { sound.play('ouch'); }, pop(o) { sound.play('pop', heard(o)); }, tired() { sound.play('tired'); bump('#energy'); },
   dash() { sound.play('dash'); if (hintAt === 2) hint(3); },
   hit() { const e = $('#hurt'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); if (!settings.shake) world.shake = 0; },
-  kill(k) { bump('#dna'); const p = world.toScreen(k.x, k.y), e = document.createElement('b'); e.className = 'float'; e.textContent = `+${k.g} DNA`; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; $('#marks').append(e); setTimeout(() => e.remove(), 1100); },
+  kill(k) { bump('#dna'); floating(k.x, k.y, `+${k.g} DNA`, ''); },
   discover(s) { if (mode !== 'play') return; sound.play('discover'); toast(s.name, s.note); },
   dead(by) { sound.play('dead'); save(); $('#deadby').textContent = by === 'hunger' ? 'You ran out of food.' : by === 'poison' ? 'The water there was poisonous.' : by ? `A ${by} got you.` : 'The drop got the better of you.'; setMode('dead'); setTimeout(() => { if (mode === 'dead') show('dead'); }, 900); },
   needhome() { sound.play('discover'); toast('Fully grown, but your home is too small', `Bring ${HOME.cost[game.run.home.level - 1]} DNA back to your reef and expand it.`); },
@@ -55,7 +56,13 @@ const events = {
   zone(z) { sound.play('zone'); toast(z.name, z.fresh ? `${z.note} +15 DNA` : z.note); bump('#map'); save(); },
   event(kind) { toast({ bloom: 'Algae bloom', fall: 'Something big has died', herd: 'A herd is passing' }[kind], { bloom: 'A cloud of food has opened up nearby.', fall: 'Meat is scattered nearby.', herd: 'Follow them, or watch who does.' }[kind]); },
   poison() { warn('Poisoned water! Get out.'); }, leech() { warn('A leech has latched on. Dash to shake it off.'); }, tend() { sound.play('tend'); }, buzz() { sound.play('zap'); },
-  crack() { sound.play('crack'); }, block() { sound.play('block'); }, zap() { sound.play('zap'); }, toxin() { sound.play('toxin'); }, love() { sound.play('love'); },
+  crack() { sound.play('crack'); }, block() { sound.play('block'); },
+  clash(c) { // tell the player why a hit did or did not count
+    const t = { spikes: 'Clash!', pricked: c.mine ? 'Spikes!' : '', shell: c.mine ? 'Shell' : 'Blocked', cracked: c.mine ? 'Shell cracked!' : 'Your shell cracked!', weak: 'Weak spot!' }[c.kind]; if (c.kind !== 'weak') sound.play(c.kind === 'cracked' ? 'crack' : 'block', heard(c)); if (t) floating(c.x, c.y, t, c.kind);
+    if (c.mine && c.kind !== 'weak' && c.kind !== 'cracked' && !game.run.armourTip) { game.run.armourTip = true; toast('That side is protected', 'Swim round and hit the pink glowing weak spot.'); }
+  },
+  spotted({ name, x, y }) { sound.play('tend'); floating(x, y, '!', 'cracked'); toast('Your scout has seen something', `${/^[AEIOU]/.test(name) ? 'An' : 'A'} ${name} is nearby.`); },
+  stolen(n) { sound.play('no'); bump('#dna'); toast(`A Snatcher took ${n} DNA`, 'Catch it before it gets away to win back double.'); }, gotback(n) { sound.play('gift'); toast('Got it back', `+${n} DNA`); }, zap() { sound.play('zap'); }, toxin() { sound.play('toxin'); }, love() { sound.play('love'); },
   part({ key, fresh }) { sound.play('part'); save(); toast(fresh ? `New part: ${PARTS[key].name}` : '+15 DNA', fresh ? `${PARTS[key].text} Call a mate to add it.` : 'You already had that part.'); },
   edit() { save(); hideTip(); setMode('edit', 'editor'); editor.start(game.run, ok => { let up = false; if (ok) { up = game.hatch(); sound.play('grow'); } const D = game.run.diet; const s = cellStats(game.run.cell); game.run.diet = s.meat && !s.plant ? 'meat' : D; save(); resume(); if (ok) toast(up ? `You are now a ${STAGE_NAME[game.stage]}` : 'Your new cell has hatched', up ? 'Cells that scared you may now be prey.' : abilities()); else if (game.run.ready) events.ready(); }); },
   called() { sound.play('call'); save(); toast(...ENDING.call); },
@@ -113,17 +120,20 @@ function hud(force) {
 }
 
 /* ---------- input ---------- */
-const held = new Set(); let ptr = null, useKeys = false;
+// Whichever you used last steers. Once keys are in use, the mouse has to be moved on purpose, with no key held, to take over again.
+const held = new Set(); let ptr = null, useKeys = false, keysAt = 0, drag0 = null;
 const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'finale') epilogue(); else if (!$('#settings').hidden) closeSettings(); else if (!$('#gallery').hidden) closeGallery(); else if (mode === 'pause') resume(); return; }
-  if (mode !== 'play') return; sound.unlock(); if (MOVE[e.code]) { held.add(e.code); useKeys = true; e.preventDefault(); } if (e.code === 'Space' || e.code === 'ShiftLeft') { e.preventDefault(); if (!e.repeat) game.input.dash = true; }
+  if (mode !== 'play') return; sound.unlock(); if (MOVE[e.code]) { held.add(e.code); useKeys = true; keysAt = performance.now(); drag0 = null; e.preventDefault(); } if (e.code === 'Space' || e.code === 'ShiftLeft') { e.preventDefault(); if (!e.repeat) game.input.dash = true; }
   if (!e.repeat) { if (e.code === 'KeyF') callMate(); if (e.code === 'KeyG') useReef(); if (e.code === 'KeyR') game.rally(); if (e.code === 'KeyE') game.input.toxin = true; if (e.code === 'KeyQ') game.input.zap = true; }
 });
-addEventListener('keyup', e => held.delete(e.code)); addEventListener('blur', () => { held.clear(); pause(); });
+addEventListener('keyup', e => { if (held.delete(e.code)) keysAt = performance.now(); }); addEventListener('blur', () => { held.clear(); pause(); });
 const cv = $('#view');
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && ptr && Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) < 1) return; if (e.pointerType !== 'mouse' && !ptr) return; ptr = { x: e.clientX, y: e.clientY }; if (!held.size) useKeys = false; });
-cv.addEventListener('pointerdown', e => { sound.unlock(); if (mode !== 'play') return; ptr = { x: e.clientX, y: e.clientY }; useKeys = false; if (e.pointerType === 'mouse') game.input.dash = true; else cv.setPointerCapture?.(e.pointerId); });
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && ptr && Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) < 1) return; if (e.pointerType !== 'mouse' && !ptr) return; const at = { x: e.clientX, y: e.clientY };
+  if (e.pointerType === 'mouse' && useKeys) { if (settings.steer === 'keys' || held.size || performance.now() - keysAt < 700) { drag0 = null; ptr = at; return; } drag0 = drag0 && performance.now() - drag0.t < 600 ? drag0 : { ...at, t: performance.now() }; if (Math.hypot(at.x - drag0.x, at.y - drag0.y) < 90) { ptr = at; return; } useKeys = false; drag0 = null; }
+  ptr = at; });
+cv.addEventListener('pointerdown', e => { sound.unlock(); if (mode !== 'play') return; ptr = { x: e.clientX, y: e.clientY }; if (e.pointerType !== 'mouse') useKeys = false; if (e.pointerType === 'mouse') game.input.dash = true; else cv.setPointerCapture?.(e.pointerId); });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerType !== 'mouse') ptr = null; });
 $('#dashbtn').addEventListener('pointerdown', e => { e.preventDefault(); game.input.dash = true; });
 $('#toxbtn').addEventListener('pointerdown', e => { e.preventDefault(); game.input.toxin = true; }); $('#zapbtn').addEventListener('pointerdown', e => { e.preventDefault(); game.input.zap = true; }); $('#reefbtn').addEventListener('click', e => { e.currentTarget.blur(); useReef(); }); $('#rallybtn').addEventListener('click', e => { e.currentTarget.blur(); game.rally(); }); $('#matebtn').addEventListener('click', e => { e.currentTarget.blur(); callMate(); });
@@ -135,9 +145,17 @@ const fingers = new Map(); let pinch = 0; const spread = () => { const [a, b] = 
 cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) pinch = spread(); });
 cv.addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2 && mode === 'play') { const d = spread(); zoom(settings.zoom * pinch / Math.max(1, d)); pinch = d; ptr = null; } });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => fingers.delete(e.pointerId));
+// game controllers: stick or d-pad to swim, face buttons and shoulders for everything else
+const padWas = {}; let padOn = false;
+function pad() {
+  let g = null; try { g = [...(navigator.getGamepads?.() || [])].find(p => p?.connected); } catch { /* not allowed here */ } if (!g) return null; const b = i => !!g.buttons[i]?.pressed, hit = (i, f) => { if (b(i) && !padWas[i]) f(); padWas[i] = b(i); };
+  if (mode === 'play') { hit(0, () => { game.input.dash = true; }); hit(7, () => { game.input.dash = true; }); hit(1, callMate); hit(2, useReef); hit(3, () => game.rally()); hit(4, () => { game.input.toxin = true; }); hit(5, () => { game.input.zap = true; }); hit(9, pause); } else if (mode === 'pause') hit(9, resume); else hit(9, () => {});
+  let x = (b(15) ? 1 : 0) - (b(14) ? 1 : 0) || g.axes[0] || 0, y = (b(12) ? 1 : 0) - (b(13) ? 1 : 0) || -(g.axes[1] || 0); const m = Math.hypot(x, y); return m > .22 ? { x: x / Math.max(1, m), y: y / Math.max(1, m) } : { x: 0, y: 0 };
+}
 function steer() {
   const I = game.input, P = game.player; if (!P) return;
-  if (useKeys) { let x = 0, y = 0; for (const k of held) { x += MOVE[k][0]; y += MOVE[k][1]; } const m = Math.hypot(x, y) || 1; I.x = x / m; I.y = y / m; return; }
+  const g = pad(); if (g && (g.x || g.y)) { padOn = true; useKeys = true; keysAt = performance.now(); } if (padOn && g && !held.size && useKeys) { I.x = g.x; I.y = g.y; return; } if (held.size || !useKeys) padOn = false;
+  if (settings.steer === 'keys' && !touch) useKeys = true; if (useKeys && settings.steer !== 'mouse') { let x = 0, y = 0; for (const k of held) { x += MOVE[k][0]; y += MOVE[k][1]; } const m = Math.hypot(x, y) || 1; I.x = x / m; I.y = y / m; return; }
   if (!ptr) { I.x = I.y = 0; return; } const w = world.toWorld(ptr.x / innerWidth * 2 - 1, 1 - ptr.y / innerHeight * 2), dx = w.x - P.x, dy = w.y - P.y, d = Math.hypot(dx, dy), k = Math.max(0, Math.min(1, (d - P.r * .5) / (P.r * 2.2))); I.x = dx / (d || 1) * k; I.y = dy / (d || 1) * k;
 }
 
@@ -150,6 +168,7 @@ $('#restart').addEventListener('click', () => { for (const d of ['plant', 'meat'
 $('#pickback').addEventListener('click', () => { if (mode === 'pause') show('pause'); });
 const openSettings = () => { back = mode; show('settings'); }, closeSettings = () => { store.set(SET, settings); show(back === 'pause' ? 'pause' : 'menu'); };
 for (const k in CHALLENGE) $('#s-level').append(new Option(CHALLENGE[k].name, k)); $('#s-level').value = settings.level; $('#s-level').onchange = e => { settings.level = e.target.value; game.level = CHALLENGE[settings.level]; };
+$('#s-steer').value = settings.steer; $('#s-steer').onchange = e => { settings.steer = e.target.value; useKeys = settings.steer === 'keys'; };
 on('#set1', openSettings); on('#set2', openSettings); on('#setdone', closeSettings);
 $('#s-zoom').oninput = e => zoom((270 - e.target.value) / 100); zoom(+settings.zoom || 1.25);
 for (const k of ['sfx', 'music']) { const e = $('#s-' + k); e.value = settings[k] * 100; e.oninput = () => { settings[k] = e.value / 100; sound.set(settings); }; } for (const k of ['glow', 'shake']) { const e = $('#s-' + k); e.checked = settings[k]; e.onchange = () => { settings[k] = e.checked; world.glow = settings.glow; }; }

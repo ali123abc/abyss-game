@@ -29,15 +29,15 @@ export const SPECIES = {
   veil: { name: 'Veil', note: 'Drifts along on stinging tendrils.', r: 3, diet: 'plant', speed: 1.4, tough: 1.1, power: 0, spikes: .8, w: .9,
     look: { len: .95, taper: .1, lump: .05, freq: 9, a: '#d9f6ff', b: '#6fb6ff', pat: 1, eyes: 1, eye: .3, tails: 7, mouth: 'filter' } },
   gulper: { name: 'Gulper', note: 'Enormous mouth and endless appetite.', r: 3.7, diet: 'meat', speed: 3.3, tough: 1.1, power: 1.1, w: 1.2,
-    look: { len: 1.15, taper: .38, a: '#a8f0b0', b: '#1f7a6a', pat: 3, eyes: 2, eye: .17, tails: 1, mouth: 'jaw', jaw: 1.6 } },
+    look: { len: 1.15, taper: .38, a: '#a8f0b0', b: '#1f7a6a', pat: 3, eyes: 2, eye: .17, tails: 1, plates: [.95], mouth: 'jaw', jaw: 1.6 } },
   mantle: { name: 'Mantle', note: 'Gentle grazer that travels in herds.', r: 4.6, diet: 'plant', speed: 2.8, tough: 1.1, power: 0, school: 1, w: 1.7,
-    look: { len: 1.05, taper: .1, a: '#ffd1a1', b: '#e0637a', pat: 1, eyes: 2, eye: .17, fins: 4, cilia: 20, mouth: 'filter' } },
+    look: { len: 1.05, taper: .1, a: '#ffd1a1', b: '#e0637a', pat: 1, eyes: 2, eye: .17, fins: 4, cilia: 20, plates: [.75], mouth: 'filter' } },
   ironbloom: { name: 'Ironbloom', note: 'A living fortress. Very hard to hurt.', r: 6.4, diet: 'plant', speed: 1.8, tough: 2, power: 0, spikes: 1.1, w: 1.1,
     look: { len: 1, taper: 0, lump: .07, freq: 8, a: '#b9c6ff', b: '#4a4f9c', pat: 3, eyes: 3, eye: .15, spikes: 13, mouth: 'filter' } },
   dreadmaw: { name: 'Dreadmaw', note: 'Hunts Mantle herds, and you.', r: 7.6, diet: 'meat', speed: 3.7, tough: 1.1, power: 1.1, w: 1.2,
-    look: { len: 1.4, taper: .32, a: '#d49bff', b: '#4b1c8c', pat: 2, eyes: 4, eye: .13, tails: 2, spikes: 5, mouth: 'jaw', jaw: 1.3 } },
+    look: { len: 1.4, taper: .32, a: '#d49bff', b: '#4b1c8c', pat: 2, eyes: 4, eye: .13, tails: 2, spikes: 5, plates: [.62], mouth: 'jaw', jaw: 1.3 } },
   leviathan: { name: 'Leviathan', note: 'The ruler of the drop, for now.', r: 11.5, diet: 'meat', speed: 3.4, tough: 1.3, power: 1.1, w: .7,
-    look: { len: 1.75, taper: .2, a: '#6fd6d2', b: '#0d3b66', pat: 3, eyes: 4, eye: .1, tails: 3, fins: 6, mouth: 'jaw', jaw: 1.2 } },
+    look: { len: 1.75, taper: .2, a: '#6fd6d2', b: '#0d3b66', pat: 3, eyes: 4, eye: .1, tails: 3, fins: 6, plates: [.75, 1.45], mouth: 'jaw', jaw: 1.2 } },
   // --- species with special behaviour or a home zone ---
   leech: { name: 'Leech', note: 'Latches on and drains you. Dash to shake it off.', r: .5, diet: 'meat', speed: 4.6, tough: .6, power: 0, behave: 'leech', w: .8, scale: [.12, .75], home: { forest: 2, open: .5, deep: .8 },
     look: { len: 1.5, taper: -.2, a: '#c96a8a', b: '#5a1f3d', pat: 2, eyes: 1, eye: .3, tails: 1, mouth: 'jaw', jaw: .8 } },
@@ -55,8 +55,14 @@ export const SPECIES = {
     look: { len: 2, taper: .1, a: '#7fa4ff', b: '#1d2f8f', pat: 2, eyes: 2, eye: .17, tails: 1, fins: 6, mouth: 'jaw' } },
   lantern: { name: 'Lantern', note: 'That is not food. It is bait.', r: 5.2, diet: 'meat', speed: 3.9, tough: 1.1, power: 1.1, behave: 'ambush', w: 1.3, home: { deep: 3.2 }, glow: '#9dff5c', lure: 1,
     look: { len: 1.1, taper: .4, a: '#6d6fae', b: '#1c1840', pat: 1, eyes: 2, eye: .15, tails: 1, fins: 2, lure: 1, mouth: 'jaw', jaw: 1.6 } },
+  ramhorn: { name: 'Ramhorn', note: 'Charges in a straight line. Step aside, then strike from behind.', r: 2.3, diet: 'meat', speed: 3.4, tough: 1.2, power: .9, charge: 1, w: 1.2, home: { open: 1, vents: 1.2, shallows: .7 }, scale: [.6, 2.1],
+    look: { len: 1.3, taper: .3, a: '#ffcf7a', b: '#8a4a1c', pat: 2, eyes: 2, eye: .17, tails: 1, plates: [.62], horns: 1, mouth: 'jaw', jaw: .9 } },
+  splitter: { name: 'Splitter', note: 'Beat one and you have two smaller ones.', r: 2, diet: 'plant', speed: 2.3, tough: .9, power: 0, split: 2, w: 1.3, scale: [.4, 2.4], home: { open: 1, forest: 1.5, deep: 1 },
+    look: { len: 1.15, taper: 0, lump: .07, freq: 4, a: '#ffb3f3', b: '#7d3fd0', pat: 1, eyes: 2, eye: .24, cilia: 20, mouth: 'filter' } },
+  snatcher: { name: 'Snatcher', note: 'Steals your DNA and runs. Catch it to take back double.', r: .8, diet: 'meat', speed: 5.1, tough: .7, power: 0, behave: 'thief', w: .8, scale: [.12, .9], home: { open: 1, shallows: 1, forest: .8, vents: .8 },
+    look: { len: 1.5, taper: .25, a: '#c9ff8a', b: '#2b3a67', pat: 2, eyes: 2, eye: .3, tails: 2, fins: 2, mouth: 'jaw', jaw: .7 } },
   colossus: { name: 'Colossus', note: 'A wandering giant that only wants algae.', r: 15, diet: 'plant', speed: 1.7, tough: 2, power: 0, w: .5, scale: [.5, 3.6], home: { open: 1, shallows: 1.4, forest: .6 },
-    look: { len: 1.25, taper: .05, lump: .03, freq: 9, a: '#bfeadb', b: '#3f8f9c', pat: 3, eyes: 4, eye: .1, tails: 3, fins: 6, cilia: 34, mouth: 'filter' } },
+    look: { len: 1.25, taper: .05, lump: .03, freq: 9, a: '#bfeadb', b: '#3f8f9c', pat: 3, eyes: 4, eye: .1, tails: 3, fins: 6, cilia: 34, plates: [.7, 1.4], mouth: 'filter' } },
 };
 
 /* ---------- places ----------
@@ -105,32 +111,47 @@ export const PARTS = {
   filter: { name: 'Filter mouth', group: 'Mouths', cost: 15, at: 0, text: 'Sweeps up algae.' },
   jaw: { name: 'Jaws', group: 'Mouths', cost: 20, at: 0, text: 'Bites cells and eats meat.' },
   proboscis: { name: 'Proboscis', group: 'Mouths', cost: 40, at: 0, text: 'Eats algae and meat, with a weak sting.', from: 'gulper' },
+  beak: { name: 'Beak', group: 'Mouths', cost: 40, at: 0, text: 'Eats meat, and cracks shell in one bite.', from: 'snatcher' },
   flagellum: { name: 'Flagellum', group: 'Movement', cost: 20, at: 2.75, text: 'Swim faster. Works best at the back.' },
   cilia: { name: 'Cilia', group: 'Movement', cost: 20, at: 1.6, text: 'Turn and speed up more sharply.', from: 'pufflet' },
   jet: { name: 'Jet', group: 'Movement', cost: 35, at: 3.1416, text: 'Longer dashes for less energy.', from: 'razorfin' },
-  spike: { name: 'Spike', group: 'Defence', cost: 15, at: 1.9, text: 'Hurts whatever touches it.' },
-  plate: { name: 'Shell plate', group: 'Defence', cost: 25, at: 2.2, text: 'Blocks over half the damage from its side.', from: 'thornback' },
+  fin: { name: 'Side fin', group: 'Movement', cost: 25, at: 1.5, text: 'Grips the water, so you slide less in turns.', from: 'dartling' },
+  spike: { name: 'Spike', group: 'Defence', cost: 15, at: 1.9, text: 'Hurts what touches it and stops bites there.' },
+  plate: { name: 'Shell plate', group: 'Defence', cost: 25, at: 2.2, text: 'Blocks hits on its side until it cracks. It grows back.', from: 'thornback' },
+  horn: { name: 'Ram horn', group: 'Defence', cost: 35, at: 0, text: 'Dash into things to hit much harder.', from: 'ramhorn' },
   toxin: { name: 'Toxin sac', group: 'Abilities', cost: 35, at: 2.45, text: 'Press E to release poison.', from: 'veil' },
   zap: { name: 'Shock organ', group: 'Abilities', cost: 45, at: 1.2, text: 'Press Q to stun everything nearby.', from: 'ironbloom' },
   eye: { name: 'Round eye', group: 'Senses', cost: 10, at: .75, text: 'See further.' },
   stalk: { name: 'Stalk eye', group: 'Senses', cost: 25, at: .9, text: 'See much further.', from: 'mantle' },
+  feeler: { name: 'Feelers', group: 'Senses', cost: 20, at: .5, text: 'Show weak spots from further away.', from: 'splitter' },
+  lamp: { name: 'Lamp', group: 'Senses', cost: 30, at: 1.2, text: 'Lights your way in the dark.', from: 'glimmer' },
 };
 export const START_PARTS = ['filter', 'jaw', 'flagellum', 'spike', 'eye'];
 export const SWATCHES = ['#eaf77a', '#8fe04c', '#2fa866', '#7ff0d4', '#7fd4ff', '#3d7bff', '#6a4fd8', '#c79bff', '#ff8fd0', '#ef4a4a', '#ff8a4c', '#ffd25e', '#fff4dc', '#3a2a55'];
-export const PATTERNS = [['Plain', 0], ['Spots', 1], ['Stripes', 2], ['Rings', 3]];
+export const PATTERNS = [['Plain', 0], ['Spots', 1], ['Stripes', 2], ['Rings', 3], ['Fade', 4], ['Speckles', 5], ['Swirl', 6], ['Tiger', 7]];
 export const startCell = diet => diet === 'meat'
   ? { len: 1.2, taper: .22, lump: 0, freq: 6, a: '#ffc27a', b: '#ef4a4a', pat: 2, parts: [{ t: 'jaw', a: 0 }, { t: 'flagellum', a: Math.PI }, { t: 'eye', a: .75 }] }
   : { len: 1.15, taper: .12, lump: 0, freq: 6, a: '#eaf77a', b: '#58b83a', pat: 1, parts: [{ t: 'filter', a: 0 }, { t: 'flagellum', a: Math.PI }, { t: 'eye', a: .75 }] };
-export const single = p => p.a < .01 || p.a > 3.13;           // on the centre line, so not mirrored
+export const single = p => Math.abs(p.a) < .01 || Math.abs(p.a) > 3.13;           // on the centre line, so not mirrored
+export const sides = p => single(p) || p.solo ? [1] : [1, -1];     // which copies of a part exist
+export const costOf = p => p.solo && !single(p) ? Math.ceil(PARTS[p.t].cost * .6) : PARTS[p.t].cost;
 export const slotsUsed = c => c.parts.length;
+
+// where a cell is protected, as angles around its body (0 is the front). Anything not covered is a weak spot.
+export function armourOf(look) {
+  const out = [], add = (k, a, w) => out.push({ k, a, w, hp: 3, t: 0 }), both = (k, a, w) => { add(k, a, w); if (a > .01 && a < 3.13) add(k, -a, w); };
+  if (look.parts) { for (const p of look.parts) { const z = p.s || 1; if (p.t === 'spike' || p.t === 'horn') sides(p).forEach(q => add('spike', p.a * q, .24 + .08 * z)); if (p.t === 'plate') sides(p).forEach(q => add('plate', p.a * q, .46 * z)); } return out; }
+  const n = look.spikes || 0; for (let k = 0; k < n; k++) add('spike', angleIn(.75 + (k + .5) / n * (Math.PI * 2 - 1.5)), .3); for (const a of look.plates || []) both('plate', a, .46); if (look.horns) add('spike', 0, .3); if (look.tails > 4) add('spike', Math.PI, 1.1); return out;
+}
+const angleIn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // turns a design into the numbers the game plays with
 export function cellStats(c) {
-  const n = t => c.parts.filter(p => p.t === t).reduce((s, p) => s + (single(p) ? 1 : 1.6), 0);
-  const push = c.parts.filter(p => p.t === 'flagellum').reduce((s, p) => s + (single(p) ? 1 : 1.6) * (p.a > 1.7 ? 1 : .45), 0), plates = n('plate'), slim = c.len - 1.15;
-  const s = { speed: 4.2 * (1 + .24 * Math.pow(push, .75)) * (1 + slim * .22) * Math.pow(.96, plates), turn: 5 * (1 + .3 * Math.pow(n('cilia'), .7)) * (1 - slim * .35), accel: 3.2 * (1 + .28 * Math.pow(n('cilia'), .7)),
-    tough: 1.75 * (1 - slim * .3) * (1 + .1 * plates), view: Math.min(1.5, .9 + .065 * n('eye') + .13 * n('stalk')), dashCost: 26 * Math.pow(.72, Math.min(2, n('jet'))), dashPow: 2.5 + .45 * Math.min(2, n('jet')), toxin: n('toxin'), zap: n('zap'), spikes: n('spike'), plates };
-  s.plant = n('filter') + n('proboscis') > 0; s.meat = n('jaw') + n('proboscis') > 0; s.power = (n('jaw') ? 1 + .25 * Math.min(2, n('jaw') - 1) : 0) || (n('proboscis') ? .5 : 0);
+  const amount = p => (sides(p).length > 1 ? 1.6 : 1) * (p.s || 1), n = t => c.parts.filter(p => p.t === t).reduce((s, p) => s + amount(p), 0);
+  const push = c.parts.filter(p => p.t === 'flagellum').reduce((s, p) => s + amount(p) * (Math.abs(p.a) > 1.7 ? 1 : .45), 0), plates = n('plate'), slim = c.len - 1.15, wide = ((c.fw || 1) + (c.mw || 1) + (c.bw || 1)) / 3 - 1, bulk = c.parts.reduce((s, p) => s + (p.t === 'flagellum' ? 0 : ((p.s || 1) - 1) * sides(p).length), 0);
+  const s = { speed: 4.2 * (1 + .24 * Math.pow(push, .75)) * (1 + slim * .22) * (1 - wide * .3) * Math.max(.8, 1 - .035 * bulk) * Math.pow(.96, plates), turn: 5 * (1 + .3 * Math.pow(n('cilia'), .7)) * (1 - slim * .35), accel: 3.2 * (1 + .28 * Math.pow(n('cilia'), .7)),
+    tough: 1.75 * (1 - slim * .3) * (1 + wide * .4) * (1 + .1 * plates), view: Math.min(1.5, .9 + .065 * n('eye') + .13 * n('stalk')), dashCost: 26 * Math.pow(.72, Math.min(2, n('jet'))), dashPow: 2.5 + .45 * Math.min(2, n('jet')), toxin: n('toxin'), zap: n('zap'), spikes: n('spike'), plates };
+  s.plant = n('filter') + n('proboscis') > 0; s.meat = n('jaw') + n('proboscis') + n('beak') > 0; s.fins = n('fin'); s.horn = n('horn'); s.feelers = n('feeler'); s.lamp = n('lamp'); s.power = (n('jaw') + n('beak') ? 1 + .25 * Math.min(2, n('jaw') + n('beak') - 1) : 0) || (n('proboscis') ? .5 : 0);
   return s;
 }
 

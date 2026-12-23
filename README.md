@@ -13,7 +13,7 @@ Then open http://localhost:8000.
 
 | Action | Control |
 | --- | --- |
-| Swim | Mouse, WASD or arrow keys, or drag on a touchscreen |
+| Swim | Mouse, WASD or arrow keys, a game controller, or drag on a touchscreen |
 | Dash | Click, Space or Shift |
 | Zoom | Mouse wheel, + and -, or pinch |
 | Call a mate | F |
@@ -21,6 +21,10 @@ Then open http://localhost:8000.
 | Rally mates | R |
 | Poison, shock | E, Q (once your cell has the parts) |
 | Pause | Esc |
+
+The game follows whichever you used last, the keys or the mouse. To lock it to one, use Steering in the settings.
+
+Bites only count on soft spots, which pulse pink on nearby cells. Spikes hurt whoever bites them, and shell blocks hits until it cracks.
 
 Progress is saved in the browser.
 

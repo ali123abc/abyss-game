@@ -7,17 +7,20 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BEND = `uniform float uBend,uSwim,uPhase,uSpine[6];
   float spine(float x){ if(x>=.2) return uBend*(x-.2)*(x-.2); float t=min((.2-x)/.62,4.999); int i=int(t); float f=t-float(i),a=uSpine[i>0?i-1:0],b=uSpine[i],c=uSpine[i+1],d=uSpine[i<4?i+2:5]; return b+.5*f*(c-a+f*(2.*a-5.*b+4.*c-d+f*(3.*(b-c)+d-a))); }
   vec3 bend(vec3 p){ p.y+=spine(p.x)+uSwim*sin(p.x*1.9+uPhase*.8)*(.3+max(0.,.4-p.x)*.62); return p; }`;
+import { sides } from './data.js';
 const LIGHT = 'vec3 L=normalize(vec3(-.45,.6,.75));';
 export const waterColor = { value: new THREE.Color('#17998f') };
 
 /* ---------- body outline ---------- */
+const hump = (x, at) => Math.exp(-(((x - at) / .38) ** 2));
+export const girth = (l, x) => l.fw || l.mw || l.bw ? 1 + ((l.fw || 1) - 1) * hump(x, .6) + ((l.mw || 1) - 1) * hump(x, 0) + ((l.bw || 1) - 1) * hump(x, -.6) : 1;   // front, middle and back width
 export function bodyPoint(look, d) {
   const a = Math.atan2(d.y, d.x), flat = 1 - Math.abs(d.z);
-  const k = (1 + (look.taper || 0) * d.x) * (1 + (look.lump || 0) * Math.sin((look.freq || 1) * a) * flat);
+  const k = (1 + (look.taper || 0) * d.x) * (1 + (look.lump || 0) * Math.sin((look.freq || 1) * a) * flat) * girth(look, d.x);
   const s = 1 / Math.sqrt(look.len);
   return V(d.x * look.len * s * (1 + (look.lump || 0) * Math.sin((look.freq || 1) * a) * flat), d.y * k * s, d.z * .74 * k * s);
 }
-const edge = (look, a) => bodyPoint(look, V(Math.cos(a), Math.sin(a), 0));
+export const edge = (look, a) => bodyPoint(look, V(Math.cos(a), Math.sin(a), 0));
 
 /* ---------- geometry builder: many small parts merged into one mesh ---------- */
 export class Parts {
@@ -47,6 +50,10 @@ export class Parts {
     }
     for (const k of g.index.array) this.i.push(base + k);
     g.dispose(); return this;
+  }
+  // turn and resize everything added since a given point, around the place it is attached
+  adjust(from, o, turn, size) {
+    const c = Math.cos(turn), s = Math.sin(turn); for (let i = from; i < this.p.length; i += 3) { const x = (this.p[i] - o.x) * size, y = (this.p[i + 1] - o.y) * size; this.p[i] = o.x + x * c - y * s; this.p[i + 1] = o.y + x * s + y * c; this.p[i + 2] *= size; const n = this.n[i], m = this.n[i + 1]; this.n[i] = n * c - m * s; this.n[i + 1] = n * s + m * c; const k = i / 3 * 4, u = this.w[k], v = this.w[k + 1]; this.w[k] = u * c - v * s; this.w[k + 1] = u * s + v * c; this.w[k + 2] *= size; }
   }
   build() {
     const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n);
@@ -87,21 +94,23 @@ export function limbMaterial(extra = {}) {
 function membraneMaterial(look) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { uA: { value: new THREE.Color(look.a) }, uB: { value: new THREE.Color(look.b) }, uPat: { value: look.pat || 0 }, uThick: { value: look.thick || 0 },
+    uniforms: { uA: { value: new THREE.Color(look.a) }, uB: { value: new THREE.Color(look.b) }, uPat: { value: look.pat || 0 }, uPS: { value: 1 }, uPC: { value: .75 }, uThick: { value: look.thick || 0 },
       uPhase: { value: 0 }, uBend: { value: 0 }, uSpine: { value: [0, 0, 0, 0, 0, 0] }, uSwim: { value: 0 }, uGulp: { value: -9 }, uFlash: { value: 0 }, uFog: { value: 0 }, uFade: { value: 1 }, uBites: { value: Array.from({ length: 5 }, () => new THREE.Vector3(0, 0, 0)) }, uWater: waterColor },
     vertexShader: `${BEND} uniform float uGulp; varying vec3 vN,vP,vO;
       void main(){ vec3 p=position; p+=normal*(sin(p.x*3.+uPhase*.6)*.02+sin(p.y*4.-uPhase*.47)*.018); float gu=(p.x-uGulp)*3.6; p+=normal*.17*exp(-gu*gu); p=bend(p); vO=position;
         vN=mat3(modelMatrix)*normal; vN/=max(length(vN),1e-6); vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `uniform vec3 uA,uB,uWater; uniform float uPat,uThick,uFlash,uFog,uFade; uniform vec3 uBites[5]; varying vec3 vN,vP,vO;
+    fragmentShader: `uniform vec3 uA,uB,uWater; uniform float uPat,uPS,uPC,uThick,uFlash,uFog,uFade; uniform vec3 uBites[5]; varying vec3 vN,vP,vO;
       vec2 h(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5); }
       float cells(vec2 p){ vec2 i=floor(p),f=fract(p); float m=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); m=min(m,length(g+h(i+g)*.8+.1-f)); } return m; }
       void main(){ ${LIGHT} vec3 N=vN/max(length(vN),1e-5), E=normalize(cameraPosition-vP), H=normalize(L+E);
         float wound=0.; for(int i=0;i<5;i++){ vec3 b=uBites[i]; if(b.z<.01) continue; vec2 q=vO.xy-b.xy; float a=atan(q.y,q.x+1e-5); float w=length(q)/(b.z*(1.+.13*sin(a*7.+b.x*9.)+.07*sin(a*13.))); if(w<.78) discard; wound=max(wound,1.-smoothstep(.8,1.25,w)); }
         float nv=clamp(dot(N,E),0.,.9999), f=pow(1.-nv,1.7), d=dot(N,L)*.5+.5, m=0.;
-        if(uPat<.5) m=0.; else if(uPat<1.5) m=1.-smoothstep(.2,.32,cells(vO.xy*2.6+4.));
-        else if(uPat<2.5) m=smoothstep(.1,.45,sin(vO.x*9.+abs(vO.y)*5.));
-        else m=smoothstep(.05,.0,abs(cells(vO.xy*2.2)-.42)-.03);
-        m*=smoothstep(.1,.5,vO.z+.1);
+        vec2 o=vO.xy*uPS; if(uPat<.5) m=0.; else if(uPat<1.5) m=1.-smoothstep(.2,.32,cells(o*2.6+4.));
+        else if(uPat<2.5) m=smoothstep(.1,.45,sin(o.x*9.+abs(o.y)*5.));
+        else if(uPat<3.5) m=smoothstep(.05,.0,abs(cells(o*2.2)-.42)-.03);
+        else if(uPat<4.5) m=smoothstep(.7,-.8,vO.x*uPS); else if(uPat<5.5) m=1.-smoothstep(.2,.36,cells(o*6.+2.));
+        else if(uPat<6.5) m=smoothstep(.0,.4,sin(atan(o.y,o.x+1e-4)*3.+length(o)*9.)); else m=smoothstep(.15,.5,sin(o.x*11.+sin(abs(o.y)*7.)*1.6)*(.4+abs(o.y)));
+        m*=smoothstep(.1,.5,vO.z+.1)*uPC/.75;
         vec3 c=mix(uA,uB,.25+.6*f); c=mix(c,uB*.85,m*.75);
         c=c*(.42+.9*d*d)+uA*pow(max(-dot(N,L),.0001),1.5)*.35;
         c+=mix(uA,vec3(1.),.55)*pow(1.-nv,4.)*.75;
@@ -120,7 +129,7 @@ function membraneMaterial(look) {
 const eyeGeo = new Parts().ball(V(), 1, '#fffdf4', undefined, V(1, 1, 1), 16).build();
 const pupilGeo = new Parts().ball(V(0, 0, .72), .56, '#1b1230', undefined, V(1, 1, .62), 14).ball(V(-.2, .24, 1.02), .17, '#ffffff', undefined, V(1, 1, .6), 8).build();
 const cache = new Map(), bodies = new Map();
-const shapeKey = l => [l.len, l.taper, l.lump, l.freq].join();
+const shapeKey = l => [l.len, l.taper, l.lump, l.freq, l.fw, l.mw, l.bw].join();
 function makeBody(look) {
   const body = new THREE.IcosahedronGeometry(1, look.parts ? 11 : 14), P = body.attributes.position, N = body.attributes.normal, at = d => bodyPoint(look, d.normalize());
   for (let k = 0; k < P.count; k++) {
@@ -133,7 +142,8 @@ function makeBody(look) {
 }
 export const eyeAnchor = (look, a) => bodyPoint(look, V(Math.cos(a) * .72, Math.sin(a) * .72, .62).normalize());
 // where a part is attached, in the cell's own space
-export function partAnchor(look, p, side = 1) { const a = p.a * side; if (p.t === 'eye') return eyeAnchor(look, a); if (p.t === 'stalk') { const e = edge(look, a); return V(e.x * 1.18, e.y * 1.18, .62); } return edge(look, a); }
+export function partAnchor(look, p, side = 1) { const v = rawAnchor(look, p, side); if (p.t !== 'stalk' || !(p.s || p.r)) return v; const o = edge(look, p.a * side).multiplyScalar(.9), t = (p.r || 0) * side, z = p.s || 1, x = (v.x - o.x) * z, y = (v.y - o.y) * z; return V(o.x + x * Math.cos(t) - y * Math.sin(t), o.y + x * Math.sin(t) + y * Math.cos(t), v.z * z); }
+function rawAnchor(look, p, side) { const a = p.a * side; if (p.t === 'eye') return eyeAnchor(look, a); if (p.t === 'stalk') { const e = edge(look, a); return V(e.x * 1.18, e.y * 1.18, .62); } return edge(look, a); }
 
 // one builder per kind of part, all placed by their angle around the outline
 const BUILD = {
@@ -148,12 +158,19 @@ const BUILD = {
   filter(g, look, a) { const e = edge(look, a), c = Math.cos(a), s = Math.sin(a), at = (x, y, z) => V(e.x * .92 + c * x - s * y, e.y * .92 + s * x + c * y, z); g.ball(at(0, 0, .06), .17, '#7a2440', [c, s, .02, 0], V(.9, 1, .8)); for (let k = 0; k < 7; k++) { const q = (k / 6 - .5) * 2.1; g.tube(t => at(Math.cos(q) * .3 * t, Math.sin(q) * (.1 + .28 * t), .06), t => .05 * (1 - t * .3), 5, 6, look.b, look.a, t => [Math.sin(q), Math.cos(q), .06 * t, k * .5]); } },
   proboscis(g, look, a) { const e = edge(look, a), c = Math.cos(a), s = Math.sin(a); g.ball(V(e.x * .9, e.y * .9, .05), .2, look.b, [c, s, .02, 0]); g.tube(t => V(e.x * .9 + c * .75 * t, e.y * .9 + s * .75 * t, .05), t => .12 - .06 * t + .015 * Math.sin(t * 40) + (t > .93 ? .05 : 0), 22, 9, look.b, '#ffd9e6', t => [-s, c, .09 * t, t * 3]); g.ball(V(e.x * .9 + c * .76, e.y * .9 + s * .76, .05), .07, '#5a1230', [-s, c, .09, 3]); },
   jaw(g, look, a, k, z = 1) { const e = edge(look, a); g.ball(V(e.x * .84, e.y * .84, .12), .2 * z, '#4a1026', [1, 0, .01, 0], V(.9, 1.05, .7)); },
+  beak(g, look, a, k, z = 1) { const e = edge(look, a); g.ball(V(e.x * .84, e.y * .84, .1), .23 * z, '#5a2a12', [1, 0, .01, 0], V(.9, 1.05, .8)); },
+  horn(g, look, a) { const e = edge(look, a), c = Math.cos(a), s = Math.sin(a); for (const q of [1, -1]) g.tube(t => { const x = .05 + .62 * t, y = q * (.16 + .2 * Math.sin(t * 2.2)); return V(e.x * .84 + c * x - s * y, e.y * .84 + s * x + c * y, .3 + .1 * t); }, t => .13 * (1 - t) + .012 + .014 * Math.sin(t * 38) * (1 - t), 18, 9, '#8a5a2c', '#fff0c8'); g.ball(V(e.x * .84, e.y * .84, .26), .2, '#a8743c', undefined, V(.7, 1.3, .7)); },
+  fin(g, look, a) { const e = edge(look, a), m = Math.hypot(e.x, e.y), x = e.x / m, y = e.y / m, back = Math.sign(a) || 1; g.tube(t => V(e.x * .88 + x * .7 * t - .42 * t * t, e.y * .88 + y * .7 * t, -.02), t => .24 * Math.sqrt(1 - t * .97) * (.5 + t), 9, 8, look.b, look.a, t => [0, back, .13 * t, t * 2.4], .2); },
+  feeler(g, look, a) { const e = edge(look, a), m = Math.hypot(e.x, e.y), x = e.x / m, y = e.y / m, q = Math.sign(a) || 1; g.tube(t => V(e.x * .92 + x * .95 * t + .25 * t * t, e.y * .92 + y * .95 * t + q * .25 * t * t, .1 + .12 * t), t => .045 * (1 - t * .6), 14, 6, look.b, look.a, t => [-y, x, .13 * t, t * 3]); g.ball(V(e.x * .92 + x * .95 + .25, e.y * .92 + y * .95 + q * .25, .22), .085, '#ff9fcb', [-y, x, .13, 3], undefined, 9); },
+  lamp(g, look, a) { const e = edge(look, a), m = Math.hypot(e.x, e.y), x = e.x / m, y = e.y / m; g.tube(t => V(e.x * .9 + x * .3 * t, e.y * .9 + y * .3 * t, .08 + .1 * t), t => .06, 5, 7, look.b, look.a); g.ball(V(e.x * .9 + x * .42, e.y * .9 + y * .42, .2), .17, '#fff6c4', [x, y, .03, 0], undefined, 14); g.ball(V(e.x * .9 + x * .42, e.y * .9 + y * .42, .2), .2, '#ffd45c', [x, y, .03, 0], V(1.05, 1.05, .35), 10); },
   stalk(g, look, a) { const e = edge(look, a), q = partAnchor(look, { t: 'stalk', a }); g.tube(t => V(e.x * .75 + (q.x - e.x * .75) * t, e.y * .75 + (q.y - e.y * .75) * t, .2 + .42 * Math.pow(t, .6)), t => .09 - .03 * t, 8, 7, look.b, look.a); },
 };
 function jawGeometry(look, z) {
   const j = new Parts(), at = t => V((-.08 + .55 * t) * z, (.05 + .22 * Math.sin(t * 2.9)) * z, 0); j.tube(at, t => (.13 * (1 - t) + .008) * z, 9, 8, look.b, '#fff6df');
   for (let k = 1; k < 4; k++) { const { x, y } = at(k / 4.4); j.tube(u => V(x, y - .13 * z * u, 0), u => .04 * z * (1 - u) + .003, 3, 5, '#fff6df', '#ffffff'); } return j.build();
 }
+
+function beakGeometry() { return new Parts().tube(t => V(-.1 + .62 * t, .13 * Math.cos(t * 1.7) + .02 - .05 * t, 0), t => .19 * Math.pow(1 - t, .75) + .008, 12, 10, '#c8761c', '#ffe08a').build(); }
 
 function makeGeometry(look) {
   const own = !!look.parts, key = own ? '' : JSON.stringify(look); if (!own && cache.has(key)) return cache.get(key);
@@ -164,19 +181,20 @@ function makeGeometry(look) {
     for (let k = 0; k < 7; k++) { const a = rnd(k) * 6.28, q = .35 + rnd(k + 20) * .28, e = edge(look, a); g.ball(V(e.x * q, e.y * q, -.1 + rnd(k + 9) * .2), .06 + rnd(k + 40) * .06, k % 2 ? lite : dark, [Math.cos(a), Math.sin(a), .03, a], V(1.4, .8, .8), 8); }
   }
   if (own) {
-    look.parts.forEach((p, k) => { for (const s of p.a < .01 || p.a > 3.13 ? [1] : [1, -1]) { const a = p.a * s; BUILD[p.t]?.(g, look, a, k); if (p.t === 'eye' || p.t === 'stalk') eyes.push({ p: partAnchor(look, p, s), s: p.t === 'eye' ? .26 : .22 }); if (p.t === 'jaw') mouths.push({ a, z: 1 }); } });
+    const skin = look.c ? { ...look, b: look.c } : look; look.parts.forEach((p, k) => { for (const s of sides(p)) { const a = p.a * s, from = g.p.length, z = p.s || 1; BUILD[p.t]?.(g, skin, a, k); if (z !== 1 || p.r) g.adjust(from, edge(look, a).multiplyScalar(.9), (p.r || 0) * s, z); if (p.t === 'eye' || p.t === 'stalk') eyes.push({ p: partAnchor(look, p, s), s: (p.t === 'eye' ? .26 : .22) * z }); if (p.t === 'jaw' || p.t === 'beak') mouths.push({ a, r: (p.r || 0) * s, z: 1, size: z, beak: p.t === 'beak' }); } });
   } else {
     const tails = look.tails || 0, sp = look.spikes || 0, cil = look.cilia || 0, fins = look.fins || 0;
     for (let k = 0; k < tails; k++) BUILD.flagellum(g, look, Math.PI + (tails > 1 ? (k / (tails - 1) - .5) * (tails > 4 ? 2 : .85) : 0), k, tails > 4 ? 1.5 : 1.55, tails > 4 ? .07 : .12);
     for (let k = 0; k < sp; k++) BUILD.spike(g, look, .75 + (k + .5) / sp * (Math.PI * 2 - 1.5), k, sp > 10 ? .34 : .42);
     for (let k = 0; k < cil; k++) BUILD.hair(g, look, .6 + (k + .5) / cil * (Math.PI * 2 - 1.2), k);
     for (let k = 0; k < fins; k++) { const s = k % 2 ? -1 : 1, a = s * (1.35 + Math.floor(k / 2) * .55), e = edge(look, a); g.tube(t => V(e.x * .85 - .5 * t * t, e.y * .85 + s * .62 * t, -.02), t => .26 * Math.sqrt(1 - t * .96) * (.5 + t), 8, 8, look.b, look.a, t => [0, s, .16 * t, t * 2 + k], .22); }
+    for (const a of look.plates || []) for (const s of [1, -1]) BUILD.plate(g, look, a * s); if (look.horns) BUILD.horn(g, look, 0);
     if (look.lure) { g.tube(t => V(.35 + 1.25 * t, .1 * Math.sin(t * 3), .55 + .55 * Math.sin(t * 2.6)), t => .05 - .02 * t, 14, 6, look.b, look.a, t => [0, 1, .1 * t, t * 2]); g.ball(V(1.62, .02, .82), .17, '#b6ff6a', [0, 1, .1, 2]); }
     if (look.mouth === 'jaw') { BUILD.jaw(g, look, 0, 0, look.jaw || 1); mouths.push({ a: 0, z: look.jaw || 1 }); } else BUILD.filter(g, look, 0);
     const n = look.eyes || 1;
     for (let k = 0; k < n; k++) { let y = n === 1 ? 0 : (k % 2 ? -.5 : .5), x = .5 - Math.floor(k / 2) * .42, s = 1; if (n === 3 && k === 2) { y = 0; x = .02; s = .85; } else if (k > 1) { s = .75; y *= 1.05; } eyes.push({ p: bodyPoint(look, V(x, y, .66).normalize()), s: look.eye * s }); }
   }
-  const out = { body, limbs: g.build(), eyes, mouths: mouths.map(m => { const e = edge(look, m.a); return { a: m.a, x: e.x * .9, y: e.y * .9 }; }), jaw: mouths.length ? jawGeometry(look, mouths[0].z) : null, own };
+  const out = { body, limbs: g.build(), eyes, mouths: mouths.map(m => { const e = edge(look, m.a); return { a: m.a + (m.r || 0), size: m.size || 1, x: e.x * .9, y: e.y * .9, beak: m.beak }; }), jaw: mouths.some(m => !m.beak) ? jawGeometry(look.c ? { ...look, b: look.c } : look, mouths.find(m => !m.beak).z) : null, bill: mouths.some(m => m.beak) ? beakGeometry() : null, own };
   if (!own) cache.set(key, out); return out;
 }
 
@@ -189,13 +207,13 @@ export class CellModel {
   }
   assemble(look) {
     const G = this.geo = makeGeometry(look); this.look = look; this.group.clear(); this.body = new THREE.Mesh(G.body, this.mm); this.limbs = new THREE.Mesh(G.limbs, this.lm); this.group.add(this.limbs); if (!look.bare) this.group.add(this.body);
-    this.mm.uniforms.uA.value.set(look.a); this.mm.uniforms.uB.value.set(look.b); this.mm.uniforms.uPat.value = look.pat || 0;
+    this.mm.uniforms.uA.value.set(look.a); this.mm.uniforms.uB.value.set(look.b); this.mm.uniforms.uPat.value = look.pat || 0; this.mm.uniforms.uPS.value = look.ps || 1; this.mm.uniforms.uPC.value = look.pc ?? .75;
     this.eyes = G.eyes.map(e => { const o = new THREE.Group(); o.position.copy(e.p); o.scale.setScalar(e.s); const pu = new THREE.Mesh(pupilGeo, this.eyeMat); o.add(new THREE.Mesh(eyeGeo, this.eyeMat), pu); o.userData = { s: e.s, pu, x: e.p.x, y: e.p.y }; this.group.add(o); return o; });
-    this.jaws = []; for (const m of G.mouths) for (const s of [1, -1]) { const j = new THREE.Mesh(G.jaw, this.eyeMat); j.scale.y = s; j.userData = { ...m, s }; j.position.z = .06; this.group.add(j); this.jaws.push(j); }
+    this.jaws = []; for (const m of G.mouths) for (const s of [1, -1]) { const j = new THREE.Mesh(m.beak ? G.bill : G.jaw, this.eyeMat); j.scale.set(m.size, s * m.size, m.size); j.userData = { ...m, s }; j.position.z = .06; this.group.add(j); this.jaws.push(j); }
     this.group.traverse(o => { o.frustumCulled = false; });
   }
   // change the design without restarting the animation (used live in the editor)
-  rebuild(look) { const old = this.geo; this.assemble(look); if (old.own) { old.limbs.dispose(); old.jaw?.dispose(); } }
+  rebuild(look) { const old = this.geo; this.assemble(look); if (old.own) { old.limbs.dispose(); old.jaw?.dispose(); old.bill?.dispose(); } }
   // teeth marks: chunks missing from the outline that close up again as the cell heals
   mark(angle, size) { const e = edge(this.look, angle), B = this.bites, near = B.find(b => Math.hypot(b.x - e.x, b.y - e.y) < .3); if (near) { near.s = Math.min(.42, near.s + size * .35); return; } if (B.length >= 5) B.shift(); B.push({ x: e.x * .97, y: e.y * .97, s: size, now: 0 }); }
   heal(health, dt) { const B = this.bites, U = this.mm.uniforms.uBites.value, want = Math.min(1, (1 - health) * 2.6); for (let i = 0; i < 5; i++) { const b = B[i]; if (!b) { U[i].z = 0; continue; } b.now += (b.s * want - b.now) * Math.min(1, dt * (want * b.s > b.now ? 14 : 1.5)); U[i].set(b.x, b.y, b.now); } if (want < .06 && B.length) B.length = 0; }
@@ -212,20 +230,20 @@ export class CellModel {
   // effort: 0..1 swimming, look: local direction the eyes follow
   update(dt, r, x, y, z, heading, effort, lookX = 1, lookY = 0) {
     const g = this.group; this.phase += dt * (2.6 + effort * 9.5); g.position.set(x, y, z); g.rotation.z = heading; this.eff += (Math.min(1.5, effort) - this.eff) * Math.min(1, dt * 5);
-    if (dt > 0) { const dh = this.lastH === null ? 0 : Math.atan2(Math.sin(heading - this.lastH), Math.cos(heading - this.lastH)) / dt; this.bend += (Math.max(-.3, Math.min(.3, dh * .11)) - this.bend) * Math.min(1, dt * 6); this.roll += (Math.max(-.42, Math.min(.42, dh * -.15)) - this.roll) * Math.min(1, dt * 5); this.lastH = heading; this.drag(dt, heading); }
+    if (dt > 0) { const dh = this.lastH === null ? 0 : Math.atan2(Math.sin(heading - this.lastH), Math.cos(heading - this.lastH)) / dt; this.bend += (Math.max(-.3, Math.min(.3, dh * .11)) - this.bend) * Math.min(1, dt * 6); this.roll += (Math.max(-.42, Math.min(.42, dh * -.15)) - this.roll) * Math.min(1, dt * 5); this.lastH = heading; if (this.still) this.bend = this.roll = 0; else this.drag(dt, heading); }
     g.rotation.x = this.roll;
     const h = Math.min(dt, .033); this.sv += (-this.sq * 190 - this.sv * 11) * h; this.sq = Math.max(-.32, Math.min(.38, this.sq + this.sv * h));
     const st = this.eff * .06 + Math.sin(this.phase * .5) * .022 + this.sq; g.scale.set(r * (1 + st), r * (1 - st * .8), r * (1 - st * .3));
     this.flash = Math.max(0, this.flash - dt * 4); this.open = Math.max(0, this.open - dt * 3.4); if (this.gulpAt > -8) { this.gulpAt -= dt * 3.4; if (this.gulpAt < -2) this.gulpAt = -9; }
-    const sw = .03 + this.eff * .06; for (const m of [this.lm, this.mm]) { const u = m.uniforms; u.uPhase.value = this.phase; u.uFlash.value = this.flash; u.uBend.value = this.bend; u.uSpine.value = this.spine; u.uSwim.value = sw; } this.mm.uniforms.uGulp.value = this.gulpAt; this.eyeMat.uniforms.uFlash.value = this.flash;
+    const sw = this.still ? .008 : .03 + this.eff * .06; for (const m of [this.lm, this.mm]) { const u = m.uniforms; u.uPhase.value = this.phase; u.uFlash.value = this.flash; u.uBend.value = this.bend; u.uSpine.value = this.spine; u.uSwim.value = sw; } this.mm.uniforms.uGulp.value = this.gulpAt; this.eyeMat.uniforms.uFlash.value = this.flash;
     const dy = X => this.swing(X) + sw * Math.sin(X * 1.9 + this.phase * .8) * (.3 + Math.max(0, .4 - X) * .62);
     this.blink -= dt; if (this.blink < -.14) this.blink = 2 + Math.random() * 4; this.moodNow += (this.mood - this.moodNow) * Math.min(1, dt * 7); const q = this.moodNow;
     const m = Math.hypot(lookX, lookY) || 1, k = Math.min(1, dt * 8); this.lx += (lookX / m * .5 - this.lx) * k; this.ly += (lookY / m * .5 - this.ly) * k;
     // mood: +1 scared (wide eyes, small pupils), -1 hunting (narrowed eyes)
-    for (const e of this.eyes) { const u = e.userData, big = 1 + Math.max(0, q) * .22; e.position.x = u.x; e.position.y = u.y + dy(u.x); e.scale.set(u.s * big, u.s * big * (this.blink < 0 ? .12 : 1 + Math.min(0, q) * .36), u.s * big); u.pu.rotation.set(-this.ly, this.lx, 0); u.pu.scale.setScalar(1 - Math.max(0, q) * .2); }
+    for (const e of this.eyes) { const u = e.userData, big = 1 + Math.max(0, q) * .22; e.position.x = u.x; e.position.y = u.y + dy(u.x); e.scale.set(u.s * big, u.s * big * (this.blink < 0 ? .12 : 1 + Math.min(0, q) * .36), u.s * big); u.pu.rotation.set(-this.ly, this.lx, 0); { const k = 1 - Math.max(0, q) * .2; u.pu.scale.set(k, k, 1); } }
     const a = .12 + Math.max(this.open, .12 + .1 * Math.sin(this.phase * .4) + (q < -.3 ? .25 : 0)) * .8; for (const j of this.jaws) { const u = j.userData; j.position.x = u.x; j.position.y = u.y + dy(u.x); j.rotation.z = u.a + a * u.s; }
   }
-  dispose() { this.group.removeFromParent(); this.lm.dispose(); this.mm.dispose(); this.eyeMat.dispose(); if (this.geo.own) { this.geo.limbs.dispose(); this.geo.jaw?.dispose(); } }
+  dispose() { this.group.removeFromParent(); this.lm.dispose(); this.mm.dispose(); this.eyeMat.dispose(); if (this.geo.own) { this.geo.limbs.dispose(); this.geo.jaw?.dispose(); this.geo.bill?.dispose(); } }
 }
 
 const HOMECORAL = [['#ff7f6b', '#ffd0b0'], ['#ff9fcb', '#ffe3f0'], ['#ffb347', '#fff0b8'], ['#a97bff', '#e6d2ff'], ['#46d6b8', '#d4fff0']];

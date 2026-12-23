@@ -80,6 +80,14 @@ export class World {
     this.glows = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: this.glowU, vertexShader: 'attribute vec4 aC; uniform float uPx; varying vec3 c; void main(){ c=aC.rgb; vec4 p=viewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=aC.a*uPx/-p.z; }', fragmentShader: `varying vec3 c; void main(){ float d=length(gl_PointCoord*2.-1.); float o=pow(max(0.,1.-d),2.2); gl_FragColor=vec4(c*o,o); ${END} }` })); this.glows.frustumCulled = false; this.glows.renderOrder = 61; this.scene.add(this.glows); this.glowN = 0; this.gc = new THREE.Color();
   }
   light(x, y, r, color, k) { const i = this.glowN; if (i >= this.glowMax || k < .02) return; this.glowN++; const A = this.glows.geometry.attributes; this.gc.set(color); A.position.setXYZ(i, x, y, r * .1); A.aC.setXYZW(i, this.gc.r * k, this.gc.g * k, this.gc.b * k, r); }
+  // pink pulsing rings that point out weak spots
+  spot(x, y, r, k) {
+    this.spots = this.spots || []; const i = this.spotN = (this.spotN || 0) + 1; if (i > 10) return;
+    if (!this.spots[i - 1]) { const m = new THREE.Mesh(this.spotGeo = this.spotGeo || new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uT: this.bgU.uT, uA: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `varying vec2 v; uniform float uT,uA; void main(){ float d=length(v), R=.72+.12*sin(uT*5.), ring=smoothstep(.13,.05,abs(d-R)), core=smoothstep(R,.0,d)*.4, edge=smoothstep(.22,.1,abs(d-R)); gl_FragColor=vec4(mix(vec3(.35,.0,.16),vec3(1.,.36,.62),max(ring,core*2.)),max(max(ring,core),edge*.55)*uA); ${END} }` })); m.renderOrder = 46; this.scene.add(m); this.spots.push(m); }
+    const m = this.spots[i - 1]; m.position.set(x, y, 0); m.scale.setScalar(r); m.material.uniforms.uA.value = k; m.visible = true;
+  }
+  spotsDone() { (this.spots || []).forEach((m, i) => { if (i >= (this.spotN || 0)) m.visible = false; }); this.spotN = 0; }
   lightsDone() { const g = this.glows.geometry; g.setDrawRange(0, this.glowN); g.attributes.position.needsUpdate = g.attributes.aC.needsUpdate = true; this.glowN = 0; }
   // a river of moving water
   addStream(x, y, a, L, w) {
@@ -179,8 +187,8 @@ export class World {
   }
   // draw one of every short-lived effect up front and keep its material, so nothing stutters the first time it appears
   warmUp() {
-    this.setReef(1, 'warm'); this.setShore(true); this.addStream(0, 0, 0, 1, 1); this.addCloud(0, 0, 1); this.addRing(0, 0, 1, '#fff'); const p = this.addPlant(0, 0, 1), rock = this.makeRock(), q = this.reefs.warm, list = [q.m, q.e, q.h, this.shore, this.streams.pop().m, this.clouds.pop().m, this.rings.pop().m, p.m, rock]; this.plants.length = 0; this.shore = null; delete this.reefs.warm;
-    this.darkM.visible = true; this.composer.render(); if (!this.glow) this.renderer.render(this.scene, this.cam); q.g.removeFromParent(); for (const m of list) m.removeFromParent(); this.warm = list;
+    this.setReef(1, 'warm'); this.setShore(true); this.spot(0, 0, 1, 1); this.addStream(0, 0, 0, 1, 1); this.addCloud(0, 0, 1); this.addRing(0, 0, 1, '#fff'); const p = this.addPlant(0, 0, 1), rock = this.makeRock(), q = this.reefs.warm, list = [q.m, q.e, q.h, this.shore, this.streams.pop().m, this.clouds.pop().m, this.rings.pop().m, p.m, rock]; this.plants.length = 0; this.shore = null; delete this.reefs.warm;
+    this.darkM.visible = true; this.composer.render(); if (!this.glow) this.renderer.render(this.scene, this.cam); q.g.removeFromParent(); for (const m of list) m.removeFromParent(); this.warm = list; this.spotN = 0; this.spotsDone();
   }
   setStage(s, now) { this.stage = s; this.tint(now); }
   setZone(z, now) { this.zone = z; this.darkTo = z.dark; if (now) this.dark = z.dark; this.tint(now); }

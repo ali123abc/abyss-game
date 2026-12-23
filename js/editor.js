@@ -1,86 +1,124 @@
 // The cell editor: a rotatable 3D cell, a shelf of parts, body and colour controls, live statistics.
 import * as THREE from '../vendor/three.module.min.js';
-import { PARTS, SLOTS, SWATCHES, PATTERNS, SPECIES, STAGE_NAME, cellStats, slotsUsed, single } from './data.js';
-import { CellModel, partAnchor } from './cell.js';
+import { PARTS, SLOTS, SWATCHES, PATTERNS, SPECIES, STAGE_NAME, cellStats, slotsUsed, single, sides, costOf } from './data.js';
+import { CellModel, partAnchor, bodyPoint, edge } from './cell.js';
 
 const $ = s => document.querySelector(s), copy = c => ({ ...c, parts: c.parts.map(p => ({ ...p })) });
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const TABS = ['Mouths', 'Movement', 'Defence', 'Abilities', 'Senses', 'Body', 'Colour'];
-const VIEW = { flagellum: { x: .65, y: 0, d: 4.6 }, cilia: { x: -.2, y: 0, d: 2.4 }, jaw: { x: -.15, y: -.16, d: 2.6 }, filter: { x: -.2, y: -.16, d: 2 }, proboscis: { x: .1, y: -.16, d: 2.9 }, plate: { x: -.32, y: -.16, d: 2.8 }, eye: { x: -.3, y: -.16, d: 1.6 }, stalk: { x: -.45, y: -.16, d: 2.6 }, zap: { x: -.05, y: -.16, d: 2 }, toxin: { x: -.25, y: -.16, d: 1.8 }, spike: { x: -.05, y: -.16, d: 2.2 }, jet: { x: -.15, y: -.16, d: 2.6 } };
+const VIEW = { flagellum: { x: .65, y: 0, d: 4.6 }, cilia: { x: -.2, y: 0, d: 2.4 }, jaw: { x: -.15, y: -.16, d: 2.6 }, filter: { x: -.2, y: -.16, d: 2 }, proboscis: { x: .1, y: -.16, d: 2.9 }, plate: { x: -.32, y: -.16, d: 2.8 }, eye: { x: -.3, y: -.16, d: 1.6 }, stalk: { x: -.45, y: -.16, d: 2.6 }, zap: { x: -.05, y: -.16, d: 2 }, toxin: { x: -.25, y: -.16, d: 1.8 }, spike: { x: -.05, y: -.16, d: 2.2 }, jet: { x: -.15, y: -.16, d: 2.6 }, beak: { x: -.05, y: -.16, d: 2.4 }, horn: { x: -.05, y: -.16, d: 2.7 }, fin: { x: -.1, y: -.1, d: 2.9 }, feeler: { x: .15, y: -.05, d: 3.6 }, lamp: { x: 0, y: -.16, d: 2.1 } };
+// how far each part sticks out, so that it can be grabbed anywhere along its length
+const REACH = { flagellum: 1.5, proboscis: .75, feeler: 1.05, fin: .6, spike: .5, horn: .55, jet: .4, zap: .5, jaw: .45, beak: .5, lamp: .45, stalk: .25, filter: .3, cilia: .25, toxin: .2, plate: .1, eye: 0 };
+const SIZE = [.65, 1.45], TURN = .8, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+const DEF = { fw: 1, mw: 1, bw: 1, ps: 1, pc: .75 };
 
 export class Editor {
   constructor(world, sound) {
     this.world = world; this.sound = sound; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(30, 1, .1, 100); this.pivot = new THREE.Group(); this.scene.add(this.pivot); this.tab = 'Mouths'; this.thumbs = {}; this.sel = -1; this.ray = new THREE.Raycaster();
     for (const t of TABS) { const b = el('button', 'tab', t); b.dataset.t = t; b.onclick = () => { this.tab = t; this.shelf(); sound.play('click'); }; $('#tabs').append(b); }
     const cv = $('#view'); this.marks = [0, 1].map(() => { const m = el('div', 'mark'); $('#editor').append(m); return m; });
-    cv.addEventListener('pointerdown', e => this.open && this.down(e)); addEventListener('pointermove', e => this.open && this.move(e)); addEventListener('pointerup', e => this.open && this.up(e)); addEventListener('pointercancel', () => { this.drag = null; });
+    cv.addEventListener('pointerdown', e => this.open && this.down(e)); addEventListener('pointermove', e => this.open && this.move(e)); addEventListener('pointerup', e => this.open && this.up(e)); addEventListener('pointercancel', () => this.open && this.up(null));
+    cv.addEventListener('dblclick', () => { if (this.open) this.view(); });
+    // the grip at a part's tip resizes and turns it; the round handles on the body reshape it
+    this.grip = el('div', 'handle grip'); this.grip.onpointerdown = e => this.hold(e, { grip: true }); this.shape = ['len', 'fw', 'fw', 'mw', 'mw', 'bw', 'bw'].map((k, i) => { const h = el('div', 'handle'); h.onpointerdown = e => this.hold(e, { shape: k, side: i % 2 ? 1 : -1 }); return h; }); $('#editor').append(this.grip, ...this.shape); this.ghost = el('div', 'ghost'); document.body.append(this.ghost);
+    $('#redo').onclick = () => this.step(this.next, this.past); $('#resetview').onclick = () => this.view(); $('#solo').onclick = () => this.solo();
+    for (const [id, k] of [['#psize', 's'], ['#pturn', 'r']]) { const i = $(id); i.onpointerdown = i.onkeydown = () => { if (!i.held) { i.held = true; this.save(); } }; i.oninput = () => { const p = this.cell.parts[this.sel]; if (!p) return; p[k] = +i.value; this.changed(); }; i.onchange = () => { i.held = false; }; }
     cv.addEventListener('wheel', e => { if (this.open) this.zoom = Math.max(.65, Math.min(1.5, this.zoom * (1 + Math.sign(e.deltaY) * .08))); }, { passive: true });
-    $('#undo').onclick = () => { const s = this.past.pop(); if (!s) return; this.cell = s.cell; this.dna = s.dna; this.sel = -1; this.changed(); this.shelf(); sound.play('remove'); };
+    $('#undo').onclick = () => this.step(this.past, this.next);
     $('#removepart').onclick = () => this.remove(this.sel); $('#hatch').onclick = () => this.finish(true); $('#cancel').onclick = () => this.finish(false);
-    addEventListener('keydown', e => { if (!this.open) return; if ((e.code === 'Delete' || e.code === 'Backspace') && this.sel >= 0) this.remove(this.sel); if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); $('#undo').click(); } });
+    addEventListener('keydown', e => { if (!this.open) return; if ((e.code === 'Delete' || e.code === 'Backspace') && this.sel >= 0) this.remove(this.sel); if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyZ' || e.code === 'KeyY')) { e.preventDefault(); $(e.code === 'KeyY' || e.shiftKey ? '#redo' : '#undo').click(); } const p = this.cell.parts[this.sel]; if (p && !/INPUT/.test(e.target.tagName) && ['ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); if (!e.repeat) this.save(); this.put(p, p.a + (e.code === 'ArrowLeft' ? .05 : -.05), true); this.changed(); } });
   }
   start(run, done) {
-    this.run = run; this.done = done; this.cell = copy(run.cell); this.dna = run.dna; this.past = []; this.sel = -1; this.yaw = .5; this.tilt = -.45; this.zoom = 1; this.t = 0; this.drag = null; this.open = true; this.slots = SLOTS[Math.min(4, run.stage + (run.ready ? 1 : 0))];
-    this.model = new CellModel(copy(this.cell)); this.pivot.add(this.model.group); this.world.use(this.scene, this.cam); $('#edtitle').textContent = run.ready ? `Becoming a ${STAGE_NAME[run.stage + 1]}` : 'Redesign your cell'; this.shelf(); this.changed(true);
+    this.run = run; this.done = done; this.cell = copy(run.cell); this.dna = run.dna; this.past = []; this.next = []; this.sel = -1; this.view(); this.t = 0; this.drag = null; this.open = true; this.slots = SLOTS[Math.min(4, run.stage + (run.ready ? 1 : 0))];
+    this.model = new CellModel(copy(this.cell)); this.model.still = true; this.pivot.add(this.model.group); this.world.use(this.scene, this.cam); $('#edtitle').textContent = run.ready ? `Becoming a ${STAGE_NAME[run.stage + 1]}` : 'Redesign your cell'; this.shelf(); this.changed(true);
   }
-  finish(ok) { if (!this.open) return; if (ok && !this.cell.parts.some(p => PARTS[p.t].group === 'Mouths')) { this.say('Your cell needs a mouth, or it will starve.'); return; } this.open = false; this.model.dispose(); this.world.use(null); if (ok) { this.run.cell = this.cell; this.run.dna = this.dna; } this.done(ok); }
-  save() { this.past.push({ cell: copy(this.cell), dna: this.dna }); if (this.past.length > 60) this.past.shift(); }
+  finish(ok) { if (!this.open) return; if (ok && !this.cell.parts.some(p => PARTS[p.t].group === 'Mouths')) { this.say('Your cell needs a mouth, or it will starve.'); return; } this.open = false; this.drag = null; this.hot = null; $('#view').style.cursor = ''; this.ghost.classList.remove('on'); this.model.dispose(); this.world.use(null); if (ok) { this.run.cell = this.cell; this.run.dna = this.dna; } this.done(ok); }
+  view() { this.yaw = .5; this.tilt = -.3; this.zoom = 1; }
+  save(s = { cell: copy(this.cell), dna: this.dna }) { this.past.push(s); this.next = []; if (this.past.length > 60) this.past.shift(); }
+  step(from, to) { const s = from.pop(); if (!s) return; to.push({ cell: copy(this.cell), dna: this.dna }); this.cell = s.cell; this.dna = s.dna; this.sel = -1; this.changed(); this.shelf(); this.sound.play('remove'); }
   say(t) { const e = $('#edmsg'); e.textContent = t; e.classList.add('on'); clearTimeout(this.sayT); this.sayT = setTimeout(() => e.classList.remove('on'), 3200); this.sound.play('no'); }
 
   /* ---------- changing the design ---------- */
-  snap(a) { a = Math.abs(a); return a < .14 ? 0 : a > 3 ? Math.PI : a; }
+  // move a part to an angle; pairs mirror themselves, and parts near the middle settle on the centre line
+  put(p, a, fine) { a = wrap(a); const m = Math.abs(a), k = fine ? .02 : .11; p.a = m < k ? 0 : m > Math.PI - k ? Math.PI : p.solo ? a : m; }
+  solo() { const p = this.cell.parts[this.sel]; if (!p || single(p)) return; const q = { ...p, solo: !p.solo, a: Math.abs(p.a) }, diff = costOf(q) - costOf(p); if (diff > this.dna) { this.say(`You need ${diff - this.dna} more DNA for the pair.`); return; } this.save(); this.dna -= diff; if (!q.solo) delete q.solo; this.cell.parts[this.sel] = q; this.changed(); this.sound.play('place'); }
   can(t) { if (this.dna < PARTS[t].cost) { this.say(`You need ${PARTS[t].cost - this.dna} more DNA for that.`); return false; } if (slotsUsed(this.cell) >= this.slots) { this.say('No room left. Remove a part, or grow to fit more.'); return false; } return true; }
-  add(t, a) { if (!this.can(t)) return -1; this.save(); if (a == null) { a = PARTS[t].at; for (let k = 1; k < 12 && this.cell.parts.some(p => Math.abs(p.a - a) < .26); k++) a = Math.max(0, Math.min(Math.PI, PARTS[t].at + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .3)); a = this.snap(a); } this.dna -= PARTS[t].cost; this.cell.parts.push({ t, a }); this.sel = this.cell.parts.length - 1; this.changed(); this.model.kick(4); this.sound.play('place'); return this.sel; }
-  remove(i) { const p = this.cell.parts[i]; if (!p) return; this.save(); this.dna += PARTS[p.t].cost; this.cell.parts.splice(i, 1); this.sel = -1; this.changed(); this.model.kick(-4); this.sound.play('remove'); }
+  add(t, a) { if (!this.can(t)) return -1; this.save(); if (a == null) { a = PARTS[t].at; for (let k = 1; k < 12 && this.cell.parts.some(p => Math.abs(p.a - a) < .26); k++) a = Math.max(0, Math.min(Math.PI, PARTS[t].at + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .3));  } this.dna -= PARTS[t].cost; const p = { t, a }; this.put(p, a); this.cell.parts.push(p); this.sel = this.cell.parts.length - 1; this.changed(); this.model.kick(4); this.sound.play('place'); return this.sel; }
+  remove(i) { const p = this.cell.parts[i]; if (!p) return; this.save(); this.dna += costOf(p); this.cell.parts.splice(i, 1); this.sel = -1; this.changed(); this.model.kick(-4); this.sound.play('remove'); }
   changed(first) {
-    if (!first) this.model.rebuild(copy(this.cell)); $('#eddna').textContent = this.dna; $('#edslots').textContent = `${slotsUsed(this.cell)} of ${this.slots} parts`; $('#undo').disabled = !this.past.length; this.stats();
-    document.querySelectorAll('#shelf .part').forEach(b => b.classList.toggle('poor', PARTS[b.dataset.p].cost > this.dna)); const s = this.cell.parts[this.sel]; $('#picked').hidden = !s; if (s) $('#picked span').textContent = `${PARTS[s.t].name}${single(s) ? '' : ' pair'}`;
+    if (!first) this.model.rebuild(copy(this.cell)); $('#eddna').textContent = this.dna; $('#edslots').textContent = `${slotsUsed(this.cell)} of ${this.slots} parts`; $('#undo').disabled = !this.past.length; $('#redo').disabled = !this.next.length; this.stats();
+    document.querySelectorAll('#shelf .part').forEach(b => b.classList.toggle('poor', PARTS[b.dataset.p].cost > this.dna)); const s = this.cell.parts[this.sel]; $('#picked').hidden = !s; $('#edhelp').hidden = !!s; if (s) { $('#picked > span').textContent = `${PARTS[s.t].name}${sides(s).length > 1 ? ' pair' : ''}`; $('#psize').value = s.s || 1; $('#pturn').value = s.r || 0; $('#solo').hidden = single(s); $('#solo').textContent = s.solo ? 'Make a pair' : 'One side only'; $('#removepart').textContent = `Sell, +${costOf(s)}`; }
   }
   stats() {
     const now = cellStats(this.cell), was = cellStats(this.run.cell), rows = [['Speed', s => (s.speed - 3) / 4.5], ['Agility', s => (s.turn * s.accel - 6) / 60], ['Health', s => s.tough / 3.2], ['Attack', s => s.power * .4 + s.spikes * .06 + s.toxin * .1 + s.zap * .14], ['Defence', s => s.plates * .17 + s.spikes * .05], ['Sight', s => (s.view - .75) / .75]];
     const box = $('#stats'); box.replaceChildren(...rows.map(([n, f]) => { const r = el('div', 'stat'), v = Math.max(.03, Math.min(1, f(now))), o = Math.max(.03, Math.min(1, f(was))); r.append(el('span', '', n)); const b = el('i'); b.style.setProperty('--v', v); b.style.setProperty('--o', o); r.append(b, el('em', v > o + .005 ? 'up' : v < o - .005 ? 'down' : '', v > o + .005 ? '▲' : v < o - .005 ? '▼' : '')); return r; }));
     $('#diet').textContent = now.plant && now.meat ? 'Eats algae and meat' : now.meat ? 'Eats meat' : now.plant ? 'Eats algae' : 'Cannot eat anything';
   }
+  lucky(colour) { const b = el('button', 'lucky', 'Surprise me'), R = (a, z) => a + Math.random() * (z - a), P = l => l[Math.floor(Math.random() * l.length)]; b.onclick = () => { this.save(); Object.assign(this.cell, colour ? { a: P(SWATCHES), b: P(SWATCHES), c: P(SWATCHES), pat: P(PATTERNS)[1], ps: R(.6, 1.7), pc: R(.5, 1.1) } : { len: R(.9, 1.7), fw: R(.75, 1.35), mw: R(.75, 1.35), bw: R(.75, 1.3), taper: R(-.2, .25), lump: Math.random() < .4 ? R(.02, .09) : 0, freq: Math.round(R(3, 10)) }); this.changed(); this.shelf(); this.model.kick(5); this.sound.play('place'); }; return b; }
   thumb(t) { if (!this.thumbs[t]) this.thumbs[t] = this.world.portrait({ ...this.run.cell, len: 1.1, taper: 0, lump: 0, parts: [{ t, a: 0 }], bare: true }, 150, VIEW[t]); const c = el('canvas'); c.width = c.height = 150; c.getContext('2d').drawImage(this.thumbs[t], 0, 0); return c; }
   shelf() {
     document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === this.tab)); const box = $('#shelf'); box.replaceChildren(); box.scrollTop = 0;
+    const sl = (n, k, a, b, st) => { const l = el('label', 'slide', n), i = el('input'); i.type = 'range'; i.id = 'b-' + k; i.min = a; i.max = b; i.step = st; i.value = this.cell[k] ?? DEF[k] ?? 1; i.onpointerdown = i.onkeydown = () => { if (!i.held) { i.held = true; this.save(); } }; i.oninput = () => { this.cell[k] = +i.value; if (k === 'freq' && !this.cell.lump) { this.cell.lump = .05; $('#b-lump').value = .05; } this.changed(); }; i.onchange = () => { i.held = false; this.model.kick(3); }; l.append(i); return l; };
     if (this.tab === 'Body') {
-      const sl = (n, k, a, b, st) => { const l = el('label', 'slide', n), i = el('input'); i.type = 'range'; i.id = 'b-' + k; i.min = a; i.max = b; i.step = st; i.value = this.cell[k]; i.onpointerdown = i.onkeydown = () => { if (!i.held) { i.held = true; this.save(); } }; i.oninput = () => { this.cell[k] = +i.value; if (k === 'freq' && !this.cell.lump) { this.cell.lump = .05; $('#b-lump').value = .05; } this.changed(); }; i.onchange = () => { i.held = false; this.model.kick(3); }; l.append(i); return l; };
-      box.append(sl('Length', 'len', .85, 1.75, .01), sl('Front to back', 'taper', -.35, .4, .01), sl('Bumps', 'lump', 0, .11, .005), sl('Bump count', 'freq', 3, 11, 1), el('p', 'note', 'Long cells swim faster. Round cells turn faster and take more damage. Shape changes are free.')); return;
+      box.append(el('p', 'note', 'Pull the round handles on your cell to shape it, or use the sliders.'), sl('Length', 'len', .85, 1.75, .01), sl('Front width', 'fw', .7, 1.4, .01), sl('Middle width', 'mw', .7, 1.4, .01), sl('Back width', 'bw', .7, 1.4, .01), sl('Front to back', 'taper', -.35, .4, .01), sl('Bumps', 'lump', 0, .11, .005), sl('Bump count', 'freq', 3, 11, 1), el('p', 'note', 'Long, narrow cells swim faster. Round, wide cells are tougher. Shape changes are free.'), this.lucky(false)); return;
     }
     if (this.tab === 'Colour') {
-      const row = (n, k) => { const w = el('div', 'sw'); w.append(el('h3', '', n)); for (const c of SWATCHES) { const b = el('button', 'dot'); b.style.background = c; b.setAttribute('aria-label', `${n} ${c}`); b.setAttribute('aria-pressed', this.cell[k] === c); b.onclick = () => { this.save(); this.cell[k] = c; this.thumbs = {}; this.changed(); this.shelf(); this.model.kick(3); this.sound.play('place'); }; w.append(b); } return w; };
-      const w = el('div', 'sw pats'); w.append(el('h3', '', 'Pattern')); for (const [n, v] of PATTERNS) { const b = el('button', 'pat', n); b.setAttribute('aria-pressed', this.cell.pat === v); b.onclick = () => { this.save(); this.cell.pat = v; this.changed(); this.shelf(); this.sound.play('place'); }; w.append(b); } box.append(row('Main colour', 'a'), row('Second colour', 'b'), w); return;
+      const row = (n, k) => { const w = el('div', 'sw'); w.append(el('h3', '', n)); for (const c of SWATCHES) { const b = el('button', 'dot'); b.style.background = c; b.setAttribute('aria-label', `${n} ${c}`); b.setAttribute('aria-pressed', (this.cell[k] || this.cell.b) === c); b.onclick = () => { this.save(); this.cell[k] = c; this.changed(); this.shelf(); this.model.kick(3); this.sound.play('place'); }; w.append(b); }
+        const any = el('label', 'dot any'), i = el('input'); i.type = 'color'; i.value = this.cell[k] || this.cell.b; i.setAttribute('aria-label', `${n}, any colour`); i.onfocus = () => { i.held = false; }; i.oninput = () => { if (!i.held) { i.held = true; this.save(); } this.cell[k] = i.value; this.changed(); }; any.append(i); w.append(any); return w; };
+      const w = el('div', 'sw pats'); w.append(el('h3', '', 'Pattern')); for (const [n, v] of PATTERNS) { const b = el('button', 'pat', n); b.setAttribute('aria-pressed', this.cell.pat === v); b.onclick = () => { this.save(); this.cell.pat = v; this.changed(); this.shelf(); this.sound.play('place'); }; w.append(b); } box.append(row('Main colour', 'a'), row('Second colour', 'b'), row('Parts colour', 'c'), w, sl('Pattern size', 'ps', .5, 2, .05), sl('Pattern strength', 'pc', .1, 1.2, .05), this.lucky(true)); return;
     }
     for (const [k, p] of Object.entries(PARTS)) if (p.group === this.tab) {
       const have = this.run.unlocked.includes(k), b = el('button', 'part' + (have ? '' : ' locked')); b.dataset.p = k; b.append(this.thumb(k), el('strong', '', have ? p.name : 'Undiscovered'), el('span', '', have ? p.text : `Crack open a meteor, or beat a ${SPECIES[p.from].name}.`)); if (have) b.append(el('em', '', `${p.cost} DNA`)); b.disabled = !have;
-      b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) { this.drag = { t: k, x: e.clientX, y: e.clientY, from: 'shelf' }; } }); b.onclick = () => { if (this.skipClick) { this.skipClick = false; return; } this.add(k); }; b.classList.toggle('poor', p.cost > this.dna); box.append(b);
+      b.addEventListener('pointerdown', e => { if (e.button === 0) this.drag = { t: k, id: e.pointerId, x: e.clientX, y: e.clientY, from: 'shelf' }; }); b.onclick = () => { if (this.skipClick) { this.skipClick = false; return; } this.add(k); }; b.classList.toggle('poor', p.cost > this.dna); box.append(b);
     }
   }
 
-  /* ---------- rotating and dragging ---------- */
-  local(e) { const g = this.model.group; this.ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), this.cam); const inv = g.matrixWorld.clone().invert(), o = this.ray.ray.origin.clone().applyMatrix4(inv), d = this.ray.ray.direction.clone().transformDirection(inv), t = -o.z / d.z, c = this.cell, s = 1 / Math.sqrt(c.len); return { x: (o.x + d.x * t) / (c.len * s), y: (o.y + d.y * t) / s }; }
-  screen(p, side) { const v = partAnchor(this.cell, p, side); if (p.t !== 'eye' && p.t !== 'stalk') v.multiplyScalar(1.14); v.applyMatrix4(this.model.group.matrixWorld).project(this.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
+  /* ---------- turning and dragging ----------
+     Whatever is held follows the pointer straight away and always stays on the cell. Parts are only sold in the bin. */
+  local(e) { const g = this.model.group; this.ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), this.cam); const inv = g.matrixWorld.clone().invert(), o = this.ray.ray.origin.clone().applyMatrix4(inv), d = this.ray.ray.direction.clone().transformDirection(inv), t = -o.z / d.z; return { x: o.x + d.x * t, y: o.y + d.y * t }; }
+  // the place on the outline nearest to a point
+  nearest(q) { let a = 0, b = 1e9; const d = a => { const e = edge(this.cell, a); return Math.hypot(e.x - q.x, e.y - q.y); }; for (let i = 0; i < 96; i++) { const k = d(i / 48 * Math.PI); if (k < b) { b = k; a = i / 48 * Math.PI; } } for (let h = .04; h > .002; h /= 2) for (const s of [-h, h]) { const k = d(a + s); if (k < b) { b = k; a += s; } } return { a: wrap(a), d: b }; }
+  project(v) { v.applyMatrix4(this.model.group.matrixWorld).project(this.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
+  root(p, s) { const v = partAnchor(this.cell, p, s); return p.t === 'stalk' ? edge(this.cell, p.a * s) : v; }
+  tip(p, s) { const e = edge(this.cell, p.a * s), a = Math.atan2(e.y, e.x) + (p.r || 0) * s, L = Math.max(.32, REACH[p.t] || .3) * (p.s || 1) + .16; return new THREE.Vector3(e.x + Math.cos(a) * L, e.y + Math.sin(a) * L, 0); }
+  screen(p, side) { return this.project(this.root(p, side)); }
+  pick(e) {
+    let best = null, bd = e.pointerType === 'touch' ? 34 : 22; this.cell.parts.forEach((p, i) => { for (const s of sides(p)) { const a = this.project(this.root(p, s)), b = REACH[p.t] > .2 ? this.project(this.tip(p, s)) : a, dx = b.x - a.x, dy = b.y - a.y, t = clamp(((e.clientX - a.x) * dx + (e.clientY - a.y) * dy) / (dx * dx + dy * dy || 1), 0, .85), d = Math.hypot(a.x + dx * t - e.clientX, a.y + dy * t - e.clientY) - (['eye', 'stalk', 'plate'].includes(p.t) ? 8 : 0); if (d < bd) { bd = d; best = { i, s }; } } }); return best;
+  }
+  hold(e, d) { if (!this.open || this.drag) return; e.preventDefault(); e.stopPropagation(); this.drag = { ...d, id: e.pointerId, x: e.clientX, y: e.clientY, was: { cell: copy(this.cell), dna: this.dna } }; }
   down(e) {
-    let best = -1, bd = e.pointerType === 'mouse' ? 34 : 46; this.cell.parts.forEach((p, i) => { for (const s of single(p) ? [1] : [1, -1]) { const q = this.screen(p, s), d = Math.hypot(q.x - e.clientX, q.y - e.clientY); if (d < bd) { bd = d; best = i; } } }); this.sel = best; this.changed(true);
-    this.drag = best >= 0 ? { i: best, x: e.clientX, y: e.clientY, from: 'cell' } : { turn: true, x: e.clientX, y: e.clientY };
+    if (this.drag || e.button) return; const k = this.pick(e); this.sel = k ? k.i : -1; this.changed(true); if (!k) { this.drag = { turn: true, id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
+    const p = this.cell.parts[k.i], q = this.local(e), at = edge(this.cell, p.a * k.s); this.hold(e, { i: k.i, s: k.s, from: 'cell', ox: at.x - q.x, oy: at.y - q.y }); this.sound.play('click');
   }
+  overBin(e) { const b = $('#bin').getBoundingClientRect(); return e.clientX > b.left - 12 && e.clientX < b.right + 12 && e.clientY > b.top - 12 && e.clientY < b.bottom + 12; }
   move(e) {
-    const D = this.drag; if (!D) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
-    if (D.turn) { this.yaw += dx * .009; this.tilt = Math.max(-1.25, Math.min(.5, this.tilt + dy * .007)); D.x = e.clientX; D.y = e.clientY; return; }
-    if (!D.on && Math.hypot(dx, dy) < 7) return; const q = this.local(e), rho = Math.hypot(q.x, q.y), near = rho < 1.6 && isFinite(rho);
-    if (!D.on) { if (D.from === 'shelf') { if (!this.can(D.t)) { this.drag = null; this.skipClick = true; return; } this.skipClick = true; } else this.save(); D.on = true; }
-    if (D.from === 'shelf' && D.i == null) { if (!near) return; D.i = this.add(D.t, this.snap(Math.atan2(q.y, q.x))); if (D.i < 0) this.drag = null; return; }
-    const p = this.cell.parts[D.i]; if (!p) return; D.off = !near; document.body.classList.toggle('dropoff', D.off); if (near) { const a = this.snap(Math.atan2(q.y, q.x)); if (Math.abs(a - p.a) > .015) { p.a = a; this.changed(); } }
+    const D = this.drag; if (!D) { if (e.pointerType === 'mouse') { this.hot = e.target === $('#view') ? this.pick(e) : null; $('#view').style.cursor = this.hot ? 'grab' : ''; } return; } if (D.id !== undefined && e.pointerId !== D.id) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
+    if (D.turn) { this.yaw += dx * .009; this.tilt = clamp(this.tilt + dy * .007, -1.25, .5); D.x = e.clientX; D.y = e.clientY; return; }
+    if (!D.on) { if (Math.hypot(dx, dy) < (D.from === 'shelf' ? 6 : 2)) return; if (D.from === 'shelf') { if (!this.can(D.t)) { this.drag = null; this.skipClick = true; return; } this.skipClick = true; D.base = copy(this.cell); this.ghost.replaceChildren(this.thumb(D.t)); } D.on = true; document.body.classList.add('dragging'); $('#view').style.cursor = 'grabbing'; }
+    const q = this.local(e), p = this.cell.parts[D.from === 'shelf' ? this.sel : D.i ?? this.sel];
+    if (D.grip) { const s = D.side || 1, at = edge(this.cell, p.a * s), L = Math.max(.32, REACH[p.t] || .3), vx = q.x - at.x, vy = q.y - at.y; p.s = Math.round(clamp((Math.hypot(vx, vy) - .16) / L, ...SIZE) * 50) / 50; const t = wrap(Math.atan2(vy, vx) - Math.atan2(at.y, at.x)) * s; p.r = Math.abs(t) < .07 ? 0 : clamp(t, -TURN, TURN); this.changed(); return; }
+    if (D.shape) { const c = this.cell; if (D.shape === 'len') c.len = clamp(((q.x - .3) / (1 + (c.taper ? 0 : 0))) ** 2, .85, 1.75); else { const x = { fw: .6, mw: 0, bw: -.6 }[D.shape], was = bodyPoint(c, new THREE.Vector3(x, Math.sqrt(1 - x * x), 0)).y; c[D.shape] = clamp((c[D.shape] || 1) * (1 + (clamp((Math.abs(q.y) - .16) / Math.max(.2, was), .5, 1.8) - 1) * .8), .7, 1.4); } this.changed(); const i = $('#b-' + D.shape); if (i) i.value = c[D.shape]; return; }
+    if (D.from === 'shelf') {
+      const n = this.nearest(q), onto = n.d < .75 || Math.hypot(q.x, q.y) < .8; this.ghost.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; this.ghost.classList.toggle('on', !onto || e.target?.closest?.('#left')); const allow = onto && !document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#left,#right');
+      if (!allow) { this.ghost.classList.add('on'); if (D.live) { D.live = false; this.cell = copy(D.base); this.sel = -1; this.changed(); } return; } if (!D.live) { D.live = true; this.cell.parts.push({ t: D.t, a: 0 }); this.sel = this.cell.parts.length - 1; } const L = this.cell.parts[this.sel]; this.put(L, n.a); this.changed(); return;
+    }
+    D.bin = this.overBin(e); $('#bin').classList.toggle('hot', D.bin); const n = this.nearest({ x: q.x + D.ox, y: q.y + D.oy }), a = p.a; this.put(p, n.a); if (Math.abs(p.a - a) > .002) this.changed();
   }
-  up() { const D = this.drag; this.drag = null; document.body.classList.remove('dropoff'); setTimeout(() => { this.skipClick = false; }, 0); if (!D?.on || D.i == null) return; if (D.off) { const s = this.past.pop(); this.cell = s.cell; this.dna = s.dna; if (D.from === 'cell') this.remove(D.i); else { this.sel = -1; this.changed(); this.sound.play('remove'); } } else { this.model.kick(3); this.sound.play('place'); } }
+  up(e) {
+    const D = this.drag; if (e && D && D.id !== undefined && e.pointerId !== D.id) return; this.drag = null; document.body.classList.remove('dragging'); this.ghost.classList.remove('on'); $('#bin').classList.remove('hot'); $('#view').style.cursor = ''; setTimeout(() => { this.skipClick = false; }, 0); if (!D?.on) return;
+    if (D.from === 'shelf') { if (D.live && e) { this.save({ cell: D.base, dna: this.dna }); this.dna -= PARTS[D.t].cost; this.model.kick(4); this.sound.play('place'); } else { this.cell = D.base; this.sel = -1; } this.changed(); return; }
+    if (D.bin) { this.cell = D.was.cell; this.remove(D.i); return; } this.save(D.was); this.changed(); this.model.kick(2); this.sound.play('place');
+  }
 
   frame(dt) {
     const w = innerWidth, h = innerHeight, narrow = w < 980, c = this.cam; this.t += dt; this.world.time += dt; this.world.bgU.uT.value = this.world.time;
     const D = (narrow ? 9.6 : 9.2) * this.zoom * Math.max(1, (narrow ? 1 : 1.25) / (w / h) * (narrow ? .75 : 1.15)) * (narrow ? Math.max(1, h * .42 / Math.max(90, $('#left').offsetTop - 220)) : 1); c.aspect = w / h; c.position.set(0, 0, D); c.lookAt(0, 0, 0);
     // leave room for the panels
-    const L = narrow ? 0 : $('#left').offsetWidth, R = narrow ? 0 : $('#right').offsetWidth, B = narrow ? h - $('#left').offsetTop + 100 : 0, T = narrow ? 120 : 0; c.setViewOffset(w, h, (R - L) / 2, (B - T) / 2, w, h); c.updateProjectionMatrix();
+    const L = narrow ? 0 : $('#left').offsetWidth, R = narrow ? 0 : $('#right').offsetWidth, B = narrow ? h - $('#left').offsetTop + 100 : 0, T = narrow ? 135 : 0; c.setViewOffset(w, h, (R - L) / 2, (B - T) / 2, w, h); c.updateProjectionMatrix();
     this.pivot.rotation.x = this.tilt; this.model.update(dt, 1, 0, 0, 0, this.yaw, .3, 1, Math.sin(this.t * .6) * .6); this.scene.updateMatrixWorld();
-    const p = this.cell.parts[this.sel]; this.marks.forEach((m, k) => { const on = p && (k === 0 || !single(p)); m.style.opacity = on ? 1 : 0; if (on) { const q = this.screen(p, k ? -1 : 1); m.style.transform = `translate(${q.x}px,${q.y}px)`; } });
+    const p = this.cell.parts[this.sel], hot = !p && this.hot && this.cell.parts[this.hot.i], at = (h, v, on) => { h.style.display = on ? '' : 'none'; if (on) { const q = this.project(v); h.style.transform = `translate(${q.x}px,${q.y}px)`; } };
+    this.marks.forEach((m, k) => { const f = p || hot, on = f && k < sides(f).length; m.style.opacity = on ? p ? 1 : .55 : 0; if (on) { const q = this.screen(f, sides(f)[k]); m.style.transform = `translate(${q.x}px,${q.y}px)`; } });
+    at(this.grip, p && this.tip(p, 1), !!p && !(this.drag?.on && !this.drag.grip)); const body = this.tab === 'Body' && !p; this.shape.forEach((h, i) => { const k = ['len', 'fw', 'fw', 'mw', 'mw', 'bw', 'bw'][i], x = { len: 1, fw: .6, mw: 0, bw: -.6 }[k], v = body && bodyPoint(this.cell, new THREE.Vector3(x, Math.sqrt(1 - x * x) * (i % 2 ? 1 : -1), 0)); if (v) { if (k === 'len') v.x += .3; else v.y += Math.sign(v.y) * .16; } at(h, v, body); });
   }
 }
