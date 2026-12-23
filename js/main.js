@@ -67,6 +67,7 @@ const events = {
   brood() { sound.play('tend'); bump('#growth'); toast('You can have young', `Swim up to a mate you like and ${touch ? 'tap Call mate' : 'press F'}. Each one has something different to pass on.`); save(); }, notyet() { sound.play('no'); toast('Too soon for young', 'You can have young at half growth, and again when fully grown.'); },
   rock() { if (!game.run.rocked) { game.run.rocked = true; toast('A meteor fragment fell nearby', 'Follow the yellow arrow and ram it to crack it open.'); } },
   zone(z) { sound.play('zone'); toast(z.name, z.fresh ? `${z.note} +15 DNA` : z.note); bump('#map'); save(); },
+  visitor(name) { sound.play('tend'); toast(`${/^[AEIOU]/.test(name) ? 'An' : 'A'} ${name} is coming into your home`, 'Drive it off, or keep clear until it goes.'); },
   event(kind) { toast({ bloom: 'Algae bloom', fall: 'Something big has died', herd: 'A herd is passing' }[kind], { bloom: 'A cloud of food has opened up nearby.', fall: 'Meat is scattered nearby.', herd: 'Follow them, or watch who does.' }[kind]); },
   poison() { warn('Poisoned water! Get out.'); }, leech() { warn('A leech has latched on. Dash to shake it off.'); }, tend() { sound.play('tend'); }, buzz() { sound.play('zap'); },
   bump() { sound.play('bump'); }, crack() { sound.play('crack'); }, block() { sound.play('block'); },
