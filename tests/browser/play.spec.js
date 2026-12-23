@@ -1,0 +1,87 @@
+import { test, expect } from './game.js';
+
+const eat = (page, kind, mul) => page.evaluate(([kind, mul]) => { const g = __game.game; g.eat({ kind, x: g.player.x, y: g.player.y, r: .3 }, mul); }, [kind, mul]);
+
+test('swimming into algae feeds you', async ({ game, page }) => {
+  await game.jump({ hunger: 40 }); await page.evaluate(() => { const g = __game.game; g.addPellet('plant', g.player.x + 2, g.player.y, .3); });
+  await page.mouse.move(850, 300); await page.mouse.move(860, 300); await game.pass(2); const run = await game.run(); expect(run.eaten).toBeGreaterThan(0); expect(run.hunger).toBeGreaterThan(40);
+});
+
+test('growing up: eat, expand the reef, call a mate, add a part and hatch', async ({ game, page }) => {
+  await game.jump({ dna: 200 }); await page.evaluate(() => { __game.game.player.safe = 1e9; });
+  await page.keyboard.press('KeyG'); expect((await game.run()).home.level).toBe(2);
+  await eat(page, 'plant', 999); expect((await game.run()).ready).toBe(true);
+  await page.keyboard.press('KeyF'); for (let i = 0; i < 60 && await game.mode() === 'play'; i++) await game.pass(1);
+  await game.chooseYoung(); const dna = await page.evaluate(() => __game.editor.dna);
+  await page.click('.tab[data-t=Defence]'); await page.click('.part[data-p=spike]'); expect(await page.evaluate(() => __game.editor.dna)).toBeLessThan(dna);
+  await page.click('#undo'); expect(await page.evaluate(() => __game.editor.dna)).toBe(dna); await page.click('#redo');
+  await page.click('#hatch'); expect(await game.mode()).toBe('play'); await game.pass(.5);
+  const run = await game.run(); expect(run.stage).toBe(1); expect(run.cell.parts.some(p => p.t === 'spike')).toBe(true);
+  await game.reload(); await page.click('#continue'); const after = await game.run(); expect(after.stage).toBe(1); expect(after.cell).toEqual(run.cell); expect(after.home.level).toBe(2);
+});
+
+test('leaving the editor without hatching changes nothing', async ({ game, page }) => {
+  await game.jump({ dna: 200, ready: true, stage: 1 }); const before = await game.run(); await game.openEditor();
+  await page.click('.tab[data-t=Defence]'); await page.click('.part[data-p=spike]'); await page.click('#cancel'); const run = await game.run(); expect(run.cell).toEqual(before.cell); expect(run.dna).toBe(200);
+});
+
+test('a cell with no mouth is not allowed to hatch', async ({ game, page }) => {
+  await game.jump({ dna: 200 }); await game.openEditor();
+  await page.evaluate(() => { const e = __game.editor; e.remove(e.cell.parts.findIndex(p => p.t === 'filter')); }); await page.click('#hatch'); await expect(page.locator('#edmsg')).toHaveText(/needs a mouth/); expect(await game.mode()).toBe('edit');
+});
+
+test('when you die, a relative carries on from your reef with your design and one difference of its own', async ({ game, page }) => {
+  await game.jump({ stage: 1, dna: 60, growth: 40, geo: { x: 40, y: 0 } }, 'meat'); const before = await game.run();
+  await page.evaluate(() => { const g = __game.game; g.player.safe = 0; g.player.hp = 0; }); await game.pass(.2); expect(await game.mode()).toBe('dead');
+  await expect(page.locator('#dead')).toBeVisible(); await page.click('#again'); expect(await game.mode()).toBe('play');
+  const run = await game.run(); expect(run.dna).toBe(60);   // looked at before any time passes, because spotting a new species nearby earns 5 DNA
+  expect(run.growth).toBeCloseTo(30, 0); expect(run.home.mates).toBe(before.home.mates - 1); expect(run.base, 'the family design is unchanged').toEqual(before.cell); expect(run.cell, 'the relative has a difference').not.toEqual(before.cell);
+  expect(run.cell.parts.length - before.cell.parts.length, 'at most one extra part').toBeLessThanOrEqual(1);
+  await game.pass(.5); expect(await page.evaluate(() => __game.game.atHome && __game.game.player.hp > 0)).toBe(true);
+});
+
+test('bites hurt soft spots, and spike against spike does nothing', async ({ game, page }) => {
+  await game.jump({ stage: 2 }, 'meat');
+  const bite = (key, side) => page.evaluate(([key, side]) => { const g = __game.game, P = g.player, c = g.addCell(key, 0, 0), R = P.r + c.r; Object.assign(P, { x: Math.cos(side) * R, y: Math.sin(side) * R, h: side + Math.PI, cool: 0, touch: 0, safe: 0 }); c.h = 0; const hp = c.hp; g.bite(P, c, R, c.x - P.x, c.y - P.y); return c.hp / hp; }, [key, side]);
+  expect(await bite('thornback', 0), 'the soft face of a Thornback').toBeLessThan(1); expect(await bite('thornback', Math.PI * .57), 'its spikes').toBe(1);
+  expect(await page.evaluate(() => { const g = __game.game, P = g.player; g.run.cell.parts.push({ t: 'spike', a: 1.5 }); P.look.parts.push({ t: 'spike', a: 1.5 }); g.applyStats(P); g.arm(P); const c = g.addCell('thornback', 0, 0); c.h = 0; P.x = 0; P.y = P.r + c.r; P.h = -Math.PI / 2 - 1.5; const was = [c.hp, P.hp]; g.sting(P, c); g.sting(c, P); return c.hp === was[0] && P.hp === was[1]; })).toBe(true);
+});
+
+test('reaching the shore plays the ending, and you can keep swimming', async ({ game, page }) => {
+  await game.jump({ stage: 4, called: true, geo: { x: 62, y: 146 }, home: { level: 5, mates: 9, hp: 100 } }); await page.evaluate(() => { __game.game.player.safe = 1e9; __game.game.run.geo.y = 151; });
+  for (let i = 0; i < 20 && await game.mode() === 'play'; i++) await game.pass(.5); expect(await game.mode()).toBe('finale');
+  for (let i = 0; i < 60 && await game.mode() === 'finale'; i++) await game.pass(1); await expect(page.locator('#win')).toBeVisible(); await page.click('#roam'); await game.pass(1); expect(await game.mode()).toBe('play');
+});
+
+const old = { 'the first version': { diet: 'meat', stage: 4, growth: 20, dna: 120, hunger: 80, energy: 90, hp: 1, muts: ['spikes', 'tail', 'omni', 'store'], seen: ['mote'], eaten: 5, kills: 2, deaths: 0, time: 9, won: false, taught: true } };
+for (const [name, save] of Object.entries(old)) test(`a save from ${name} still opens`, async ({ game, page }) => {
+  await page.evaluate(s => { __game.stop(); __game.game.run = null; localStorage.setItem('firstdrop.save.v1', JSON.stringify(s)); }, save); await game.reload(); await page.click('#continue'); await game.playing(); await game.pass(3); const run = await game.run(); expect(run.stage).toBe(4); expect(run.dna).toBeGreaterThanOrEqual(120);
+});
+
+test('a damaged save does not stop the game from opening', async ({ game, page }) => {
+  await page.evaluate(() => { __game.stop(); __game.game.run = null; localStorage.setItem('firstdrop.save.v1', '{"stage":2,"diet":"meat","seen":'); }); await game.reload(); await expect(page.locator('#new')).toBeVisible(); await expect(page.locator('#continue')).toBeHidden();
+});
+
+test('new colours do not make you safer or shake off a hunter', async ({ game, page }) => {
+  await game.jump({ stage: 1 }, 'plant');
+  const r = await page.evaluate(() => { const g = __game.game, P = g.player; P.safe = 1; const c = g.addCell('razorfin', P.x + P.r * 5, P.y); Object.assign(c.ai, { state: 'hunt', target: P, tired: 0 }); g.recolour({ a: '#ff0000' }); return { colour: g.run.cell.a, safe: g.player.safe, hunting: c.ai.state === 'hunt' && c.ai.target === g.player && g.player !== P }; });
+  expect(r).toEqual({ colour: '#ff0000', safe: 1, hunting: true });
+});
+
+test('dying next to the relative who takes over does not break the game', async ({ game, page }) => {
+  await game.jump({ stage: 1, home: { level: 3, mates: 5 } }, 'plant'); await game.pass(1);
+  for (let i = 0; i < 3; i++) {
+    // with you last in the list, your death and the relative stepping in leave it two shorter, which used to break the count
+    const mates = await page.evaluate(() => { const g = __game.game, P = g.player; P.safe = 0; P.hp = -9; g.cells = [...g.cells.filter(c => c !== P), P]; return g.cells.filter(c => c.kin).length; });
+    expect(mates).toBeGreaterThan(0); await game.pass(.1); expect(await game.mode()).toBe('dead'); await expect(page.locator('#dead')).toBeVisible(); await page.click('#again'); await game.pass(1); expect(await game.mode()).toBe('play');
+  }
+});
+
+test('having young during a raid does not beat the raiders', async ({ game, page }) => {
+  await game.jump({ stage: 2, ready: true, home: { level: 4, mates: 3 } }, 'plant');
+  const count = () => page.evaluate(() => __game.game.cells.filter(c => c.raider).length);
+  await page.evaluate(() => { const g = __game.game; g.player.safe = 1e3; g.raidT = 0; }); for (let i = 0; i < 60 && !await count(); i++) await game.pass(1);
+  const before = await count(); expect(before, 'raiders have arrived').toBeGreaterThan(0);
+  await page.evaluate(() => { const g = __game.game; g.emit('birth', null); }); await game.chooseYoung(); await page.click('#hatch'); expect(await game.mode()).toBe('play');
+  expect(await count()).toBe(before); expect(await page.evaluate(() => [!!__game.game.raid, __game.game.run.brood])).toEqual([true, false]);
+});

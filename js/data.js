@@ -1,5 +1,7 @@
 // All tunable game content lives here: growth stages, species and body parts.
 export const STAGE_R = [1, 1.6, 2.6, 4.2, 6.6];
+// what one bite of each food is worth: growth towards the next stage, and DNA
+export const FOOD = { plant: { growth: .9, dna: 1.2 }, meat: { growth: 1.15, dna: 2 } };
 export const STAGE_NEED = [40, 85, 110, 100, 105];
 export const STAGE_NAME = ['Speck', 'Swimmer', 'Forager', 'Contender', 'Giant of the drop'];
 
@@ -108,23 +110,23 @@ export const ENDING = {
 // slots = how many parts fit at each growth stage (a mirrored pair counts once)
 export const SLOTS = [6, 8, 10, 13, 16];
 export const PARTS = {
-  filter: { name: 'Filter mouth', group: 'Mouths', cost: 15, at: 0, text: 'Sweeps up algae.' },
-  jaw: { name: 'Jaws', group: 'Mouths', cost: 20, at: 0, text: 'Bites cells and eats meat.' },
-  proboscis: { name: 'Proboscis', group: 'Mouths', cost: 40, at: 0, text: 'Eats algae and meat, with a weak sting.', from: 'gulper' },
-  beak: { name: 'Beak', group: 'Mouths', cost: 40, at: 0, text: 'Eats meat, and cracks shell in one bite.', from: 'snatcher' },
-  flagellum: { name: 'Flagellum', group: 'Movement', cost: 20, at: 2.75, text: 'Swim faster. Works best at the back.' },
-  cilia: { name: 'Cilia', group: 'Movement', cost: 20, at: 1.6, text: 'Turn and speed up more sharply.', from: 'pufflet' },
-  jet: { name: 'Jet', group: 'Movement', cost: 35, at: 3.1416, text: 'Longer dashes for less energy.', from: 'razorfin' },
-  fin: { name: 'Side fin', group: 'Movement', cost: 25, at: 1.5, text: 'Grips the water, so you slide less in turns.', from: 'dartling' },
-  spike: { name: 'Spike', group: 'Defence', cost: 15, at: 1.9, text: 'Hurts what touches it and stops bites there.' },
-  plate: { name: 'Shell plate', group: 'Defence', cost: 25, at: 2.2, text: 'Blocks hits on its side until it cracks. It grows back.', from: 'thornback' },
-  horn: { name: 'Ram horn', group: 'Defence', cost: 35, at: 0, text: 'Dash into things to hit much harder.', from: 'ramhorn' },
-  toxin: { name: 'Toxin sac', group: 'Abilities', cost: 35, at: 2.45, text: 'Press E to release poison.', from: 'veil' },
-  zap: { name: 'Shock organ', group: 'Abilities', cost: 45, at: 1.2, text: 'Press Q to stun everything nearby.', from: 'ironbloom' },
-  eye: { name: 'Round eye', group: 'Senses', cost: 10, at: .75, text: 'See further.' },
-  stalk: { name: 'Stalk eye', group: 'Senses', cost: 25, at: .9, text: 'See much further.', from: 'mantle' },
-  feeler: { name: 'Feelers', group: 'Senses', cost: 20, at: .5, text: 'Show weak spots from further away.', from: 'splitter' },
-  lamp: { name: 'Lamp', group: 'Senses', cost: 30, at: 1.2, text: 'Lights your way in the dark.', from: 'glimmer' },
+  filter: { name: 'Filter mouth', group: 'Mouths', cost: 15, at: 0, text: 'Sweeps up algae.', more: 'Gets more out of every bite of algae.' },
+  jaw: { name: 'Jaws', group: 'Mouths', cost: 20, at: 0, text: 'Bites cells and eats meat.', more: 'Bites harder.' },
+  proboscis: { name: 'Proboscis', group: 'Mouths', cost: 40, at: 0, text: 'Eats algae and meat, with a weak sting.', more: 'Stings harder and drinks more from every meal.', from: 'gulper' },
+  beak: { name: 'Beak', group: 'Mouths', cost: 40, at: 0, text: 'Eats meat, and cracks shell in one bite.', more: 'Bites harder.', from: 'snatcher' },
+  flagellum: { name: 'Flagellum', group: 'Movement', cost: 20, at: 2.75, text: 'Swim faster. Works best at the back.', more: 'Swims faster.' },
+  cilia: { name: 'Cilia', group: 'Movement', cost: 20, at: 1.6, text: 'Turn and speed up more sharply.', more: 'Turns and speeds up more sharply.', from: 'pufflet' },
+  jet: { name: 'Jet', group: 'Movement', cost: 35, at: 3.1416, text: 'Longer dashes for less energy.', more: 'Dashes go further for less energy.', from: 'razorfin' },
+  fin: { name: 'Side fin', group: 'Movement', cost: 25, at: 1.5, text: 'Grips the water, so you slide less in turns.', more: 'Grips the water better in turns.', from: 'dartling' },
+  spike: { name: 'Spike', group: 'Defence', cost: 15, at: 1.9, text: 'Hurts what touches it and stops bites there.', more: 'Covers more of the body and hurts more.' },
+  plate: { name: 'Shell plate', group: 'Defence', cost: 25, at: 2.2, text: 'Blocks hits on its side until it cracks. It grows back.', more: 'Covers more of the body.', from: 'thornback' },
+  horn: { name: 'Ram horn', group: 'Defence', cost: 35, at: 0, text: 'Dash into things to hit much harder.', more: 'Rams harder and covers more.', from: 'ramhorn' },
+  toxin: { name: 'Toxin sac', group: 'Abilities', cost: 35, at: 2.45, text: 'Press E to release poison.', more: 'Bigger, stronger poison clouds.', from: 'veil' },
+  zap: { name: 'Shock organ', group: 'Abilities', cost: 45, at: 1.2, text: 'Press Q to stun everything nearby.', more: 'Shocks harder and reaches further.', from: 'ironbloom' },
+  eye: { name: 'Round eye', group: 'Senses', cost: 10, at: .75, text: 'See further.', more: 'Sees further.' },
+  stalk: { name: 'Stalk eye', group: 'Senses', cost: 25, at: .9, text: 'See much further.', more: 'Sees further.', from: 'mantle' },
+  feeler: { name: 'Feelers', group: 'Senses', cost: 20, at: .5, text: 'Show weak spots from further away.', more: 'Shows weak spots from further away.', from: 'splitter' },
+  lamp: { name: 'Lamp', group: 'Senses', cost: 30, at: 1.2, text: 'Lights your way in the dark.', more: 'Lights more of the dark.', from: 'glimmer' },
 };
 export const START_PARTS = ['filter', 'jaw', 'flagellum', 'spike', 'eye'];
 export const SWATCHES = ['#eaf77a', '#8fe04c', '#2fa866', '#7ff0d4', '#7fd4ff', '#3d7bff', '#6a4fd8', '#c79bff', '#ff8fd0', '#ef4a4a', '#ff8a4c', '#ffd25e', '#fff4dc', '#3a2a55'];
@@ -135,25 +137,35 @@ export const startCell = diet => diet === 'meat'
 export const single = p => Math.abs(p.a) < .01 || Math.abs(p.a) > 3.13;           // on the centre line, so not mirrored
 export const sides = p => single(p) || p.solo ? [1] : [1, -1];     // which copies of a part exist
 export const costOf = p => p.solo && !single(p) ? Math.ceil(PARTS[p.t].cost * .6) : PARTS[p.t].cost;
+// a part inherited from your parents is worth half its price
+export const worth = p => p.n ? Math.floor(costOf(p) / 2) : costOf(p);
+// parts can grow stronger over generations, up to MAXG steps. each step makes a part bigger and better by STEP
+export const MAXG = 3, STEP = .15, grown = p => 1 + STEP * (p.g || 0), sizeOf = p => (p.s || 1) * grown(p);
+export const SIZES = { len: [.85, 1.75], wide: [.7, 1.4] };   // how far a body can be stretched
 export const slotsUsed = c => c.parts.length;
 
 // where a cell is protected, as angles around its body (0 is the front). Anything not covered is a weak spot.
 export function armourOf(look) {
   const out = [], add = (k, a, w) => out.push({ k, a, w, hp: 3, t: 0 }), both = (k, a, w) => { add(k, a, w); if (a > .01 && a < 3.13) add(k, -a, w); };
-  if (look.parts) { for (const p of look.parts) { const z = p.s || 1; if (p.t === 'spike' || p.t === 'horn') sides(p).forEach(q => add('spike', p.a * q, .24 + .08 * z)); if (p.t === 'plate') sides(p).forEach(q => add('plate', p.a * q, .46 * z)); } return out; }
+  if (look.parts) { for (const p of look.parts) { const z = sizeOf(p); if (p.t === 'spike' || p.t === 'horn') sides(p).forEach(q => add('spike', p.a * q, .24 + .08 * z)); if (p.t === 'plate') sides(p).forEach(q => add('plate', p.a * q, .46 * z)); } return out; }
   const n = look.spikes || 0; for (let k = 0; k < n; k++) add('spike', angleIn(.75 + (k + .5) / n * (Math.PI * 2 - 1.5)), .3); for (const a of look.plates || []) both('plate', a, .46); if (look.horns) add('spike', 0, .3); if (look.tails > 4) add('spike', Math.PI, 1.1); return out;
 }
 const angleIn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // turns a design into the numbers the game plays with
 export function cellStats(c) {
-  const amount = p => (sides(p).length > 1 ? 1.6 : 1) * (p.s || 1), n = t => c.parts.filter(p => p.t === t).reduce((s, p) => s + amount(p), 0);
+  const amount = p => (sides(p).length > 1 ? 1.6 : 1) * sizeOf(p), n = t => c.parts.filter(p => p.t === t).reduce((s, p) => s + amount(p), 0);
   const push = c.parts.filter(p => p.t === 'flagellum').reduce((s, p) => s + amount(p) * (Math.abs(p.a) > 1.7 ? 1 : .45), 0), plates = n('plate'), slim = c.len - 1.15, wide = ((c.fw || 1) + (c.mw || 1) + (c.bw || 1)) / 3 - 1, bulk = c.parts.reduce((s, p) => s + (p.t === 'flagellum' ? 0 : ((p.s || 1) - 1) * sides(p).length), 0);
   const s = { speed: 4.2 * (1 + .24 * Math.pow(push, .75)) * (1 + slim * .22) * (1 - wide * .3) * Math.max(.8, 1 - .035 * bulk) * Math.pow(.96, plates), turn: 5 * (1 + .3 * Math.pow(n('cilia'), .7)) * (1 - slim * .35), accel: 3.2 * (1 + .28 * Math.pow(n('cilia'), .7)),
     tough: 1.75 * (1 - slim * .3) * (1 + wide * .4) * (1 + .1 * plates), view: Math.min(1.5, .9 + .065 * n('eye') + .13 * n('stalk')), dashCost: 26 * Math.pow(.72, Math.min(2, n('jet'))), dashPow: 2.5 + .45 * Math.min(2, n('jet')), toxin: n('toxin'), zap: n('zap'), spikes: n('spike'), plates };
-  s.plant = n('filter') + n('proboscis') > 0; s.meat = n('jaw') + n('proboscis') + n('beak') > 0; s.fins = n('fin'); s.horn = n('horn'); s.feelers = n('feeler'); s.lamp = n('lamp'); s.power = (n('jaw') + n('beak') ? 1 + .25 * Math.min(2, n('jaw') + n('beak') - 1) : 0) || (n('proboscis') ? .5 : 0);
+  // the best mouth of each kind decides how much stronger bites and meals are
+  const best = (...t) => Math.max(1, ...c.parts.filter(p => t.includes(p.t)).map(grown)); s.graze = best('filter', 'proboscis'); s.sharp = best('spike', 'horn');
+  s.plant = n('filter') + n('proboscis') > 0; s.meat = n('jaw') + n('proboscis') + n('beak') > 0; s.fins = n('fin'); s.horn = n('horn'); s.feelers = n('feeler'); s.lamp = n('lamp'); s.power = (n('jaw') + n('beak') ? 1 + .25 * Math.min(2, n('jaw') + n('beak') - 1) : 0) || (n('proboscis') ? .5 : 0); s.power *= best('jaw', 'beak', 'proboscis');
   return s;
 }
+
+// everything a run needs to remember about its family
+export const freshFamily = () => ({ kin: [], dormant: [], life: {}, used: {}, brood: false, next: .5, clutch: null, line: '', base: null, traits: [], elder: null });
 
 // brings saves from the first version (which had simple mutations) up to date
 export function upgradeSave(s) {
@@ -166,14 +178,16 @@ export function upgradeSave(s) {
   if (!s.geo || !isFinite(s.geo.x + s.geo.y)) s.geo = { x: 0, y: 0 }; if (!Array.isArray(s.zones)) s.zones = ['open'];
   if (!s.home) s.home = { level: Math.min(5, s.stage + 1), mates: HOME.mates[Math.min(4, s.stage)] };
   const fresh = newRivals(); if (!s.rivals) s.rivals = fresh; for (const k in fresh) if (!s.rivals[k] || !isFinite(s.rivals[k].level + s.rivals[k].guards + s.rivals[k].mood)) s.rivals[k] = fresh[k];
-  if (!Array.isArray(s.forms) || !s.forms.length) s.forms = [{ stage: s.stage, diet: s.diet, cell: JSON.parse(JSON.stringify(s.cell)) }];
+  // saves from before generations: each shape the cell once had becomes an ancestor
+  if (!Array.isArray(s.tree) || !s.tree.length) { const now = { stage: s.stage, diet: s.diet, cell: JSON.parse(JSON.stringify(s.cell)) }, old = Array.isArray(s.forms) ? s.forms.filter(f => Array.isArray(f?.cell?.parts)) : []; old[Math.max(0, old.length - 1)] = now; s.tree = old.map((f, i) => ({ gen: i + 1, stage: f.stage, diet: f.diet, cell: f.cell })); }
+  delete s.forms; const kin = freshFamily(); for (const k in kin) if (s[k] == null || Array.isArray(s[k]) !== Array.isArray(kin[k])) s[k] = kin[k]; s.traits = s.traits.filter(p => PARTS[p?.t]);
   if (!Array.isArray(s.cell.parts) || s.cell.parts.some(p => !PARTS[p.t] || !isFinite(p.a)) || !Array.isArray(s.unlocked)) return null;
   return s;
 }
 
 // how harsh the water is
-export const CHALLENGE = {
-  calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4 },
-  normal: { name: 'Normal', bite: .32, dmg: 1.35, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6 },
-  fierce: { name: 'Fierce', bite: .42, dmg: 1.8, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4 },
+export const CHALLENGE = {   // prowl: hunters come for your newborns
+  calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4, prowl: false },
+  normal: { name: 'Normal', bite: .36, dmg: 1.55, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6, prowl: true },
+  fierce: { name: 'Fierce', bite: .46, dmg: 2.05, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4, prowl: true },
 };

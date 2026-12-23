@@ -7,7 +7,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const BEND = `uniform float uBend,uSwim,uPhase,uSpine[6];
   float spine(float x){ if(x>=.2) return uBend*(x-.2)*(x-.2); float t=min((.2-x)/.62,4.999); int i=int(t); float f=t-float(i),a=uSpine[i>0?i-1:0],b=uSpine[i],c=uSpine[i+1],d=uSpine[i<4?i+2:5]; return b+.5*f*(c-a+f*(2.*a-5.*b+4.*c-d+f*(3.*(b-c)+d-a))); }
   vec3 bend(vec3 p){ p.y+=spine(p.x)+uSwim*sin(p.x*1.9+uPhase*.8)*(.3+max(0.,.4-p.x)*.62); return p; }`;
-import { sides } from './data.js';
+import { sides, sizeOf } from './data.js';
 const LIGHT = 'vec3 L=normalize(vec3(-.45,.6,.75));';
 export const waterColor = { value: new THREE.Color('#17998f') };
 
@@ -142,7 +142,7 @@ function makeBody(look) {
 }
 export const eyeAnchor = (look, a) => bodyPoint(look, V(Math.cos(a) * .72, Math.sin(a) * .72, .62).normalize());
 // where a part is attached, in the cell's own space
-export function partAnchor(look, p, side = 1) { const v = rawAnchor(look, p, side); if (p.t !== 'stalk' || !(p.s || p.r)) return v; const o = edge(look, p.a * side).multiplyScalar(.9), t = (p.r || 0) * side, z = p.s || 1, x = (v.x - o.x) * z, y = (v.y - o.y) * z; return V(o.x + x * Math.cos(t) - y * Math.sin(t), o.y + x * Math.sin(t) + y * Math.cos(t), v.z * z); }
+export function partAnchor(look, p, side = 1) { const v = rawAnchor(look, p, side); if (p.t !== 'stalk' || !(p.s || p.r || p.g)) return v; const o = edge(look, p.a * side).multiplyScalar(.9), t = (p.r || 0) * side, z = sizeOf(p), x = (v.x - o.x) * z, y = (v.y - o.y) * z; return V(o.x + x * Math.cos(t) - y * Math.sin(t), o.y + x * Math.sin(t) + y * Math.cos(t), v.z * z); }
 function rawAnchor(look, p, side) { const a = p.a * side; if (p.t === 'eye') return eyeAnchor(look, a); if (p.t === 'stalk') { const e = edge(look, a); return V(e.x * 1.18, e.y * 1.18, .62); } return edge(look, a); }
 
 // one builder per kind of part, all placed by their angle around the outline
@@ -181,7 +181,7 @@ function makeGeometry(look) {
     for (let k = 0; k < 7; k++) { const a = rnd(k) * 6.28, q = .35 + rnd(k + 20) * .28, e = edge(look, a); g.ball(V(e.x * q, e.y * q, -.1 + rnd(k + 9) * .2), .06 + rnd(k + 40) * .06, k % 2 ? lite : dark, [Math.cos(a), Math.sin(a), .03, a], V(1.4, .8, .8), 8); }
   }
   if (own) {
-    const skin = look.c ? { ...look, b: look.c } : look; look.parts.forEach((p, k) => { for (const s of sides(p)) { const a = p.a * s, from = g.p.length, z = p.s || 1; BUILD[p.t]?.(g, skin, a, k); if (z !== 1 || p.r) g.adjust(from, edge(look, a).multiplyScalar(.9), (p.r || 0) * s, z); if (p.t === 'eye' || p.t === 'stalk') eyes.push({ p: partAnchor(look, p, s), s: (p.t === 'eye' ? .26 : .22) * z }); if (p.t === 'jaw' || p.t === 'beak') mouths.push({ a, r: (p.r || 0) * s, z: 1, size: z, beak: p.t === 'beak' }); } });
+    const skin = look.c ? { ...look, b: look.c } : look; look.parts.forEach((p, k) => { for (const s of sides(p)) { const a = p.a * s, from = g.p.length, z = sizeOf(p); BUILD[p.t]?.(g, skin, a, k); if (z !== 1 || p.r) g.adjust(from, edge(look, a).multiplyScalar(.9), (p.r || 0) * s, z); if (p.t === 'eye' || p.t === 'stalk') eyes.push({ p: partAnchor(look, p, s), s: (p.t === 'eye' ? .26 : .22) * z }); if (p.t === 'jaw' || p.t === 'beak') mouths.push({ a, r: (p.r || 0) * s, z: 1, size: z, beak: p.t === 'beak' }); } });
   } else {
     const tails = look.tails || 0, sp = look.spikes || 0, cil = look.cilia || 0, fins = look.fins || 0;
     for (let k = 0; k < tails; k++) BUILD.flagellum(g, look, Math.PI + (tails > 1 ? (k / (tails - 1) - .5) * (tails > 4 ? 2 : .85) : 0), k, tails > 4 ? 1.5 : 1.55, tails > 4 ? .07 : .12);

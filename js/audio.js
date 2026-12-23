@@ -1,4 +1,6 @@
-// All sound is made here as the game runs: a score that follows the place and the danger, underwater ambience, and effects.
+// All sound is made here as the game runs: a score that follows the place, the danger and the fighting, underwater ambience, and effects.
+// How it moves between places: it waits until you have really settled in the new one, starts on whichever of its chords shares most
+// notes with the one now sounding, keeps the same tune, fades the old sounds out under the new ones, and lets the tempo drift across.
 const hz = n => 440 * Math.pow(2, (n - 69) / 12), pick = a => a[Math.floor(Math.random() * a.length)];
 
 // Each theme: home note, scale, chords (as steps of the scale), beats per minute, and how busy and bright it is.
@@ -13,8 +15,11 @@ export const THEMES = {
   shore: { root: 50, scale: MAJOR, chords: [0, 4, 5, 3], bpm: 76, busy: .8, bright: 3000, voice: 'bell' },
 };
 
+const SETTLE = { editor: 0, shore: 0 };   // seconds to stay before the music follows; 1.6 for any other place
+const DRUMS = [1, 0, 0, .6, 0, 0, .75, 0, .9, 0, .4, 0, .75, 0, .5, .35];   // how hard each step of a bar is hit in a fight
+
 export class Sound {
-  constructor() { this.vol = { sfx: .7, music: .5 }; this.want = { theme: 'open', danger: 0, stage: 0, swim: 0, quiet: 0 }; this.danger = 0; this.size = 1; }
+  constructor() { this.vol = { sfx: .7, music: .5 }; this.want = { theme: 'open', danger: 0, fight: 0, stage: 0, swim: 0, quiet: 0 }; this.danger = 0; this.fight = 0; this.size = 1; }
   unlock() {
     if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume().catch(() => {}); return; }
     try { this.build(new (window.AudioContext || window.webkitAudioContext)()); this.timer = setInterval(() => this.tick(), 120); } catch { this.ac = null; }
@@ -26,12 +31,12 @@ export class Sound {
     // a soft, watery echo shared by everything
     const n = Math.floor(a.sampleRate * 2.6), ir = a.createBuffer(2, n, a.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { const k = i / n; l += ((Math.random() * 2 - 1) - l) * (.5 - .42 * k); d[i] = l * Math.pow(1 - k, 2.6); } }
     const rv = a.createConvolver(); rv.buffer = ir; this.wetM = gain(.55, rv); this.wetF = gain(.22, rv); const back = gain(.7, this.mu); rv.connect(back); this.fx.connect(this.wetF);
-    this.tone_ = a.createBiquadFilter(); this.tone_.type = 'lowpass'; this.tone_.frequency.value = 1500; this.tone_.Q.value = .4; this.tone_.connect(this.duck); this.duck.connect(this.wetM);
+    this.duck.connect(this.wetM); this.theme = this.want.theme; this.bus = this.newBus(1); this.bpm = (THEMES[this.theme] || THEMES.open).bpm;
     // noise used for water, swishes and shakers
     const nb = this.noise = a.createBuffer(1, a.sampleRate * 3, a.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     const bed = (type, f, q, v) => { const s = a.createBufferSource(), b = a.createBiquadFilter(); s.buffer = nb; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; const g = gain(v, this.fx); s.connect(b).connect(g); s.start(); return { g, b }; };
     this.sea = bed('lowpass', 210, .5, .16); this.rush = bed('bandpass', 420, .8, 0);
-    this.step = 0; this.next = a.currentTime + .15; this.bubbleT = a.currentTime + 2; this.phrase(); this.set(this.vol);
+    this.step = 0; this.age = 1e3; this.next = a.currentTime + .15; this.bubbleT = a.currentTime + 2; this.phrase(); this.set(this.vol);
   }
   get on() { return this.ac && (this.offline || this.ac.state === 'running'); }
   set(v) { this.vol = v; if (this.ac) { this.fx.gain.value = v.sfx * .55; this.mu.gain.value = v.music * .75; } }
@@ -39,6 +44,19 @@ export class Sound {
   mood(m) { Object.assign(this.want, m); }
 
   /* ---------- the score ---------- */
+  // everything a place plays goes through its own channel, so that one place can fade under the next
+  newBus(level) {
+    const a = this.ac, g = a.createGain(), f = a.createBiquadFilter(); g.gain.value = level; f.type = 'lowpass'; f.frequency.value = (THEMES[this.theme] || THEMES.open).bright; f.Q.value = .4; f.connect(g).connect(this.duck); return { g, f };
+  }
+  // the notes of a chord, with the octave ignored
+  notes(T, root) { return [0, 2, 4, 6].map(d => this.note(T, root + d) % 12); }
+  move(theme, t, bar) {
+    const from = THEMES[this.theme] || THEMES.open, T = THEMES[theme] || THEMES.open, now = this.notes(from, from.chords[Math.floor(this.step / 32) % 4]), old = this.bus;
+    const shared = T.chords.map(c => this.notes(T, c).filter(n => now.includes(n)).length), at = shared.indexOf(Math.max(...shared));
+    this.tune = this.tune.map(p => p.map(n => n !== null && Math.random() < T.busy / from.busy ? n : null));
+    this.theme = theme; this.step = at * 32; this.age = 0; this.bus = this.newBus(0); this.bus.g.gain.setValueAtTime(.35, t); this.bus.g.gain.linearRampToValueAtTime(1, t + bar * .6);
+    old.g.gain.setValueAtTime(1, t + bar * .25); old.g.gain.linearRampToValueAtTime(0, t + bar * 1.5); const end = this.ac.createConstantSource(); end.onended = () => { old.g.disconnect(); old.f.disconnect(); }; end.start(t); end.stop(t + bar * 1.5 + .2);
+  }
   phrase() { // a short tune that repeats with small changes, so it sounds composed and not random
     const T = THEMES[this.want.theme] || THEMES.open, make = () => { let p = pick([0, 2, 4]); return Array.from({ length: 16 }, (_, i) => { p = Math.max(-2, Math.min(9, p + pick([-2, -1, -1, 1, 1, 2, 3, -3]))); return Math.random() < T.busy * (i % 4 === 0 ? 1.3 : i % 2 ? .45 : .9) ? p : null; }); };
     const A = make(), B = make(), C = A.map(n => n !== null && Math.random() < .25 ? n + pick([-1, 1]) : n); this.tune = [A, B, C, B.map((n, i) => i > 11 ? null : n)];
@@ -46,32 +64,43 @@ export class Sound {
   note(T, deg) { const L = T.scale.length, o = Math.floor(deg / L); return T.root + T.scale[deg - o * L] + o * 12; }
   tick() {
     if (!this.on || document.hidden) return; const t = this.ac.currentTime; if (this.next < t - .3) this.next = t + .05;
-    const w = this.want, q = w.quiet ? .4 : 1; this.danger += (w.danger - this.danger) * (w.danger > this.danger ? .2 : .025); this.duck.gain.setTargetAtTime(q, t, .4);
+    const w = this.want, q = w.quiet ? .4 : 1; this.duck.gain.setTargetAtTime(q, t, .4);
     this.rush.g.gain.setTargetAtTime(w.quiet ? 0 : w.swim * .13, t, .12); this.rush.b.frequency.setTargetAtTime(260 + w.swim * 420, t, .15); this.sea.b.frequency.setTargetAtTime(w.theme === 'deep' ? 120 : w.theme === 'shore' ? 700 : 230, t, 1.5);
     while (this.next < t + .4) this.beat(); if (t > this.bubbleT) { this.bubbleT = t + 2 + Math.random() * 6; if (!w.quiet) this.bubbles(); }
   }
   beat() {
-    const s = this.step % 16, bar = Math.floor(this.step / 16); if (s === 0) { if (this.theme !== this.want.theme) { this.theme = this.want.theme; this.phrase(); this.step = 0; } else if (bar % 16 === 0 && bar) this.phrase(); }
-    const T = THEMES[this.theme] || THEMES.open, w = this.want, D = this.danger, t = this.next, len = 60 / (T.bpm * (1 + D * .16)) / 4, b = Math.floor(this.step / 16), root = T.chords[Math.floor(b / 2) % 4], M = this.tone_;
-    this.tone_.frequency.setTargetAtTime(T.bright * (1 + D * .6), t, 1); const sing = b % 8 !== 7;
-    if (s === 0 && b % 2 === 0) { const L = len * 32; [0, 2, 4, 6].forEach((d, i) => this.pad(hz(this.note(T, root + d) + (i ? 0 : 0)), L, t + i * .12, .055 - i * .006)); }
-    if (s === 0 || s === 10) this.voice('bass', hz(this.note(T, root) - 12), t, s ? .16 : .26, len * 7);
-    const n = this.tune[b % 4][s]; if (n !== null && sing && D < .75) this.voice(T.voice, hz(this.note(T, root + n) + 12), t + Math.random() * .012, .13 * (s % 4 ? .75 : 1) * (1 - D * .7), 0, (n % 3 - 1) * .3);
-    if (w.stage >= 1 && s % 4 === 2) this.voice('wood', hz(this.note(T, root + [0, 4, 2, 4][s >> 2])), t, .05, 0, s < 8 ? -.45 : .45);
-    if (w.stage >= 2 && s % 2 === 0 && T.busy > .3) this.hiss(t, s % 8 === 4 ? .035 : .014, 5200, .05);
+    const w = this.want, t = this.next, s = this.step % 16; if (w.theme !== this.heading) { this.heading = w.theme; this.since = t; }
+    // places need a moment, so that swimming along a border does not flip the music back and forth; other screens change at once
+    if (s % 8 === 0) { if (this.theme !== w.theme && t - this.since >= (SETTLE[w.theme] ?? 1.6)) return this.move(w.theme, t, 240 / this.bpm), this.beat(); if (s === 0 && ((this.step % 256 === 0 && this.step && this.age > 128) || this.age === 128)) this.phrase(); }
+    const T = THEMES[this.theme] || THEMES.open, len = 15 / this.bpm, ease = (now, to, up, down) => now + (to - now) * (1 - Math.exp(-len / (to > now ? up : down)));
+    const D = this.danger = ease(this.danger, w.danger, .7, 4.5), F = this.fight = ease(this.fight, w.fight, .9, 5), heat = Math.max(D, F); this.bpm += (T.bpm * (1 + D * .08 + F * .16) - this.bpm) * .05;
+    const b = Math.floor(this.step / 16), root = T.chords[Math.floor(b / 2) % 4], bus = this.bus, enter = (from, over) => Math.max(0, Math.min(1, (this.age - from) / over)), tuneIn = enter(8, 32), beatIn = enter(24, 40);
+    bus.f.frequency.setTargetAtTime(T.bright * (1 + heat * .7), t, 1); const sing = b % 8 !== 7;
+    if (s === 0 && b % 2 === 0) { const L = len * 32; [0, 2, 4, 6].forEach((d, i) => this.pad(hz(this.note(T, root + d)), L, t + i * .12, .055 - i * .006, this.age ? .35 : .1)); }
+    if (s === 0 || s === 10) this.voice('bass', hz(this.note(T, root) - 12), t, (s ? .16 : .26) * (1 - F * .5), len * 7);
+    const n = this.tune[b % 4][s], loud = tuneIn * (1 - Math.min(.92, heat * .95)); if (n !== null && sing && loud > .04) this.voice(T.voice, hz(this.note(T, root + n) + 12), t + Math.random() * .012, .13 * (s % 4 ? .75 : 1) * loud, 0, (n % 3 - 1) * .3);
+    if (w.stage >= 1 && s % 4 === 2 && beatIn) this.voice('wood', hz(this.note(T, root + [0, 4, 2, 4][s >> 2])), t, .05 * beatIn, 0, s < 8 ? -.45 : .45);
+    if (w.stage >= 2 && s % 2 === 0 && T.busy > .3 && beatIn) this.hiss(t, (s % 8 === 4 ? .035 : .014) * beatIn, 5200, .05, bus.g);
     if ((w.stage >= 3 || this.theme === 'shore') && b % 4 >= 2 && s % 8 === 0) this.pad(hz(this.note(T, root + (s ? 4 : 7)) + 12), len * 9, t, .028);
-    // danger brings a heartbeat and a nervous pulse
-    if (D > .12) { if (s % 8 === 0 || s % 8 === 3) this.drum(t, .5 * D * (s % 8 ? .6 : 1)); if (D > .4 && s % 2 === 0) this.voice('tense', hz(this.note(T, root + (s % 8 === 6 ? 1 : 0))), t, .06 * D, len * 1.6); }
-    this.next += len; this.step++;
+    // danger: a heartbeat, then a nervous pulse
+    const near = Math.max(0, D - .08) * (1 - F * .7), pulse = Math.max(0, D - .3) / .7 * (1 - F * .6); if (near > .02 && (s % 8 === 0 || s % 8 === 3)) this.drum(t, .5 * near * (s % 8 ? .6 : 1)); if (pulse > .04 && s % 2 === 0) this.voice('tense', hz(this.note(T, root + (s % 8 === 6 ? 1 : 0))), t, .05 * pulse, len * 1.6);
+    // a fight: drums, a driving bass and short chords, each growing in as it heats up
+    if (F > .04) {
+      const hit = DRUMS[s]; if (hit) this.drum(t, .5 * F * hit); if (s % 2 === 0) this.voice('bass', hz(this.note(T, root) - (s % 8 === 6 ? 0 : 12)), t, .17 * F, len * 1.8); if (F > .3 && s % 4 === 2) this.hiss(t, .05 * (F - .3), 3800, .07);
+      if (F > .35 && (s === 4 || s === 12 || (s === 14 && b % 2))) for (const d of [0, 2, 4]) this.voice('tense', hz(this.note(T, root + d) + 12), t, .03 * (F - .35) / .65, len * 1.4);
+    }
+    // and a sigh of relief once it is over
+    if (F > .6) this.fought = true; else if (this.fought && w.fight < .1 && F < .3 && s === 0) { this.fought = false; [0, 2, 4, 7, 9].forEach((d, i) => this.voice('bell', hz(this.note(T, root + d) + 12), t + i * len * 2, .075, 0, i * .2 - .4)); }
+    this.next += len; this.step++; this.age++;
   }
   env(vol, t, attack, len, to, pan) { const a = this.ac, g = a.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + len); if (pan && a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(to); } else g.connect(to); return g; }
   osc(type, f, t, len, to, detune = 0) { const o = this.ac.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune; o.connect(to); o.start(t); o.stop(t + len + .05); return o; }
-  pad(f, len, t, vol) { const g = this.env(vol, t, len * .35, len * 1.15, this.tone_); this.osc('sawtooth', f, t, len * 1.15, g, -7); this.osc('triangle', f, t, len * 1.15, g, 6); }
+  pad(f, len, t, vol, rise = .35) { const g = this.env(vol, t, len * rise, len * 1.15, this.bus.f); this.osc('sawtooth', f, t, len * 1.15, g, -7); this.osc('triangle', f, t, len * 1.15, g, 6); }
   voice(kind, f, t, vol, len, pan) {
-    const M = kind === 'bass' ? this.duck : this.tone_;
-    if (kind === 'bell') { const g = this.env(vol, t, .006, 1.9, this.duck, pan), h = this.env(vol * .3, t, .004, .7, this.duck, pan); this.osc('sine', f, t, 1.9, g); this.osc('sine', f * 2.76, t, .7, h); }
-    else if (kind === 'wood') { const g = this.env(vol * 1.25, t, .004, .5, this.duck, pan), h = this.env(vol * .4, t, .002, .09, this.duck, pan); this.osc('sine', f, t, .5, g); this.osc('sine', f * 3.93, t, .1, h); }
-    else if (kind === 'glass') { const g = this.env(vol * .9, t, .03, 2.6, this.duck, pan); this.osc('sine', f, t, 2.6, g); this.osc('sine', f, t, 2.6, g, 9); }
+    const out = this.bus.g, M = kind === 'bass' ? out : this.bus.f;
+    if (kind === 'bell') { const g = this.env(vol, t, .006, 1.9, out, pan), h = this.env(vol * .3, t, .004, .7, out, pan); this.osc('sine', f, t, 1.9, g); this.osc('sine', f * 2.76, t, .7, h); }
+    else if (kind === 'wood') { const g = this.env(vol * 1.25, t, .004, .5, out, pan), h = this.env(vol * .4, t, .002, .09, out, pan); this.osc('sine', f, t, .5, g); this.osc('sine', f * 3.93, t, .1, h); }
+    else if (kind === 'glass') { const g = this.env(vol * .9, t, .03, 2.6, out, pan); this.osc('sine', f, t, 2.6, g); this.osc('sine', f, t, 2.6, g, 9); }
     else if (kind === 'bass') { const g = this.env(vol, t, .02, len, M); this.osc('sine', f, t, len, g); this.osc('triangle', f, t, len, this.env(vol * .3, t, .02, len * .6, M)); }
     else { const g = this.env(vol, t, .01, len, M); this.osc('sawtooth', f, t, len, g); }
   }

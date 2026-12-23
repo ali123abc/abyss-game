@@ -1,0 +1,45 @@
+// Quick checks on the game's lists of species, parts and places. They catch typing slips without opening a browser.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as D from '../../js/data.js';
+
+const finite = (o, at = '') => { for (const [k, v] of Object.entries(o)) if (typeof v === 'number') assert.ok(Number.isFinite(v), `${at}${k} is ${v}`); };
+const MOUTHS = Object.keys(D.PARTS).filter(k => D.PARTS[k].group === 'Mouths');
+
+test('every growth stage has a size, a goal, a name, colours and room for parts', () => {
+  const n = D.STAGE_R.length; for (const k of ['STAGE_NEED', 'STAGE_NAME', 'WATER', 'SLOTS']) assert.equal(D[k].length, n, k); assert.equal(D.HOME.size.length, D.HOME.mates.length); assert.equal(D.HOME.cost.length, D.HOME.size.length - 1);
+  for (let i = 1; i < n; i++) assert.ok(D.STAGE_R[i] > D.STAGE_R[i - 1], 'each stage is bigger than the last');
+});
+
+for (const [key, s] of Object.entries(D.SPECIES)) test(`species: ${s.name || key}`, () => {
+  assert.ok(s.name && s.note, 'has a name and a note'); for (const k of ['r', 'speed', 'tough', 'w']) assert.ok(s[k] > 0, k); assert.ok(['plant', 'meat'].includes(s.diet)); assert.match(s.look.a, /^#[0-9a-f]{6}$/i); assert.match(s.look.b, /^#[0-9a-f]{6}$/i);
+  for (const z of Object.keys(s.home || {})) assert.ok(D.ZONES[z], `lives in an unknown zone, ${z}`); for (const a of D.armourOf(s.look)) finite(a, 'armour ');
+});
+
+for (const [key, p] of Object.entries(D.PARTS)) test(`part: ${p.name || key}`, () => {
+  assert.ok(p.name && p.text && p.group, 'has a name, a description and a group'); assert.ok(p.cost > 0 && Number.isFinite(p.at)); if (p.from) assert.ok(D.SPECIES[p.from], `is dropped by an unknown species, ${p.from}`); else assert.ok(D.START_PARTS.includes(key), 'can never be found: no species drops it and you do not start with it');
+  const cell = D.startCell('plant'); cell.parts.push({ t: key, a: p.at }); finite(D.cellStats(cell));
+});
+
+test('no two parts are dropped by the same species', () => { const from = Object.values(D.PARTS).map(p => p.from).filter(Boolean); assert.equal(new Set(from).size, from.length); });
+
+for (const [key, r] of Object.entries(D.RIVALS)) test(`rival colony: ${r.name || key}`, () => {
+  for (const p of r.cell.parts) assert.ok(D.PARTS[p.t], `uses an unknown part, ${p.t}`); assert.ok(r.cell.parts.slice(0, 5).some(p => MOUTHS.includes(p.t)), 'can eat'); finite(D.cellStats(r.cell)); assert.notEqual(D.zoneAt(...r.at), 'open', 'is away from your own reef');
+});
+
+test('both starting cells can eat what they should', () => { const p = D.cellStats(D.startCell('plant')), m = D.cellStats(D.startCell('meat')); assert.ok(p.plant && !p.meat); assert.ok(m.meat && !m.plant && m.power > 0); });
+
+test('parts do what they say', () => {
+  const plain = D.cellStats(D.startCell('meat')), plus = (t, a) => { const c = D.startCell('meat'); c.parts.push({ t, a }); return D.cellStats(c); };
+  assert.ok(plus('flagellum', 2.75).speed > plain.speed); assert.ok(plus('cilia', 1.6).turn > plain.turn); assert.ok(plus('plate', 2.2).tough > plain.tough); assert.ok(plus('eye', .9).view > plain.view); assert.ok(plus('jet', Math.PI).dashCost < plain.dashCost);
+});
+
+test('all five zones can be reached', () => { const found = new Set(); for (let x = -150; x <= 150; x += 10) for (let y = -150; y <= 150; y += 10) found.add(D.zoneAt(x, y)); assert.deepEqual([...found].sort(), Object.keys(D.ZONES).sort()); });
+
+test('challenge levels get harder in order', () => { const { calm, normal, fierce } = D.CHALLENGE; assert.ok(calm.dmg < normal.dmg && normal.dmg < fierce.dmg); assert.ok(calm.hunger < normal.hunger && normal.hunger < fierce.hunger); });
+
+test('old saves are brought up to date, and broken ones are refused', () => {
+  const s = D.upgradeSave({ diet: 'meat', stage: 4, growth: 20, dna: 120, muts: ['spikes', 'tail', 'omni', 'store'], seen: ['mote'] });
+  assert.equal(s.dna, 155); assert.ok(s.cell.parts.some(p => p.t === 'spike')); assert.deepEqual(Object.keys(s.rivals).sort(), Object.keys(D.RIVALS).sort()); assert.ok(s.home.level >= 1);
+  for (const bad of [null, {}, { stage: 9, diet: 'meat', seen: [] }, { stage: 1, diet: 'rocks', seen: [] }, { ...s, cell: { parts: [{ t: 'wings', a: 0 }] } }]) assert.equal(D.upgradeSave(bad), null);
+});
