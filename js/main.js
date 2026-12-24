@@ -197,7 +197,7 @@ function bump(s) { const e = $(s); e.classList.remove('bump'); void e.offsetWidt
 const KEYS = touch ? { map: 'Tap the small map', mate: 'tap Call mate', reef: 'Tap Expand reef' } : { map: 'Press M', mate: 'press F', reef: 'Press G' };
 let next = null, nextAt = 0;
 function showGoal(force) {
-  if (!force && Math.abs(game.time - nextAt) < .3) return; nextAt = game.time; next = settings.goals ? nextGoal(game, KEYS) : null; const e = $('#goal'); e.hidden = !next; if (!next) return;
+  if (!force && Math.abs(game.time - nextAt) < .3) return; nextAt = game.time; next = settings.goals ? nextGoal(game, KEYS, next?.at) : null; const e = $('#goal'); e.hidden = !next; if (!next) return;
   const was = e.dataset.say, text = [next.say, next.how, next.rest || ''], id = text.join('|'); if (e.dataset.id === id) return; e.dataset.id = id; e.dataset.say = next.say;
   e.replaceChildren(...['strong', 'span', 'small'].flatMap((t, i) => text[i] ? [Object.assign(document.createElement(t), { textContent: text[i] })] : [])); if (was && was !== next.say) bump('#goal');
 }

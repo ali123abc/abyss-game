@@ -10,33 +10,40 @@ const PACE = [0, 0, 1, 2, GROUND.finish];
 export function suggest(game) {
   const R = game.run, home = R.home.at || [0, 0], cost = id => {
     const q = R.grounds[id], D = GROUNDS[id], far = Math.hypot(D.at[0] - home[0], D.at[1] - home[1]), owner = R.rivals[q.owner];
-    return far + (q.state === 'rival' ? owner.mood <= HOSTILE ? 40 : 80 : q.state === 'free' ? -40 : 0) + (game.worth(id, null) < 1 ? 40 : 0);   // a champion is harder, and beating one turns a colony that was not hostile against you
+    return far + (q.state === 'rival' ? owner.mood <= HOSTILE ? 70 : 110 : q.state === 'free' ? -40 : 0) + (game.worth(id, null) < 1 ? 40 : 0);   // a champion is harder, and beating one turns a colony that was not hostile against you
   };
   return Object.keys(GROUNDS).filter(id => fresh(game, id)).sort((x, y) => cost(x) - cost(y))[0] || null;
 }
 
 const fresh = (game, id) => !!GROUNDS[id] && !game.held(id) && !game.shared(id);
-function claim(game, keys) {
-  const R = game.run, have = game.reach(), open = id => fresh(game, id), say = have ? 'Claim another feeding ground' : 'Claim a feeding ground', here = open(game.ground) && game.ground;
+// the ground you are at. A fight often takes you outside it, so once you are there (was) it counts until you have clearly swum away, and the line does not keep changing
+function beside(game, was) {
+  if (fresh(game, game.ground)) return game.ground; const P = game.player; if (!P) return null;
+  return Object.keys(GROUNDS).find(id => { const p = game.reefPos(id); return Math.hypot(p.x - P.x, p.y - P.y) < game.reefR(id) * (id === was ? 3.2 : 1.2) && fresh(game, id); }) || null;
+}
+function claim(game, keys, here) {
+  const R = game.run, have = game.reach(), open = id => fresh(game, id), say = have ? 'Claim another feeding ground' : 'Claim a feeding ground';
   if (here) {
-    const q = R.grounds[here], D = GROUNDS[here], who = RIVALS[q.owner]?.name; if (q.state === 'free') return { say, how: 'Stay here while your coral takes root.' };
+    const q = R.grounds[here], D = GROUNDS[here], who = RIVALS[q.owner]?.name; if (q.state === 'free') return { say, how: 'Stay inside it while your coral takes root.' };
     if (q.state === 'wild') return { say: `Beat ${D.title}`, how: D.tip }; return { say: `Beat the ${who} champion`, how: R.rivals[q.owner].mood <= HOSTILE ? 'Let it wear itself out, then strike.' : `Or give gifts at the ${who} reef until they are your ally and share this ground.` };
   }
   if (R.mark && !open(R.mark)) return { say, how: `${keys.map} to choose one.` };   // you asked the arrow to point somewhere else
   const to = R.mark || suggest(game); if (!to) return { say, how: `${keys.map} to choose one.` };
-  return { say, how: `Follow the blue arrow to ${R.grounds[to].met ? GROUNDS[to].name : 'one that is not far'}.`, to };
+  return { say, how: `Follow the blue arrow to ${R.grounds[to].met ? GROUNDS[to].name : 'find one'}.`, to };
 }
 
 /** What comes next: say = the goal, how = what to do for it, rest = what the ending still needs, to = a place to point at. Nothing once you have reached the shore.
+ *  at = the feeding ground you are busy with: pass it back in as `was` the next time.
  *  keys = how to open the map, call a mate and use the reef, in words that fit keyboard or touch. */
-export function nextGoal(game, keys) {
+export function nextGoal(game, keys, was) {
   const R = game.run, H = R.home, n = Object.keys(SITES).length; if (R.won) return null;
   if (game.homeless) return game.rooting ? { say: 'Stay by the reef', how: 'Your coral is taking root.' } : { say: 'Survive and find a home', how: `${R.found?.length || 0} of ${n} places found` };
   if (R.called) return { say: 'Swim to the shore', how: 'Follow the gold arrow.' };
   const have = game.reach(), rest = R.heard ? `To reach the shore: ${Math.min(have, GROUND.finish)} of ${many(GROUND.finish, 'feeding ground')}, ${Math.min(R.sea.lived, SEA.finish)} of ${many(SEA.finish, 'sea change')}` : '';
-  if (game.raid) return { say: game.raid.at === 'home' ? 'Defend your reef' : `Defend ${GROUNDS[game.raid.at].name}`, how: game.raid.here ? 'Beat the raiders.' : game.raid.at === 'home' ? 'Raiders are on their way.' : 'Follow the red arrow.', rest };
+  const here = beside(game, was);
+  if (game.raid) return { at: here, say: game.raid.at === 'home' ? 'Defend your reef' : `Defend ${GROUNDS[game.raid.at].name}`, how: game.raid.here ? 'Beat the raiders.' : game.raid.at === 'home' ? 'Raiders are on their way.' : 'Follow the red arrow.', rest };
   if (R.ready) return { say: `Become ${a(STAGE_NAME[game.stage + 1])}`, how: `Swim up to a mate and ${keys.mate} to have young.`, rest };
-  if (R.heard && have < GROUND.finish && fresh(game, game.ground)) return { ...claim(game, keys), rest };   // you are at one already
+  if (R.heard && have < GROUND.finish && here) return { ...claim(game, keys, here), at: here, rest };   // you are at one already
   // each growth stage needs a larger reef
   const need = game.stage + 2, cost = HOME.cost[H.level - 1], small = game.stage < 4 && H.level < need;
   if (small && (game.full || R.dna >= cost)) return { say: `Expand your reef to level ${H.level + 1}`, how: R.dna < cost ? `It costs ${cost} DNA. Eat to earn more.` : game.atHome ? `You have enough DNA. ${keys.reef}.` : `You have enough DNA. Swim home and ${keys.reef[0].toLowerCase()}${keys.reef.slice(1)}.`, rest };

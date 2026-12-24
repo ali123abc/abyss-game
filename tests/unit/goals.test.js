@@ -34,6 +34,10 @@ test('the arrow goes to a ground you do not hold, and your own mark comes first'
 
 test('beside a guardian it says how to win', () => { assert.deepEqual([next({ ...far, ground: 'shelf' }).say, next({ ...far, ground: 'meadow' }).say], ['Beat Old Ramhorn', 'Beat the Sunspear champion']); assert.match(next({ ...far, ground: 'meadow' }).how, /gifts/); });
 
+test('stepping just outside a ground during a fight does not change the line', () => {
+  const g = away => Object.assign(at(far), { player: { x: 0, y: 0 }, reefR: () => 10, reefPos: id => ({ x: id === 'shelf' ? away : 900, y: 0 }) }); const there = nextGoal(g(5), KEYS); assert.equal(there.say, 'Beat Old Ramhorn'); assert.equal(there.at, 'shelf'); assert.equal(nextGoal(g(25), KEYS, there.at).say, there.say); assert.equal(nextGoal(g(25), KEYS).say, 'Claim a feeding ground'); assert.equal(nextGoal(g(40), KEYS, there.at).say, 'Claim a feeding ground');
+});
+
 test('the journey ticks off what is done', () => {
   const done = q => journey(at(q)).map(s => s.done); assert.deepEqual(done({ homeless: true }), [false, false, false, false, false, false]); assert.deepEqual(done({ ...far, full: true, yours: ['shelf', 'fall', 'tangle'], lived: 1 }), [true, true, true, true, false, false]);
   assert.deepEqual(done({ ...far, called: true }), [true, true, true, true, true, false]); assert.ok(done({ ...far, called: true, won: true }).every(Boolean));
