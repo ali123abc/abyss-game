@@ -132,7 +132,7 @@ select{font:600 16px Nunito,sans-serif;color:var(--ink);background:#04303a;borde
 
 /* the search for a home */
 #goal:not([hidden])~#toast{top:112px}#site:not([hidden])~#hint{bottom:190px}#goal{position:absolute;top:80px;left:50%;transform:translateX(-50%);font-weight:700;font-size:15px;text-align:center;text-shadow:0 1px 3px #04222b,0 0 8px #04222b;width:max-content;max-width:52vw}
-#map .reef.place path{fill:var(--c);stroke:#04222b;stroke-width:1.5}
+#map .reef.site path{fill:var(--c);stroke:#04222b;stroke-width:1.5}
 #site{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel);border-radius:20px;padding:12px 22px;display:grid;gap:3px;width:max-content;max-width:min(440px,46vw);font-size:16px;line-height:1.3}#site[hidden],#goal[hidden]{display:none}#site strong{font-size:20px}#site em{font-style:normal;color:#ffc9ba}
 #site span{padding-left:22px;position:relative}#site span::before{position:absolute;left:2px;font-weight:700}#site .good::before{content:'+';color:var(--algae)}#site .bad::before{content:'\2212';color:var(--coral)}
 .gene.eye{font-size:24px;width:40px;height:40px;padding:0;display:grid;place-items:center;background:radial-gradient(circle,#04222b 58%,transparent 60%),conic-gradient(var(--sun) calc(var(--v,0)*360deg),#04222bc0 0)}.gene.eye.danger{background:#d8283f}.gene.veil{background:#8ff0ff;color:#04303a}

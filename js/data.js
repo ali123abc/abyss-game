@@ -71,9 +71,9 @@ export const SPECIES = {
    Zones are laid out like a compass around the start: up is the shallows, down is the deep. */
 export const HOME = { size: [9, 12.5, 16.5, 21, 26], mates: [2, 3, 5, 7, 9], cost: [40, 110, 220, 360] }; // territory radius in body lengths, mates it can support, DNA to reach the next level
 // A new game starts with no home: home.level is 0 until you claim one of the four places in SITES.
-// at = where you hatch, meals and lost = how many meals, and seconds without finding a place, before a faint light shows the way to one, strength = how much of the first growth bar you need before you can settle,
+// at = where you hatch, meals and lost = how many meals, and seconds without finding a place, before a faint light shows the way to one, strength = how much of the first growth bar you need before you can settle, compare = how many places you must have seen first, unless you are still searching after `late` seconds,
 // hold = seconds beside the reef for your coral to take root, slip = seconds for that to fade if you leave, around = how far a place changes the water round it, dna = reward for finding one, mates = how many cells then join you, cells = how many wild cells live around you before that (16 is usual)
-export const START = { at: [0, 0], meals: 6, lost: 80, strength: .8, hold: 24, slip: 45, around: 24, dna: 5, mates: 2, cells: 12 };
+export const START = { at: [0, 0], meals: 6, lost: 75, compare: 2, late: 600, strength: .8, hold: 24, slip: 45, around: 24, dna: 5, mates: 2, cells: 12 };
 // The four places that could be your first home, in body lengths on the big map. good and bad are shown when you find one.
 // While you live there: food = mates it feeds more or fewer than usual, visit and raid = how often hostile visitors and raids come (1 is usual), grow = how fast your young grow up
 // Around it: water = changes to the open water (see ZONES), roam = how often giant hunters pass before you have a home, rival and rivals = what else wants the place. old = the greys of the empty reef

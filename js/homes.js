@@ -18,17 +18,18 @@ export const homes = {
 
   /* ---------- the search ---------- */
   get strong() { const R = this.run; return this.stage > 0 || R.growth >= STAGE_NEED[0] * START.strength; },   // big enough to hold a place of its own
-  canSettle() { return this.homeless && !!this.prospect && !this.rooting && !!this.player && this.strong; },
-  settle() { if (!this.homeless || !this.prospect || this.rooting) return false; if (!this.strong) { this.emit('tooweak'); return false; } this.rooting = true; this.claim = .01; this.rival_ = false; this.emit('rooting', this.prospect); return true; },
+  get travelled() { const R = this.run; return (R.found?.length || 0) >= START.compare || R.time > START.late; },   // has seen enough places to choose between them
+  canSettle() { return this.homeless && !!this.prospect && !this.rooting && !!this.player && this.strong && this.travelled; },
+  settle() { if (!this.homeless || !this.prospect || this.rooting) return false; if (!this.travelled || !this.strong) { this.emit(this.strong ? 'toosoon' : 'tooweak'); return false; } this.rooting = true; this.claim = .01; this.rival_ = false; this.emit('rooting', this.prospect); return true; },
   // where the arrow points: the light, or a place you have found once you are strong enough to settle
-  guide() { const R = this.run; if (!this.homeless) return null; return R.lit && SITES[R.lit] ? R.lit : this.strong && R.found?.length ? this.nearestSite(R.found) : null; },
+  guide() { const R = this.run; if (!this.homeless) return null; return R.lit && SITES[R.lit] ? R.lit : this.strong && this.travelled && R.found?.length ? this.nearestSite(R.found) : null; },
   journey(dt) {
     const R = this.run, W = this.world, P = this.player, S = STAGE_R[this.stage], id = this.nearestSite(); R.found = R.found || []; this.atHome = false;
     if (R.home.site !== id) { R.home.site = id; R.home.at = [...SITES[id].at]; this.claim = 0; this.rooting = false; W.setOldReef(0, SITES[id].old); }
     const h = this.homePos(), r = HOME.size[0] * S, seen = this.sees(h, r), was = this.claim, near = P ? hyp(P.x - h.x, P.y - h.y) : 1e9;
     if (P && near < r * 1.9 && !R.found.includes(id)) { R.found.push(id); R.search = 0; if (R.lit === id) R.lit = false; R.dna += START.dna; W.addRing(h.x, h.y, r, '#ffe9b0', 1.2); this.emit('foundsite', id); }
     // after a long search without finding anything new, a faint light shows the way to the nearest place you have not seen
-    if (P) { R.search = (R.search || 0) + dt; const left = Object.keys(SITES).filter(k => !R.found.includes(k)); if (!R.lit && left.length && !this.rooting && R.eaten >= START.meals && R.search > (R.found.length ? START.lost * 2 : START.lost)) { R.lit = this.nearestSite(left); this.emit('light'); } }
+    if (P) { R.search = (R.search || 0) + dt; const left = Object.keys(SITES).filter(k => !R.found.includes(k)); if (!R.lit && left.length && !this.rooting && R.eaten >= START.meals && R.search > (this.travelled ? START.lost * 2 : START.lost)) { R.lit = this.nearestSite(left); this.emit('light'); } }
     const close = near < r; this.prospect = close ? id : null;
     if (this.rooting) {
       this.claim = clamp(was + (close ? dt / START.hold : -dt / START.slip), 0, 1); const step = k => Math.floor(k * 5) / 5; if (step(this.claim) !== step(was)) { W.setOldReef(step(this.claim), SITES[id].old); if (this.claim > was) { W.addRing(h.x, h.y, r, '#ffe9b0', 1); this.emit('waking'); } }

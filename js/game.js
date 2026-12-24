@@ -84,7 +84,7 @@ export class Game {
     let t = Math.random() * opts.reduce((a, o) => a + o[1], 0), key = opts[0]?.[0]; for (const o of opts) { t -= o[1]; if (t <= 0) { key = o[0]; break; } }
     if (!key) return; const s = SPECIES[key]; if (this.solid.length) Object.assign(p, openSpot(p.x, p.y, s.r * 1.2, this.coralFor(s)));
     if (first && this.player && hyp(p.x - this.player.x, p.y - this.player.y) < S * 6 + s.r * 2) return;
-    const n = s.school && s.r < S * 1.6 ? 2 + Math.floor(rand(0, 2)) : 1, dir = rand(0, 6.28);
+    const n = s.school && s.r < S * 1.6 && !(this.homeless && s.power) ? 2 + Math.floor(rand(0, 2)) : 1, dir = rand(0, 6.28);
     for (let i = 0; i < n; i++) { const c = this.addCell(key, p.x + rand(-2, 2) * s.r * (n > 1), p.y + rand(-2, 2) * s.r * (n > 1)); c.ai.dir = dir; }
   }
 
