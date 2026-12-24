@@ -37,7 +37,7 @@ test('a reef that grows round what you built, and shrinks again, loses nothing',
 });
 test('what you build adds up, and three of a kind give a speciality', () => {
   const S = newShape(), add = (...l) => { S.items = l.map(t => ({ t, x: 0, y: 0, a: 0 })); return totals(S); }; let T = add(); assert.deepEqual([T.algae, T.prey, T.room, T.grow, T.visit, T.raid, T.use], [0, 0, 0, 1, 1, 1, null]);
-  T = add('garden', 'garden'); assert.equal(T.algae, 2); assert.ok(T.visit > 1.5); assert.equal(T.use, null); T = add('garden', 'garden', 'net'); assert.deepEqual([T.use, T.algae, T.prey], ['feed', 3, 1]); T = add('nest', 'nest', 'spring'); assert.deepEqual([T.use, T.room, T.grow, T.hatch], ['raise', 2, 2, 1.5]); T = add('thorns', 'anemone', 'lantern'); assert.deepEqual([T.use, T.eats, T.hurt, T.guards], ['guard', 1, 1.5, 2]); assert.ok(T.visit < 1 && T.raid > 1); assert.equal(add('star', 'star', 'star').use, null);
+  const one = add('garden').visit; T = add('garden', 'garden'); assert.equal(T.algae, 2); assert.ok(one > 1 && T.visit > one, 'each garden draws more hunters'); assert.equal(T.use, null); T = add('garden', 'garden', 'net'); assert.deepEqual([T.use, T.algae, T.prey], ['feed', 3, 1]); T = add('nest', 'nest', 'spring'); assert.deepEqual([T.use, T.room, T.grow, T.hatch], ['raise', 2, 2, 1.5]); T = add('thorns', 'anemone', 'lantern'); assert.deepEqual([T.use, T.eats, T.hurt, T.guards], ['guard', 1, 1.5, 2]); assert.ok(T.visit < 1 && T.raid > 1); assert.equal(add('star', 'star', 'star').use, null);
 });
 test('a damaged or older save still opens', () => {
   for (const bad of [undefined, null, 5, 'x', [], {}]) assert.deepEqual(loadShape(bad), newShape());
