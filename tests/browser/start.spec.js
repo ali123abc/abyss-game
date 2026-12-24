@@ -64,7 +64,8 @@ const still = page => page.evaluate(() => { const W = __game.world; W.addStream 
 
 test('after hatching you are alone, then a smaller cell is eaten in front of you', async ({ game, page }) => {
   await page.click('#new'); await page.click('#pick-plant'); await page.waitForFunction(() => __game.intro?.constructor.name === 'Intro'); await page.evaluate(() => __game.stop()); await page.click('#skip');
-  const at = t => page.evaluate(t => { const G = __game; while (G.intro && G.intro.t < t) G.step(1 / 30, false); const q = G.intro; return q && { others: G.game.cells.length - 1, small: q.small.group.visible, giant: q.giant.group.visible, wide: G.world.half }; }, t);
+  // the hatching may already be playing on a slow computer, and then it has to fade out before the next scene
+  const at = t => page.evaluate(t => { const G = __game; while (G.intro?.constructor.name === 'Intro') G.step(1 / 30, false); while (G.intro && G.intro.t < t) G.step(1 / 30, false); const q = G.intro; return q && { others: G.game.cells.length - 1, small: q.small.group.visible, giant: q.giant.group.visible, wide: G.world.half }; }, t);
   const alone = await at(5); expect(alone).toMatchObject({ others: 0, small: false, giant: false }); expect(await at(12)).toMatchObject({ others: 0, small: true, giant: false }); expect(await at(15)).toMatchObject({ others: 0, small: false, giant: true });
   await at(60); expect(await game.mode()).toBe('play'); await expect(page.locator('#lines')).toBeHidden(); const run = await game.run(); expect([run.dna, run.eaten, run.home.level]).toEqual([0, 0, 0]); await expect(page.locator('#goal')).toContainText('0 of 4 places found');
 });
