@@ -70,7 +70,9 @@ test('an ally shares its ground, and its champion lets you be', async ({ game, p
 
 test('capturing a colony frees its grounds, and free ground is yours if you stay', async ({ game, page }) => {
   await beside(game, 'ember'); await page.evaluate(() => __game.game.capture('emberjaw')); await game.pass(.5); let run = await game.run(); expect([run.grounds.ember.state, run.grounds.chimneys.state]).toEqual(['free', 'free']); expect(await guardian(page, 'ember')).toBeFalsy();
-  await page.evaluate(() => { const g = __game.game; g.run.geo.x += 8; }); await game.pass(10); expect((await game.run()).grounds.ember.state).toBe('yours');
+  // a cell that does nothing can be carried off by a current, so this one keeps its place, as a player would
+  const spot = await page.evaluate(() => { const g = __game.game; g.run.geo.x += 8; return { ...g.run.geo }; }); for (let i = 0; i < 10; i++) { await game.pass(1); await page.evaluate(at => Object.assign(__game.game.run.geo, at), spot); }
+  expect((await game.run()).grounds.ember.state).toBe('yours');
 });
 
 test('food limits how large the family can grow', async ({ game, page }) => {
