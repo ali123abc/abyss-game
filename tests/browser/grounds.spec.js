@@ -82,7 +82,7 @@ test('food limits how large the family can grow', async ({ game, page }) => {
 
 /* ---------- the map and the finish ---------- */
 test('the big map opens, explains a place and points the way', async ({ game, page }) => {
-  await game.jump({ home: { level: 3, mates: 3 } }); await game.pass(.5); await page.keyboard.press('KeyM'); await expect(page.locator('#atlas')).toBeVisible(); expect(await game.mode()).toBe('map'); await expect(page.locator('.place')).toHaveCount(13);
+  await game.jump({ home: { level: 3, mates: 3 } }); await game.pass(.5); await page.keyboard.press('KeyM'); await expect(page.locator('#atlas')).toBeVisible(); expect(await game.mode()).toBe('map'); await expect(page.locator('.place')).toHaveCount(14);
   const before = (await game.run()).time; await game.pass(2); expect((await game.run()).time).toBe(before); await page.getByRole('button', { name: 'Not visited yet' }).first().click(); await expect(page.locator('#atlasinfo')).toContainText('Not visited yet');
   await page.click('#atlasgo'); expect((await game.run()).mark).toBeTruthy(); await page.keyboard.press('Escape'); expect(await game.mode()).toBe('play'); await game.pass(.2); expect(await page.evaluate(() => getComputedStyle(document.querySelector('.arrow.mark')).opacity)).toBe('1');
 });

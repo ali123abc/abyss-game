@@ -11,6 +11,7 @@ const BEND = `uniform float uBend,uSwim,uPhase,uSpine[6];
   vec3 bend(vec3 p){ float l=length(p.xy),k=max(0.,dot(p.xy,uDent.xy)); vec2 across=p.xy-uDent.xy*dot(p.xy,uDent.xy); p.xy+=across*uDent.z*.4-uDent.xy*uDent.z*k*k/max(l,.2); p.y+=spine(p.x)+uSwim*sin(p.x*1.9+uPhase*.8)*(.3+max(0.,.4-p.x)*.62); return p; }`;
 import { sides, sizeOf } from './data.js';
 import { MODELS } from './models.js';
+import { TRIM_SHAPES, eyeShapes } from './trims.js';
 const LIGHT = 'vec3 L=normalize(vec3(-.45,.6,.75));';
 export const waterColor = { value: new THREE.Color('#17998f') };
 
@@ -123,7 +124,10 @@ function membraneMaterial(look) {
         else if(uPat<2.5) m=smoothstep(.1,.45,sin(o.x*9.+abs(o.y)*5.));
         else if(uPat<3.5) m=smoothstep(.05,.0,abs(cells(o*2.2)-.42)-.03);
         else if(uPat<4.5) m=smoothstep(.7,-.8,vO.x*uPS); else if(uPat<5.5) m=1.-smoothstep(.2,.36,cells(o*6.+2.));
-        else if(uPat<6.5) m=smoothstep(.0,.4,sin(atan(o.y,o.x+1e-4)*3.+length(o)*9.)); else m=smoothstep(.15,.5,sin(o.x*11.+sin(abs(o.y)*7.)*1.6)*(.4+abs(o.y)));
+        else if(uPat<6.5) m=smoothstep(.0,.4,sin(atan(o.y,o.x+1e-4)*3.+length(o)*9.)); else if(uPat<7.5) m=smoothstep(.15,.5,sin(o.x*11.+sin(abs(o.y)*7.)*1.6)*(.4+abs(o.y)));
+        else if(uPat<8.5) m=smoothstep(.02,.1,sin(o.x*4.6+sin(o.y*3.4)*1.3)*cos(o.y*5.+sin(o.x*3.1)*1.1)-.1);
+        else if(uPat<9.5) m=smoothstep(-.1,.25,sin((o.x+abs(o.y)*.9)*12.)-.25);
+        else { vec2 q=vec2(o.x*1.5+.25,abs(o.y)*1.5-.62); q.x-=clamp(floor(q.x+.5),-2.,2.); float r=length(q); m=max(smoothstep(.4,.36,r)*smoothstep(.27,.31,r),smoothstep(.15,.11,r)); }
         m*=smoothstep(.1,.5,vO.z+.1)*uPC/.75;
         vec3 c=mix(uA,uB,.25+.6*f); c=mix(c,uB*.85,m*.75);
         c=c*(.42+.9*d*d)+uA*pow(max(-dot(N,L),.0001),1.5)*.35;
@@ -197,7 +201,7 @@ function makeGeometry(look) {
     for (let k = 0; k < 7; k++) { const a = rnd(k) * 6.28, q = .35 + rnd(k + 20) * .28, e = edge(look, a); g.ball(V(e.x * q, e.y * q, -.1 + rnd(k + 9) * .2), .06 + rnd(k + 40) * .06, k % 2 ? lite : dark, [Math.cos(a), Math.sin(a), .03, a], V(1.4, .8, .8), 8); }
   }
   if (own) {
-    const skin = look.c ? { ...look, b: look.c } : look; look.parts.forEach((p, k) => { for (const s of sides(p)) { const a = p.a * s, from = g.p.length, z = sizeOf(p); BUILD[p.t] ? BUILD[p.t](g, skin, a, k) : MODELS[p.t]?.(g, skin, a, p); if (z !== 1 || p.r) g.adjust(from, edge(look, a).multiplyScalar(.9), (p.r || 0) * s, z); if (p.t === 'eye' || p.t === 'stalk') eyes.push({ p: partAnchor(look, p, s), s: (p.t === 'eye' ? .26 : .22) * z }); if (p.t === 'jaw' || p.t === 'beak') mouths.push({ a, r: (p.r || 0) * s, z: 1, size: z, beak: p.t === 'beak' }); } });
+    const skin = look.c ? { ...look, b: look.c } : look; [...look.parts, ...look.trims || []].forEach((p, k) => { const shade = p.c ? { ...look, b: p.c } : skin; for (const s of sides(p)) { const a = p.a * s, from = g.p.length, z = sizeOf(p); (BUILD[p.t] || MODELS[p.t] || TRIM_SHAPES[p.t])?.(g, shade, a, MODELS[p.t] ? p : k); if (z !== 1 || p.r) g.adjust(from, edge(look, a).multiplyScalar(.9), (p.r || 0) * s, z); if (p.t === 'eye' || p.t === 'stalk') eyes.push({ p: partAnchor(look, p, s), s: (p.t === 'eye' ? .26 : .22) * z }); if (p.t === 'jaw' || p.t === 'beak') mouths.push({ a, r: (p.r || 0) * s, z: 1, size: z, beak: p.t === 'beak', c: p.c }); } });
   } else {
     const tails = look.tails || 0, sp = look.spikes || 0, cil = look.cilia || 0, fins = look.fins || 0;
     for (let k = 0; k < tails; k++) BUILD.flagellum(g, look, Math.PI + (tails > 1 ? (k / (tails - 1) - .5) * (tails > 4 ? 2 : .85) : 0), k, tails > 4 ? 1.5 : 1.55, tails > 4 ? .07 : .12);
@@ -215,12 +219,14 @@ function makeGeometry(look) {
     if (look.stalks) for (const s of [1, -1]) { BUILD.stalk(g, look, s * .7); eyes.push({ p: partAnchor(look, { t: 'stalk', a: .7 }, s), s: look.eye * .9 }); }
     else for (let k = 0; k < n; k++) { let y = n === 1 ? 0 : (k % 2 ? -.5 : .5), x = .5 - Math.floor(k / 2) * .42, s = 1; if (n === 3 && k === 2) { y = 0; x = .02; s = .85; } else if (k > 1) { s = .75; y *= 1.05; } eyes.push({ p: bodyPoint(look, V(x, y, .66).normalize()), s: look.eye * s }); }
   }
-  const out = { body, limbs: g.build(), eyes, mouths: mouths.map(m => { const e = edge(look, m.a); return { a: m.a + (m.r || 0), size: m.size || 1, x: e.x * .9, y: e.y * .9, beak: m.beak }; }), jaw: mouths.some(m => !m.beak) ? jawGeometry(look.c ? { ...look, b: look.c } : look, mouths.find(m => !m.beak).z) : null, bill: mouths.some(m => m.beak) ? beakGeometry() : null, own };
+  const out = { body, limbs: g.build(), eyes, mouths: mouths.map(m => { const e = edge(look, m.a); return { a: m.a + (m.r || 0), size: m.size || 1, x: e.x * .9, y: e.y * .9, beak: m.beak }; }), jaw: mouths.some(m => !m.beak) ? jawGeometry({ ...look, b: mouths.find(m => !m.beak).c || look.c || look.b }, mouths.find(m => !m.beak).z) : null, bill: mouths.some(m => m.beak) ? beakGeometry() : null, eye: own && (look.es || look.ec) ? eyeShapes(look.es, look.ec, look.a) : null, own };
   if (!own) cache.set(key, out); return out;
 }
 
 // lets go of the shapes of species that are no longer in the game
 export function forgetShapes(looks) { for (const l of looks) { const k = JSON.stringify(l), G = cache.get(k); if (G) { G.limbs.dispose(); G.jaw?.dispose(); cache.delete(k); } const b = shapeKey(l) + false; bodies.get(b)?.dispose(); bodies.delete(b); } }
+
+const letGo = G => { if (G.own) for (const g of [G.limbs, G.jaw, G.bill, G.eye?.white, G.eye?.pupil]) g?.dispose(); };   // each design has its own shapes, so they go with it
 
 /* ---------- a living cell model ---------- */
 export class CellModel {
@@ -232,12 +238,12 @@ export class CellModel {
   assemble(look) {
     const G = this.geo = makeGeometry(look); this.look = look; this.group.clear(); this.body = new THREE.Mesh(G.body, this.mm); this.limbs = new THREE.Mesh(G.limbs, this.lm); this.group.add(this.limbs); if (!look.bare) this.group.add(this.body);
     this.mm.uniforms.uA.value.set(look.a); this.mm.uniforms.uB.value.set(look.b); this.mm.uniforms.uPat.value = look.pat || 0; this.mm.uniforms.uPS.value = look.ps || 1; this.mm.uniforms.uPC.value = look.pc ?? .75; this.mm.uniforms.uOp.value = look.op || 0; this.mm.uniforms.uSkin.value = look.skin || 0; this.mm.uniforms.uSS.value = look.ss || 1; this.mm.depthWrite = look.op > .9;
-    this.eyes = G.eyes.map(e => { const o = new THREE.Group(); o.position.copy(e.p); o.scale.setScalar(e.s); const pu = new THREE.Mesh(pupilGeo, this.eyeMat); o.add(new THREE.Mesh(eyeGeo, this.eyeMat), pu); o.userData = { s: e.s, pu, x: e.p.x, y: e.p.y }; this.group.add(o); return o; });
+    this.eyes = G.eyes.map(e => { const o = new THREE.Group(); o.position.copy(e.p); o.scale.setScalar(e.s); const pu = new THREE.Mesh(G.eye?.pupil || pupilGeo, this.eyeMat); o.add(new THREE.Mesh(G.eye?.white || eyeGeo, this.eyeMat), pu); o.userData = { s: e.s, pu, x: e.p.x, y: e.p.y }; this.group.add(o); return o; });
     this.jaws = []; for (const m of G.mouths) for (const s of [1, -1]) { const j = new THREE.Mesh(m.beak ? G.bill : G.jaw, this.eyeMat); j.scale.set(m.size, s * m.size, m.size); j.userData = { ...m, s }; j.position.z = .06; this.group.add(j); this.jaws.push(j); }
     this.group.traverse(o => { o.frustumCulled = false; });
   }
   // change the design without restarting the animation (used live in the editor)
-  rebuild(look) { const old = this.geo; this.assemble(look); if (old.own) { old.limbs.dispose(); old.jaw?.dispose(); old.bill?.dispose(); } }
+  rebuild(look) { const old = this.geo; this.assemble(look); letGo(old); }
   // teeth marks: chunks missing from the outline that close up again as the cell heals
   mark(angle, size) { const e = edge(this.look, angle), B = this.bites, near = B.find(b => Math.hypot(b.x - e.x, b.y - e.y) < .3); if (near) { near.s = Math.min(.42, near.s + size * .35); return; } if (B.length >= 5) B.shift(); B.push({ x: e.x * .97, y: e.y * .97, s: size, now: 0 }); }
   heal(health, dt) { const B = this.bites, U = this.mm.uniforms.uBites.value, want = Math.min(1, (1 - health) * 2.6); for (let i = 0; i < 5; i++) { const b = B[i]; if (!b) { U[i].z = 0; continue; } b.now += (b.s * want - b.now) * Math.min(1, dt * (want * b.s > b.now ? 14 : 1.5)); U[i].set(b.x, b.y, b.now); } if (want < .06 && B.length) B.length = 0; }
@@ -269,19 +275,20 @@ export class CellModel {
     for (const e of this.eyes) { const u = e.userData, big = 1 + Math.max(0, q) * .22; const D = this.push, w = u.x * D.x + u.y * D.y, i = D.z * Math.max(0, w) ** 2 / Math.max(.2, Math.hypot(u.x, u.y)); e.position.x = u.x + (u.x - D.x * w) * D.z * .4 - D.x * i; e.position.y = u.y + dy(u.x) + (u.y - D.y * w) * D.z * .4 - D.y * i; e.scale.set(u.s * big, u.s * big * (this.blink < 0 ? .12 : 1 + Math.min(0, q) * .36), u.s * big); u.pu.rotation.set(-this.ly, this.lx, 0); { const k = 1 - Math.max(0, q) * .2; u.pu.scale.set(k, k, 1); } }
     const a = .12 + Math.max(this.open, .12 + .1 * Math.sin(this.phase * .4) + (q < -.3 ? .25 : 0)) * .8; for (const j of this.jaws) { const u = j.userData; { const D = this.push, w = Math.max(0, u.x * D.x + u.y * D.y) * D.z; j.position.x = u.x - D.x * w; j.position.y = u.y + dy(u.x) - D.y * w; } j.rotation.z = u.a + a * u.s; }
   }
-  dispose() { this.group.removeFromParent(); this.lm.dispose(); this.mm.dispose(); this.eyeMat.dispose(); if (this.geo.own) { this.geo.limbs.dispose(); this.geo.jaw?.dispose(); this.geo.bill?.dispose(); } }
+  dispose() { this.group.removeFromParent(); this.lm.dispose(); this.mm.dispose(); this.eyeMat.dispose(); letGo(this.geo); }
 }
 
 export const HOMECORAL = [['#ff7f6b', '#ffd0b0'], ['#ff9fcb', '#ffe3f0'], ['#ffb347', '#fff0b8'], ['#a97bff', '#e6d2ff'], ['#46d6b8', '#d4fff0']];
 export function heartGeometry(c0, c1) { const g = new Parts(); g.ball(V(), .62, c0, [0, 1, .03, 0], V(1, 1, .85), 18); for (let k = 0; k < 9; k++) { const a = k * .698, x = Math.cos(a), y = Math.sin(a); g.ball(V(x * .62, y * .62, .1), .24, k % 2 ? c1 : c0, [x, y, .05, k], undefined, 9); g.tube(t => V(x * (.5 + .55 * t), y * (.5 + .55 * t), -.1 - .3 * t), t => .13 * (1 - t * .6), 6, 6, c0, c1, t => [-y, x, .09 * t, t * 2 + k]); } g.ball(V(-.12, .16, .5), .26, c1, [0, 1, .03, 0], undefined, 12); return g.build(); }
 // The coral of a reef, on the outcrops of its plan (js/coral.js). Each is a mound of rock at swimming height with coral growing on top.
-export function reefGeometry(plan, CORAL = HOMECORAL) {
+// form: which way the coral grows (see FORMS in shape.js), or -1 for some of each
+export function reefGeometry(plan, CORAL = HOMECORAL, form = -1) {
   const g = new Parts(), rnd = i => { const s = Math.sin(i * 57.3 + 4.1) * 9431; return s - Math.floor(s); };
   const branch = (p, a, len, w, depth, c, id) => { const q = V(p.x + Math.cos(a) * len * .7, p.y + Math.sin(a) * len * .7, p.z + len * .6); g.tube(t => V(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, p.z + (q.z - p.z) * t), t => w * (1 - t * .35), 4, 7, c[0], depth ? c[0] : c[1]); if (!depth) { g.ball(q, w * .95, c[1], undefined, undefined, 7); return; } for (const s of [-1, 1]) branch(q, a + s * (.45 + rnd(id + s) * .35), len * .74, w * .7, depth - 1, c, id * 2 + s); };
   for (const o of plan) {
     const main = CORAL[o.k % CORAL.length], base = '#' + new THREE.Color(main[0]).lerp(new THREE.Color('#3a3150'), .8).getHexString(), rim = '#' + new THREE.Color(main[0]).lerp(new THREE.Color('#5b4b6e'), .6).getHexString(), deep = '#' + new THREE.Color(main[0]).lerp(new THREE.Color('#1c2440'), .88).getHexString();
     o.lobes.forEach((l, n) => {
-      const id = o.k * 13 + n * 5, H = .5, kind = (o.k + n) % 4, c = n % 3 === 1 ? CORAL[(o.k + 2) % CORAL.length] : main, top = (x, y) => -.35 + H * l.r * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / (l.r * l.r)));
+      const id = o.k * 13 + n * 5, H = .5, kind = form < 0 ? (o.k + n) % 4 : form, c = n % 3 === 1 ? CORAL[(o.k + 2) % CORAL.length] : main, top = (x, y) => -.35 + H * l.r * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / (l.r * l.r)));
       g.ball(V(l.x, l.y, -.35), l.r * .95, base, undefined, V(1, 1, H), 18); g.ball(V(l.x + Math.cos(id) * .2, l.y + Math.sin(id) * .2, -2.1), l.r * 1.25, deep, undefined, V(1, 1, 1.1), 12);   // the rock it stands on
       for (let j = 0; j < 11; j++) { const a = j * .571 + rnd(id + j) * .3, q = l.r * (.2 + rnd(id + j * 3) * .06); g.ball(V(l.x + Math.cos(a) * (l.r - q), l.y + Math.sin(a) * (l.r - q), -.3 + rnd(j + id) * .2), q, j % 3 ? base : rim, undefined, V(1, 1, .8), 9); }   // a knobbly edge, never past the solid part
       const put = (a, d, f) => { const x = Math.cos(a) * d * l.r, y = Math.sin(a) * d * l.r; f(l.x + x, l.y + y, top(x, y), a); };

@@ -11,7 +11,7 @@ export const SKINS = { jelly: 0, smooth: 1, pebbled: 2, ridged: 3, velvet: 4, sh
 const DRESS = {
   dartling: { op: .55, skin: 'smooth' }, nipper: { op: 1, skin: 'smooth' }, pufflet: { op: .5, skin: 'velvet' }, thornback: { op: 1, skin: 'pebbled' }, razorfin: { op: 1, skin: 'ridged' }, gulper: { op: .6, skin: 'pebbled' },
   mantle: { op: 1, skin: 'velvet' }, ironbloom: { op: 1, skin: 'shell' }, dreadmaw: { op: 1, skin: 'ridged', ss: 1.2 }, leviathan: { op: 1, skin: 'pebbled', ss: 1.5 }, leech: { op: 1, skin: 'ridged' }, tender: { op: .6, skin: 'smooth' },
-  needler: { op: 1, skin: 'shell' }, cinder: { op: 1, skin: 'pebbled', ss: 1.2 }, lurker: { op: 1, skin: 'velvet' }, sparkeel: { op: .55, skin: 'ridged' }, lantern: { op: 1, skin: 'smooth' }, ramhorn: { op: 1, skin: 'shell' }, snatcher: { op: .5, skin: 'smooth' }, colossus: { op: .75, skin: 'lattice', ss: 1.3 },
+  needler: { op: 1, skin: 'shell' }, cinder: { op: 1, skin: 'pebbled', ss: 1.2 }, lurker: { op: 1, skin: 'velvet' }, sparkeel: { op: .55, skin: 'ridged' }, lantern: { op: 1, skin: 'smooth' }, ramhorn: { op: 1, skin: 'shell' }, snatcher: { op: .5, skin: 'smooth' }, colossus: { op: .75, skin: 'lattice', ss: 1.3 }, goliath: { op: 1, skin: 'pebbled', ss: 2 },
 };
 const COLONIES = { sunspear: { op: .5, skin: 'ridged' }, thornweed: { op: 1, skin: 'pebbled' }, emberjaw: { op: 1, skin: 'ridged' }, nightglass: { op: .6, skin: 'lattice' } };
 const dress = (look, d) => look && Object.assign(look, d, { skin: SKINS[d.skin] });
