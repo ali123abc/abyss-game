@@ -18,7 +18,7 @@ button small{display:block;font:600 14px/1.2 Nunito,sans-serif;opacity:.85}
 .card{border-radius:28px;width:min(250px,100%);padding:14px 20px 22px;display:grid;justify-items:center;align-content:start;gap:4px;background:#0c5a66d9}.card:hover{background:#127485}
 .card canvas{width:100%;max-width:200px;aspect-ratio:1;height:auto}.card strong{font-size:22px}.card span{font:500 16px/1.35 Nunito,sans-serif}
 label{display:flex;justify-content:space-between;align-items:center;gap:20px;width:min(380px,100%);min-height:44px;font-size:17px;text-align:left}input[type=range]{accent-color:var(--coral);width:170px;height:32px}input[type=checkbox]{accent-color:var(--coral);width:26px;height:26px}
-#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}#hud.on{opacity:1}body[data-mode=edit] #hud{display:none}body:not([data-mode=play]) :is(#vitals,#dna,#hint,#toast,#pausebtn,#dashbtn,#growth,#info,#marks,#acts,#tip,#map,#warnbar){visibility:hidden}@media(pointer:coarse){#hint{bottom:262px!important}}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}#hud.on{opacity:1}body[data-mode=edit] #hud{display:none}body:not([data-mode=play]) :is(#vitals,#dna,#hint,#toast,#pausebtn,#dashbtn,#growth,#info,#marks,#acts,#tip,#map,#warnbar,#goal,#site){visibility:hidden}@media(pointer:coarse){#hint{bottom:262px!important}}
 #vitals{position:absolute;left:20px;bottom:20px;display:grid;gap:9px;width:min(250px,44vw)}
 .bar{--v:1;display:grid;grid-template-columns:62px 1fr;align-items:center;gap:10px;font-weight:700;font-size:15px;text-shadow:0 1px 6px #04222b}
 .bar::after{content:"";height:14px;border-radius:9px;background:linear-gradient(var(--c),var(--c)) 0/calc(var(--v)*100%) 100% no-repeat #04222b99;box-shadow:0 0 0 2px #ffffff30}
@@ -129,3 +129,12 @@ select{font:600 16px Nunito,sans-serif;color:var(--ink);background:#04303a;borde
 .ripple{width:0;height:0;opacity:0;transition:opacity .25s}.ripple i{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;border:3px solid #fff3c4;animation:ripple 1.5s linear infinite}.ripple i+i{animation-delay:-.75s}.ripple.danger i{border-color:var(--coral)}@keyframes ripple{from{transform:scale(.2);opacity:1}to{transform:scale(1.25);opacity:0}}@media(prefers-reduced-motion:reduce){.ripple i{animation:none}.ripple i+i{display:none}}
 .keys{display:grid;gap:8px;margin-bottom:12px}.keyrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.keyrow kbd{display:inline-block!important;min-width:28px;text-align:center}
 #shelf{grid-auto-rows:max-content}.keyrow{flex-wrap:nowrap;gap:5px}.keyrow .pat{font-size:15px;padding:8px 11px}.keyrow kbd{margin-left:0}
+
+/* the search for a home */
+#goal:not([hidden])~#toast{top:112px}#site:not([hidden])~#hint{bottom:190px}#goal{position:absolute;top:80px;left:50%;transform:translateX(-50%);font-weight:700;font-size:15px;text-align:center;text-shadow:0 1px 3px #04222b,0 0 8px #04222b;width:max-content;max-width:52vw}
+#map .reef.site path{fill:var(--c);stroke:#04222b;stroke-width:1.5}
+#site{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel);border-radius:20px;padding:12px 22px;display:grid;gap:3px;width:max-content;max-width:min(440px,46vw);font-size:16px;line-height:1.3}#site[hidden],#goal[hidden]{display:none}#site strong{font-size:20px}#site em{font-style:normal;color:#ffc9ba}
+#site span{padding-left:22px;position:relative}#site span::before{position:absolute;left:2px;font-weight:700}#site .good::before{content:'+';color:var(--algae)}#site .bad::before{content:'\2212';color:var(--coral)}
+.gene.eye{font-size:24px;width:40px;height:40px;padding:0;display:grid;place-items:center;background:radial-gradient(circle,#04222b 58%,transparent 60%),conic-gradient(var(--sun) calc(var(--v,0)*360deg),#04222bc0 0)}.gene.eye.danger{background:#d8283f}.gene.veil{background:#8ff0ff;color:#04303a}
+@media(pointer:coarse){#site{bottom:auto;top:96px;max-width:min(300px,52vw);font-size:14px}}
+@media(max-width:620px){#goal{top:122px;left:auto;right:14px;transform:none;max-width:68vw;font-size:13px;text-align:right}#site{bottom:auto;top:250px;max-width:88vw;font-size:14px}#goal:not([hidden])~#toast{top:162px}}

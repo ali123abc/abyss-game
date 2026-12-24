@@ -6,7 +6,7 @@ import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
 import { WATER, SPECIES } from './data.js';
 import { ShaderPass } from '../vendor/postprocessing/ShaderPass.js';
-import { heartGeometry, HOMECORAL, reefGeometry, CellModel, Parts, limbMaterial, waterColor, partAnchor } from './cell.js';
+import { heartGeometry, HOMECORAL, reefGeometry, shelterGeometry, stoneMaterial, CellModel, Parts, limbMaterial, waterColor, partAnchor } from './cell.js';
 import { coralPlan } from './coral.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -20,7 +20,7 @@ export class World {
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(FOV, 1, .1, 4000);
     this.focus = V(); this.half = 8; this.off = new THREE.Vector2(); this.time = 0; this.shake = 0; this.glow = true; this.ratio = Math.min(devicePixelRatio || 1, 2);
     this.water = WATER[0].map(c => new THREE.Color(c)); this.waterTo = this.water.map(c => c.clone());
-    this.makeBackground(); this.makeDrift(); this.makePellets(); this.makeSparks(); this.clouds = []; this.plants = []; this.rings = []; this.ghosts = []; this.streams = []; this.reefs = {}; this.dark = 0; this.darkTo = 0; this.makeDark(); this.giants = [];
+    this.makeBackground(); this.makeDrift(); this.makePellets(); this.makeSparks(); this.clouds = []; this.plants = []; this.roots = []; this.rings = []; this.ghosts = []; this.streams = []; this.reefs = {}; this.dark = 0; this.darkTo = 0; this.makeDark(); this.giants = [];
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
     this.pass = new RenderPass(this.scene, this.cam); this.composer.addPass(this.pass);
     // the glow spreads any broken pixel into a black block, so broken pixels are replaced before it runs
@@ -107,14 +107,28 @@ export class World {
     this.pelletMat = limbMaterial(); this.pel = {};
     for (const [k, p] of [['plant', leaf], ['meat', meat]]) { const m = new THREE.InstancedMesh(p.build(), this.pelletMat, 220); m.frustumCulled = false; m.count = 0; this.scene.add(m); this.pel[k] = m; }
     this.dummy = new THREE.Object3D();
-    const fr = new Parts();
+    const fr = new Parts(); this.tips = [];   // tips: where a bunch of algae sits on each leaf, and how that leaf sways
     for (let k = 0; k < 11; k++) {
       const a = k / 11 * 6.283 + Math.random() * .4, L = .9 + Math.random() * .9, bend = (Math.random() - .5) * 1.2, px = Math.cos(a), py = Math.sin(a);
-      fr.tube(t => V(px * L * t - py * bend * t * t, py * L * t + px * bend * t * t, -.5 + .5 * t), t => .11 * (1 - t * .55) * (1 + .35 * Math.sin(t * 22)) * Math.sqrt(1 - Math.pow(t, 8) * .999), 26, 7, '#1d6f4e', k % 3 ? '#9be35a' : '#ffd66b', t => [-py, px, .13 * t, t * 3 + k], .7);
+      fr.tube(t => V(px * L * t - py * bend * t * t, py * L * t + px * bend * t * t, -.5 + .5 * t), t => .11 * (1 - t * .55) * (1 + .35 * Math.sin(t * 22)) * Math.sqrt(1 - Math.pow(t, 8) * .999), 26, 7, '#1d6f4e', k % 3 ? '#9be35a' : '#ffd66b', t => [-py, px, .13 * t, t * 3 + k], .7); this.tips.push({ x: px * L * .8 - py * bend * .64, y: py * L * .8 + px * bend * .64, z: -.1, sx: -py * .104, sy: px * .104, ph: 2.4 + k });
     }
-    fr.ball(V(0, 0, -.4), .3, '#1d6f4e'); this.frond = fr.build();
+    fr.ball(V(0, 0, -.4), .3, '#1d6f4e'); this.frond = fr.build(); this.makeRoots();
   }
-  addPlant(x, y, r) { const mat = limbMaterial(); mat.uniforms.uFog.value = .18; const m = new THREE.Mesh(this.frond, mat); m.position.set(x, y, -r * .75); m.rotation.z = Math.random() * 6.28; m.scale.setScalar(.01); this.scene.add(m); const p = { x, y, r, m, s: 0, t: Math.random() * 3 }; this.plants.push(p); return p; }
+  // the floor of a feeding bed: thick roots winding out from the middle, with broad leaves between them
+  makeRoots() {
+    const g = new Parts(), R = (a, b) => a + Math.random() * (b - a);
+    for (let k = 0; k < 9; k++) {
+      const a = k / 9 * 6.283 + R(-.2, .2), L = R(.75, 1.1), w = R(2, 4), h = R(.06, .13), px = Math.cos(a), py = Math.sin(a), at = t => { const s = Math.sin(t * w + k) * h * t * 2; return V(px * L * t - py * s, py * L * t + px * s, -.12 + .05 * Math.sin(t * 5 + k)); };
+      g.tube(at, t => .06 * (1 - t * .8) * (1 + .2 * Math.sin(t * 30)), 30, 8, '#4a3524', '#7a6a35');
+      for (let j = 1; j < 5; j++) { const o = at(j * .2 + .08), b = a + (j % 2 ? 1 : -1) * R(.6, 1.1), l = R(.2, .32), c = Math.cos(b), d = Math.sin(b); g.tube(t => V(o.x + c * l * t, o.y + d * l * t, o.z + .1 * t), t => .075 * Math.pow(Math.sin(Math.PI * Math.min(.985, Math.max(.03, t))), .7), 12, 8, '#1f6b45', j % 2 ? '#79c24a' : '#4fa85a', t => [-d, c, .03 * t, t * 2 + k + j], .18); }
+    }
+    this.rootsMesh = g.build();
+  }
+  addRoots(x, y, r) { const mat = limbMaterial(); mat.uniforms.uFog.value = .3; const m = new THREE.Mesh(this.rootsMesh, mat); m.position.set(x, y, -r * .16 - 1.2 * r / 6); m.rotation.z = x + y; m.scale.setScalar(.01); this.scene.add(m); const o = { m, r, s: 0 }; this.roots.push(o); return o; }
+  removeRoots(o) { o.m.removeFromParent(); o.m.material.dispose(); this.roots.splice(this.roots.indexOf(o), 1); }
+  // where a bunch of algae hangs, on leaf i of a plant
+  leafAt(p, i) { const T = this.tips[i], c = Math.cos(p.turn), s = Math.sin(p.turn), k = Math.sin(this.time * 1.4 + p.x - T.ph), x = T.x + T.sx * k, y = T.y + T.sy * k, R = p.r * Math.max(.2, p.s); return { x: p.x + (x * c - y * s) * R, y: p.y + (x * s + y * c) * R, z: p.m.position.z + T.z * R + p.r * .12 }; }
+  addPlant(x, y, r, high) { const mat = limbMaterial(); mat.uniforms.uFog.value = .18; const m = new THREE.Mesh(this.frond, mat); m.position.set(x, y, -r * (high ? .5 : .75)); const turn = m.rotation.z = Math.random() * 6.28; m.scale.setScalar(.01); this.scene.add(m); const p = { x, y, r, m, turn, s: 0, t: Math.random() * 9 }; this.plants.push(p); return p; }
   removePlant(p) { p.m.removeFromParent(); p.m.material.dispose(); this.plants.splice(this.plants.indexOf(p), 1); }
   makeSparks() {
     const n = this.sn = 1000; this.sp = new Float32Array(n * 3); this.sc = new Float32Array(n * 4); this.sv = new Float32Array(n * 5); this.si = 0;
@@ -163,10 +177,17 @@ export class World {
     const q = this.reefs[id] = { plan, banks, todo, from, coral, look, g, m, e, h, grow: 0, pulse: 1, hit: 0 }; this.scene.add(g); if (id === 'home' && !from) while (todo.length) this.buildBank(q);
   }
   // the old, empty reef you find at the start: grey and still. Its colour comes back as k goes from 0 to 1
-  setOldReef(k) {
+  setOldReef(k, [dark, pale] = ['#6b7880', '#a9b5b8']) {
     const mix = (c, old) => '#' + new THREE.Color(old).lerp(new THREE.Color(c), k).getHexString();
-    this.setReef(1, 'home', HOMECORAL.map(([a, b]) => [mix(a, '#6b7880'), mix(b, '#a9b5b8')]), mix('#ff9e85', '#8fa9b0'), [mix('#ff7f6b', '#5f6b74'), mix('#ffe3d6', '#a3afb3')]); Object.assign(this.reefs.home, { grow: 1, pulse: 0, still: true });
+    this.setReef(1, 'home', HOMECORAL.map(([a, b]) => [mix(a, dark), mix(b, pale)]), mix('#ff9e85', '#8fa9b0'), [mix('#ff7f6b', '#5f6b74'), mix('#ffe3d6', '#a3afb3')]); Object.assign(this.reefs.home, { grow: 1, pulse: 0, still: true });
   }
+  /* rock shelters: boulders with moss and hanging weed over the way in */
+  placeShelter(s, x, y, S) {
+    let m = (this.dens ??= {})[s.id]; if (!m) { const geo = (this.denGeo ??= [])[s.kind] ??= shelterGeometry(s.kind); m = this.dens[s.id] = new THREE.Mesh(geo, this.denMat ??= stoneMaterial()); m.rotation.z = s.turn; this.scene.add(m); }
+    m.position.set(x, y, 0); m.scale.setScalar(S); this.denMat.uniforms.uT.value = this.time;
+  }
+  dropShelter(id) { const m = this.dens?.[id]; if (m) { m.removeFromParent(); delete this.dens[id]; } }
+  clearShelters() { for (const id in this.dens || {}) this.dropShelter(id); }
   buildBank(q) { const o = q.todo.shift(), b = new THREE.Mesh(reefGeometry([o], q.coral), q.m.material); b.k = o.k; q.banks.push(b); q.m.add(b); }
   // the shore: a bank of pale sand with waves sliding over it, and sunlight pouring in
   setShore(on) {
@@ -197,8 +218,9 @@ export class World {
   }
   // draw one of every short-lived effect up front and keep its material, so nothing stutters the first time it appears
   warmUp() {
+    this.denGeo = [0, 1, 2].map(shelterGeometry); this.placeShelter({ id: 'warm', kind: 0, turn: 0 }, 0, 0, 1);
     this.setReef(1, 'warm'); this.setShore(true); this.spot(0, 0, 1, 1); this.addStream(0, 0, 0, 1, 1); this.addCloud(0, 0, 1); this.addRing(0, 0, 1, '#fff'); const p = this.addPlant(0, 0, 1), rock = this.makeRock(), q = this.reefs.warm, list = [q.m, q.e, q.h, this.shore, this.streams.pop().m, this.clouds.pop().m, this.rings.pop().m, p.m, rock]; this.plants.length = 0; this.shore = null; delete this.reefs.warm;
-    this.darkM.visible = true; this.composer.render(); if (!this.glow) this.renderer.render(this.scene, this.cam); q.g.removeFromParent(); for (const m of list) m.removeFromParent(); this.warm = list; this.spotN = 0; this.spotsDone();
+    this.darkM.visible = true; this.composer.render(); if (!this.glow) this.renderer.render(this.scene, this.cam); this.dropShelter('warm'); q.g.removeFromParent(); for (const m of list) m.removeFromParent(); this.warm = list; this.spotN = 0; this.spotsDone();
   }
   setStage(s, now) { this.stage = s; this.tint(now); }
   setZone(z, now) { this.zone = z; this.shade(now); }
@@ -230,6 +252,7 @@ export class World {
       if (Math.abs(g.x) > R * 1.5) g.x = -Math.sign(g.x) * R * 1.45; if (Math.abs(g.y) > 3.4) g.y = -Math.sign(g.y) * 3.3;
       g.m.update(dt, g.r * H, this.focus.x + g.x * H, this.focus.y + g.y * H, g.z * H, g.a, .15);
     }
+    for (const o of this.roots) { o.s = Math.min(1, o.s + dt * .8); o.m.scale.setScalar(o.r * o.s); o.m.material.uniforms.uPhase.value = this.time * 1.2 + o.r; }
     for (const p of this.plants) { p.s = Math.min(1, p.s + dt * .6); p.m.scale.setScalar(p.r * p.s); p.m.material.uniforms.uPhase.value = this.time * 1.4 + p.x; }
     for (let i = this.clouds.length - 1; i >= 0; i--) { const c = this.clouds[i]; c.life -= dt; c.age += dt; c.m.material.uniforms.uA.value = Math.min(c.wild ? .85 : 1, c.life * .7, c.age * 3); c.m.scale.setScalar(c.r * (c.wild ? 1.08 + .05 * Math.sin(this.time + c.x) : 1.25 - c.life * .08)); if (c.life <= 0) { c.m.removeFromParent(); c.m.geometry.dispose(); c.m.material.dispose(); this.clouds.splice(i, 1); } }
     for (const o of this.streams) { o.age += dt; o.m.material.uniforms.uA.value = Math.min(1, o.age); }
@@ -241,7 +264,7 @@ export class World {
   }
   drawPellets(list) {
     this.pelletMat.uniforms.uPhase.value = this.time * 2; const n = { plant: 0, meat: 0 }, d = this.dummy;
-    for (const p of list) { if (n[p.kind] >= 220) continue; d.position.set(p.x, p.y, Math.sin(this.time + p.spin * 9) * p.r * .3); d.rotation.set(Math.sin(this.time * .7 + p.spin) * .4, 0, p.spin + this.time * .3); d.scale.setScalar(p.r * Math.min(1, p.age * 3)); d.updateMatrix(); this.pel[p.kind].setMatrixAt(n[p.kind]++, d.matrix); }
+    for (const p of list) { if (n[p.kind] >= 220) continue; d.position.set(p.x, p.y, (p.z || 0) + Math.sin(this.time + p.spin * 9) * p.r * .3); d.rotation.set(Math.sin(this.time * .7 + p.spin) * .4, 0, p.spin + this.time * .3); d.scale.setScalar(p.r * Math.min(1, p.age * 3)); d.updateMatrix(); this.pel[p.kind].setMatrixAt(n[p.kind]++, d.matrix); }
     for (const k in n) { this.pel[k].count = n[k]; this.pel[k].instanceMatrix.needsUpdate = true; }
   }
   // swap between the open water and the editor's own small scene

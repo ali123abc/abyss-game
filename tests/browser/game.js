@@ -33,8 +33,9 @@ export class Player {
   run() { return this.page.evaluate(() => JSON.parse(JSON.stringify(__game.game.run))); }
   saved() { return this.page.evaluate(() => JSON.parse(localStorage.getItem('firstdrop.save.v1'))); }
 
-  /** Start a new game with the real buttons and skip the hatching scene. */
-  async begin(diet = 'plant') { await this.page.click('#new'); await this.page.click(`#pick-${diet}`); await this.page.click('#skip'); await this.playing(); }
+  /** Start a new game with the real buttons and skip both scenes, the hatching and the ocean. */
+  async begin(diet = 'plant') { await this.page.click('#new'); await this.page.click(`#pick-${diet}`); await this.skip(); }
+  async skip(press = 'click') { for (const scene of ['Intro', 'Awakening']) { await this.page.waitForFunction(n => __game.intro?.constructor.name === n, scene); await this.page[press]('#skip'); } await this.playing(); }
   async playing() { await expect.poll(() => this.mode()).toBe('play'); }
 
   /** Jump straight to a point in the game, with its own clock stopped so that only pass() moves time on. */

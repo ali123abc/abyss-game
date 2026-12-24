@@ -5,6 +5,9 @@ import { relative, familyCell } from './family.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot;
 
+// before you have a home the ocean is colder and darker. The colour comes back when you settle
+const ALONE = { pal: ['#4f9fae', '#125874', '#04203a'], k: .5, dark: .3 };
+
 export const seas = {
   // the change that is happening now, if there is one, and the one that is coming or happening
   get sea() { const q = this.run?.sea; return q?.phase === 'on' ? q.kind : null; },
@@ -20,11 +23,11 @@ export const seas = {
   },
   // a region as it is now: the usual one, or what the change has made of it. Everything wild follows from this
   water(zone) {
-    const Z = ZONES[zone], D = SEAS[this.sea]; if (!D) return Z; if (this.wet?.of === Z && this.wet.by === D) return this.wet;
+    const Z = zone === this.zone ? this.localWater(ZONES[zone]) : ZONES[zone], D = SEAS[this.sea]; if (!D) return Z; if (this.wet?.of === Z && this.wet.by === D) return this.wet;
     return this.wet = { ...Z, of: Z, by: D, greens: Z.greens * (D.algae[zone] ?? 1), meat: Z.meat * (D.prey[zone] ?? 1), hunters: Z.hunters * (D.hunters || 1), dark: Math.max(Z.dark, D.dark || 0), dna: Z.dna * (zone === 'deep' ? 1 : D.dna || 1) };
   },
   // the water takes on the colour of the change: a hint of it while it is coming
-  paintSea(now) { const q = this.run?.sea, D = SEAS[this.seaSoon]; this.world.setSea(D && { pal: D.pal, k: D.tint * (q.phase === 'on' ? 1 : .4), dark: q.phase === 'on' ? D.dark || 0 : 0 }, now); },
+  paintSea(now) { if (this.homeless) { this.world.setSea(ALONE, now); return; } const q = this.run?.sea, D = SEAS[this.seaSoon]; this.world.setSea(D && { pal: D.pal, k: D.tint * (q.phase === 'on' ? 1 : .4), dark: q.phase === 'on' ? D.dark || 0 : 0 }, now); },
 
   /* ---------- every step ---------- */
   seas(dt) {

@@ -30,7 +30,7 @@ function show(c, p, key, on) { p.part[key] = { ...p.part[key], [p.side]: on }; c
 /* ---------- Whirl crown ---------- */
 function whirl(game, P, dt) {
   const R = P.r * (WHIRL.reach + WHIRL.more * Math.min(3, P.whirl));
-  for (const p of game.pellets) { if (p.kind !== 'plant') continue; const dx = P.x - p.x, dy = P.y - p.y, d = hyp(dx, dy); if (d > R || d < P.r) continue; const k = P.r * WHIRL.pull * (1.2 - d / R) * dt / d; p.vx += dx * k; p.vy += dy * k; }
+  for (const p of game.pellets) { if (p.kind !== 'plant') continue; const dx = P.x - p.x, dy = P.y - p.y, d = hyp(dx, dy); if (d > R || d < P.r) continue; p.on = null; const k = P.r * WHIRL.pull * (1.2 - d / R) * dt / d; p.vx += dx * k; p.vy += dy * k; }
   for (const c of game.world.clouds) { if (!c.wild) continue; const dx = P.x - c.x, dy = P.y - c.y, d = hyp(dx, dy); if (d > R + c.r || d < c.r * .5) continue; const k = P.r * WHIRL.poison * dt / d; c.x += dx * k; c.y += dy * k; c.m.position.x = c.x; c.m.position.y = c.y; }
 }
 

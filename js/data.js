@@ -1,8 +1,18 @@
 // All tunable game content lives here: growth stages, species and body parts.
 export const STAGE_R = [1, 1.6, 2.6, 4.2, 6.6];
 // what one bite of each food is worth: growth towards the next stage, and DNA
-export const FOOD = { plant: { growth: .9, dna: 1.2 }, meat: { growth: 1.15, dna: 2 } };
-export const STAGE_NEED = [40, 85, 110, 100, 105];
+// The boost: a short burst to escape or strike with, not a way to travel. cost = energy, power = times your normal speed, time = seconds it lasts,
+// ram = how hard it hits, worn = how many times harder against a worn-out guardian, tired = seconds before energy starts to come back, back = energy regained a second (starving is what is left of that with no food), saves and jet = what each Jet does to cost and power
+export const DASH = { cost: 42, power: 1.75, time: .26, ram: 2.4, worn: 6.5, tired: 2, back: 9, starving: .4, saves: .85, jet: .22 };
+// heal: how much of your health each bite gives back, before the challenge level is applied. Algae heals more, because algae eaters cannot fight as well
+export const FOOD = { plant: { growth: 1.05, dna: 1.4, heal: .08 }, meat: { growth: 1.15, dna: 2, heal: .025 } };
+// Feeding beds, where most of the algae grows. apart = how far from one bed to the next, chance = how likely each region is to have one, size = radius in body lengths, plants and buds = how many leafy plants and bunches of algae on each,
+// regrow = seconds for one plant to grow a bunch back, quiet = seconds of peace after its hunters are beaten, leash = how far they chase, in bed sizes, loose = how much algae drifts in open water, fixed = beds with a set place (x, y, size), bare = places kept clear (x, y, distance)
+export const BED = {
+  apart: 32, chance: { open: .5, shallows: .85, forest: .9, vents: .3, deep: .3 }, size: [4.5, 8], plants: [4, 9], buds: 5, regrow: 11, quiet: 120, leash: 2.6, loose: 9,
+  fixed: [[24, -8, 5], [-19, 21, 5.5], [-4, -30, 4.5], [70, 34, 8], [25, 66, 6.5], [-68, 38, 4.5]], bare: [[-54, -6, 24], [-14, -52, 20], [52, 20, 16], [8, 52, 16], [-46, 44, 14]],
+};
+export const STAGE_NEED = [40, 80, 92, 85, 92];
 export const STAGE_NAME = ['Speck', 'Swimmer', 'Forager', 'Contender', 'Giant of the drop'];
 
 // Water colours for each stage: [light, middle, deep]
@@ -70,18 +80,37 @@ export const SPECIES = {
 /* ---------- places ----------
    Zones are laid out like a compass around the start: up is the shallows, down is the deep. */
 export const HOME = { size: [9, 12.5, 16.5, 21, 26], mates: [2, 3, 5, 7, 9], cost: [40, 110, 220, 360] }; // territory radius in body lengths, mates it can support, DNA to reach the next level
-// A new game starts with no home: home.level is 0 until you claim the old reef in the middle of the map.
-// at = where you hatch, meals or wait (in seconds) = when the light first shows, but never sooner than soonest, hold = seconds beside the reef to claim it, mates = how many cells then join you
-export const START = { at: [-46, 44], meals: 8, soonest: 25, wait: 90, hold: 20, mates: 2 };
+// A new game starts with no home: home.level is 0 until you claim one of the four places in SITES.
+// at = where you hatch, meals and lost = how many meals, and seconds without finding a place, before a faint light shows the way to one, strength = how much of the first growth bar you need before you can settle, compare = how many places you must have seen first, unless you are still searching after `late` seconds,
+// hold = seconds beside the reef for your coral to take root, slip = seconds for that to fade if you leave, around = how far a place changes the water round it, dna = reward for finding one, mates = how many cells then join you, cells = how many wild cells live around you before that (16 is usual)
+export const START = { at: [0, 0], meals: 6, lost: 75, compare: 2, late: 600, strength: .8, hold: 24, slip: 45, around: 24, dna: 5, mates: 2, cells: 12 };
+// The four places that could be your first home, in body lengths on the big map. good and bad are shown when you find one.
+// While you live there: food = mates it feeds more or fewer than usual, visit and raid = how often hostile visitors and raids come (1 is usual), grow = how fast your young grow up
+// Around it: water = changes to the open water (see ZONES), roam = how often giant hunters pass before you have a home, rival and rivals = what else wants the place. old = the greys of the empty reef
+export const SITES = {
+  hollow: { name: 'Green Hollow', at: [52, 20], good: 'Thick with algae. Feeds two more of your family.', bad: 'The food draws hunters, so more come to visit.', food: 2, visit: 1.7, roam: 1.5, rival: ['nipper'], rivals: 2,
+    line: '#b8f27a', pal: ['#c8f2a0', '#2c9a6a', '#0c4238'], water: { greens: 1.7, hunters: 1.4, plants: 8, note: 'Thick with algae.' }, old: ['#66786a', '#a9bda6'] },
+  cradle: { name: 'Stone Cradle', at: [-54, -6], good: 'Rock walls keep most hunters and raiders away.', bad: 'Little grows here. Feeds one less of your family.', food: -1, visit: .35, raid: .6, roam: .6, rival: ['nipper'], rivals: 1,
+    line: '#c8c8b0', pal: ['#c4d2d0', '#4f8088', '#1a343e'], water: { greens: .5, hunters: .6, plants: 3, note: 'Bare rock on every side.' }, old: ['#77777a', '#b8b8b4'] },
+  ledge: { name: 'Sunlit Ledge', at: [8, 52], good: 'Bright and warm. Feeds one more, and your young grow up faster.', bad: 'Open on all sides, so raiders find it more often.', food: 1, raid: 1.6, grow: 1.6, rival: ['ramhorn'], rivals: 1,
+    line: '#ffe6a0', pal: ['#fff0b0', '#48c4bc', '#118090'], water: { greens: 1.4, plants: 2, note: 'Bright, warm and open.' }, old: ['#8a8474', '#c8c0a8'] },
+  trench: { name: 'Quiet Trench', at: [-14, -52], good: 'Everything you eat near here gives half as much DNA again.', bad: 'Dark, with little algae and larger hunters.', visit: 1.2, roam: 1.3, rival: ['razorfin'], rivals: 1,
+    line: '#8fa0e0', pal: ['#5a86c4', '#1a3a74', '#071230'], water: { greens: .7, meat: 1.6, hunters: 1.3, dna: 1.5, dark: .6, note: 'Dark and still.' }, old: ['#525e74', '#8c9ab4'] },
+};
+// Rock shelters to hide in. at = ones in a chosen place (the first is near where you hatch, and four stand round Stone Cradle), and the rest are scattered no closer than apart, up to reach from the middle
+export const SHELTERS = { seed: 41, count: 26, apart: 17, reach: 74, at: [[11, -7], [-9, 13], [-38, -8], [-54, 11], [-70, -6], [-52, -23]] };
+// The giant hunters that roam before you have a home. first = seconds before the first one, gap = seconds between them, size = body lengths, passes = how many times it swims by, miss = how far to your side it aims,
+// sight = how far it sees you, wary = how quickly it makes up its mind, speed = compared with yours, chase = seconds before it gives up, bite = how hard, compared with other hunters
+export const ROAM = { kinds: ['gulper', 'dreadmaw', 'razorfin'], first: 38, gap: [30, 50], size: [3, 4.6], passes: 2, miss: [4, 9], sight: 12, wary: .75, speed: 1.08, chase: 6, bite: 1.7 };
 const P = (...a) => a.map(([t, x]) => ({ t, a: x }));
 // rival colonies: each gains parts from its design as its reef levels up. mood below -20 attacks on sight, 60 or more is an ally
 export const RIVALS = {
   sunspear: { name: 'Sunspear', note: 'Gentle grazers. They would rather trade than fight.', at: [6, 112], mood: 10, line: '#fff0a0', coral: [['#ffd84d', '#fff6c4'], ['#ffb03b', '#ffe9b0'], ['#fff1a8', '#ffffff']],
-    cell: { len: 1.35, taper: .05, lump: 0, freq: 6, a: '#fff2a0', b: '#f09a1f', pat: 2, parts: P(['filter', 0], ['flagellum', Math.PI], ['eye', .75], ['spike', 1.3], ['cilia', 2], ['spike', 2.4], ['jaw', .4], ['flagellum', 2.7], ['stalk', 1], ['plate', 1.7]) } },
+    cell: { len: 1.35, taper: .05, lump: 0, freq: 6, a: '#fff2a0', b: '#f09a1f', pat: 2, parts: P(['proboscis', 0], ['flagellum', Math.PI], ['eye', .75], ['spike', 1.3], ['cilia', 2], ['spike', 2.4], ['spike', .5], ['flagellum', 2.7], ['stalk', 1], ['plate', 1.7]) } },
   thornweed: { name: 'Thornweed', note: 'They leave you alone if you leave them alone.', at: [-114, 8], mood: -5, line: '#b8f27a', coral: [['#5fae4a', '#d6ff9a'], ['#2f7d58', '#a8f0c0'], ['#8a6b3a', '#e6cf8a']],
     cell: { len: 1.05, taper: .1, lump: .05, freq: 7, a: '#b5e86a', b: '#2c6b3c', pat: 3, parts: P(['jaw', 0], ['flagellum', Math.PI], ['eye', .8], ['spike', 1.5], ['spike', 2.1], ['plate', 1.1], ['spike', 2.6], ['toxin', 2.35], ['plate', 1.8], ['cilia', 1.3]) } },
   emberjaw: { name: 'Emberjaw', note: 'Raiders. They will come for your reef.', at: [114, -6], mood: -60, immune: 1, line: '#ff6a4a', coral: [['#c93a2a', '#ffb07a'], ['#7a1f2e', '#ff7a5a'], ['#ff7a2a', '#ffe08a']],
-    cell: { len: 1.25, taper: .3, lump: 0, freq: 6, a: '#ff9a5a', b: '#8a1420', pat: 2, parts: P(['jaw', 0], ['flagellum', 2.8], ['eye', .75], ['spike', 1.6], ['jaw', .55], ['jet', Math.PI], ['spike', 2.2], ['plate', 1.2], ['flagellum', 2.4], ['spike', 1.2]) } },
+    cell: { len: 1.25, taper: .3, lump: 0, freq: 6, a: '#ff9a5a', b: '#8a1420', pat: 2, parts: P(['jaw', 0], ['flagellum', 2.8], ['eye', .75], ['spike', 1.6], ['horn', .4], ['jet', Math.PI], ['spike', 2.2], ['plate', 1.2], ['flagellum', 2.4], ['spike', 1.2]) } },
   nightglass: { name: 'Nightglass', note: 'Silent, armoured, and at home in the dark.', at: [-8, -116], mood: -30, line: '#8ab0ff', glow: '#7a9cff', coral: [['#3a4fc9', '#a8c4ff'], ['#6a3ac9', '#dcb8ff'], ['#1f8aa8', '#a0f4ff']],
     cell: { len: 1.5, taper: .12, lump: 0, freq: 6, a: '#8fa8ff', b: '#251a66', pat: 3, parts: P(['jaw', 0], ['flagellum', Math.PI], ['stalk', .8], ['plate', 1.4], ['spike', 2], ['plate', 2.2], ['zap', 1.1], ['flagellum', 2.7], ['spike', 1.7], ['cilia', 2.5]) } },
 };
@@ -180,7 +209,7 @@ export const PARTS = {
   beak: { name: 'Beak', group: 'Mouths', cost: 40, at: 0, text: 'Eats meat, and cracks shell in one bite.', more: 'Bites harder.', from: 'snatcher' },
   flagellum: { name: 'Flagellum', group: 'Movement', cost: 20, at: 2.75, text: 'Swim faster. Works best at the back.', more: 'Swims faster.' },
   cilia: { name: 'Cilia', group: 'Movement', cost: 20, at: 1.6, text: 'Turn and speed up more sharply.', more: 'Turns and speeds up more sharply.', from: 'pufflet' },
-  jet: { name: 'Jet', group: 'Movement', cost: 35, at: 3.1416, text: 'Longer dashes for less energy.', more: 'Dashes go further for less energy.', from: 'razorfin' },
+  jet: { name: 'Jet', group: 'Movement', cost: 35, at: 3.1416, text: 'Stronger boosts for a little less energy.', more: 'Boosts are stronger and cost less.', from: 'razorfin' },
   fin: { name: 'Side fin', group: 'Movement', cost: 25, at: 1.5, text: 'Grips the water, so you slide less in turns.', more: 'Grips the water better in turns.', from: 'dartling' },
   spike: { name: 'Spike', group: 'Defence', cost: 15, at: 1.9, text: 'Hurts what touches it and stops bites there.', more: 'Covers more of the body and hurts more.' },
   plate: { name: 'Shell plate', group: 'Defence', cost: 25, at: 2.2, text: 'Blocks hits on its side until it cracks. It grows back.', more: 'Covers more of the body.', from: 'thornback' },
@@ -213,7 +242,15 @@ export const startCell = diet => diet === 'meat'
   ? { len: 1.2, taper: .22, lump: 0, freq: 6, a: '#ffc27a', b: '#ef4a4a', pat: 2, parts: [{ t: 'jaw', a: 0 }, { t: 'flagellum', a: Math.PI }, { t: 'eye', a: .75 }] }
   : { len: 1.15, taper: .12, lump: 0, freq: 6, a: '#eaf77a', b: '#58b83a', pat: 1, parts: [{ t: 'filter', a: 0 }, { t: 'flagellum', a: Math.PI }, { t: 'eye', a: .75 }] };
 export const single = p => Math.abs(p.a) < .01 || Math.abs(p.a) > 3.13;           // on the centre line, so not mirrored
-export const sides = p => single(p) || p.solo ? [1] : [1, -1];     // which copies of a part exist
+// a cell has one mouth, so a mouth never comes as a pair and a new one takes the place of the old
+export const isMouth = t => PARTS[t]?.group === 'Mouths', mouthOf = c => c.parts.findIndex(p => isMouth(p.t));
+const GRAZERS = ['filter', 'whirl', 'proboscis'], BITERS = ['jaw', 'beak', 'proboscis'];
+// leaves one mouth on a cell from an older save and returns the parts that were taken off. One that ate both algae and meat still does
+export function oneMouth(c) {
+  const M = c.parts.filter(p => isMouth(p.t)); if (M.length < 2) return []; const top = [...M].sort((a, b) => (b.g || 0) - (a.g || 0)), both = M.some(p => GRAZERS.includes(p.t)) && M.some(p => BITERS.includes(p.t));
+  const keep = (both && top.find(p => p.t === 'proboscis')) || top[0]; keep.a = Math.min(...M.map(p => Math.abs(p.a))); if (both) keep.t = 'proboscis'; const off = M.filter(p => p !== keep); c.parts = c.parts.filter(p => !off.includes(p)); return off;
+}
+export const sides = p => single(p) || p.solo || isMouth(p.t) ? [1] : [1, -1];     // which copies of a part exist
 export const costOf = p => p.solo && !single(p) ? Math.ceil(PARTS[p.t].cost * .6) : PARTS[p.t].cost;
 // a part inherited from your parents is worth half its price
 export const worth = p => p.n ? Math.floor(costOf(p) / 2) : costOf(p);
@@ -236,7 +273,7 @@ export function cellStats(c) {
   const amount = p => (sides(p).length > 1 ? 1.6 : 1) * sizeOf(p), n = t => c.parts.filter(p => p.t === t).reduce((s, p) => s + amount(p), 0);
   const push = c.parts.filter(p => p.t === 'flagellum').reduce((s, p) => s + amount(p) * (Math.abs(p.a) > 1.7 ? 1 : .45), 0), plates = n('plate'), slim = c.len - 1.15, wide = ((c.fw || 1) + (c.mw || 1) + (c.bw || 1)) / 3 - 1, bulk = c.parts.reduce((s, p) => s + (p.t === 'flagellum' ? 0 : ((p.s || 1) - 1) * sides(p).length), 0);
   const s = { speed: 4.2 * (1 + .24 * Math.pow(push, .75)) * (1 + slim * .22) * (1 - wide * .3) * Math.max(.8, 1 - .035 * bulk) * Math.pow(.96, plates), turn: 5 * (1 + .3 * Math.pow(n('cilia'), .7)) * (1 - slim * .35), accel: 3.2 * (1 + .28 * Math.pow(n('cilia'), .7)),
-    tough: 1.75 * (1 - slim * .3) * (1 + wide * .4) * (1 + .1 * plates), view: Math.min(1.5, .9 + .065 * n('eye') + .13 * n('stalk')), dashCost: 26 * Math.pow(.72, Math.min(2, n('jet'))), dashPow: 2.5 + .45 * Math.min(2, n('jet')), toxin: n('toxin'), zap: n('zap'), spikes: n('spike'), plates };
+    tough: 1.75 * (1 - slim * .3) * (1 + wide * .4) * (1 + .1 * plates), view: Math.min(1.5, .9 + .065 * n('eye') + .13 * n('stalk')), dashCost: DASH.cost * Math.pow(DASH.saves, Math.min(2, n('jet'))), dashPow: DASH.power + DASH.jet * Math.min(2, n('jet')), toxin: n('toxin'), zap: n('zap'), spikes: n('spike'), plates };
   // the best mouth of each kind decides how much stronger bites and meals are
   const best = (...t) => Math.max(1, ...c.parts.filter(p => t.includes(p.t)).map(grown)); s.graze = best('filter', 'proboscis', 'whirl'); s.sharp = best('spike', 'horn');
   s.plant = n('filter') + n('proboscis') + n('whirl') > 0; for (const t of ['whirl', 'skirt', 'quill', 'decoy', 'plume', 'whisker']) s[t] = n(t); s.meat = n('jaw') + n('proboscis') + n('beak') > 0; s.fins = n('fin'); s.horn = n('horn'); s.feelers = n('feeler'); s.lamp = n('lamp'); s.power = (n('jaw') + n('beak') ? 1 + .25 * Math.min(2, n('jaw') + n('beak') - 1) : 0) || (n('proboscis') ? .5 : 0); s.power *= best('jaw', 'beak', 'proboscis');
@@ -255,11 +292,12 @@ export function upgradeSave(s) {
     delete s.muts;
   }
   if (!s.geo || !isFinite(s.geo.x + s.geo.y)) s.geo = { x: 0, y: 0 }; if (!Array.isArray(s.zones)) s.zones = ['open'];
+  if (s.home?.at && !(s.home.at.length === 2 && isFinite(s.home.at[0] + s.home.at[1]))) delete s.home.at; if (s.home && !SITES[s.home.site]) delete s.home.site; if (!Array.isArray(s.found)) s.found = []; s.found = s.found.filter(k => SITES[k]); if (s.lit && !SITES[s.lit]) s.lit = false;
   if (!s.home) s.home = { level: Math.min(5, s.stage + 1), mates: HOME.mates[Math.min(4, s.stage)] };
   const fresh = newRivals(); if (!s.rivals) s.rivals = fresh; for (const k in fresh) if (!s.rivals[k] || !isFinite(s.rivals[k].level + s.rivals[k].guards + s.rivals[k].mood)) s.rivals[k] = fresh[k];
   // saves from before generations: each shape the cell once had becomes an ancestor
   if (!Array.isArray(s.tree) || !s.tree.length) { const now = { stage: s.stage, diet: s.diet, cell: JSON.parse(JSON.stringify(s.cell)) }, old = Array.isArray(s.forms) ? s.forms.filter(f => Array.isArray(f?.cell?.parts)) : []; old[Math.max(0, old.length - 1)] = now; s.tree = old.map((f, i) => ({ gen: i + 1, stage: f.stage, diet: f.diet, cell: f.cell })); }
-  delete s.forms; const kin = freshFamily(); for (const k in kin) if (s[k] == null || Array.isArray(s[k]) !== Array.isArray(kin[k])) s[k] = kin[k]; s.traits = s.traits.filter(p => PARTS[p?.t]);
+  delete s.forms; const kin = freshFamily(); for (const k in kin) if (s[k] == null || Array.isArray(s[k]) !== Array.isArray(kin[k])) s[k] = kin[k]; s.traits = s.traits.filter(p => PARTS[p?.t] && !isMouth(p.t));
   // branches: anything that does not add up is dropped, and you are your main line again
   const good = c => Array.isArray(c?.parts) && c.parts.some(p => PARTS[p?.t]) && c.parts.every(p => isFinite(p?.a)); s.branches = Object.fromEntries(Object.entries(s.branches || {}).filter(([k, b]) => BRANCHES[k] && good(b?.cell)).map(([k, b]) => [k, { ...b, log: Array.isArray(b.log) ? b.log : [] }]));
   if (s.as && !(s.branches[s.as] && good(s.main?.cell))) { if (good(s.main?.cell)) { s.cell = s.main.cell; s.base = s.main.base; } s.as = null; } if (!s.as) s.as = s.main = null;
@@ -270,13 +308,16 @@ export function upgradeSave(s) {
 function forget(s) {
   const known = p => !!PARTS[p?.t], gene = g => !!g && (g.k === 'shape' || known(g)); s.cell.parts = s.cell.parts.filter(known); if (!s.cell.parts.length) return false;
   for (const c of [s.cell, s.base, s.elder, s.main?.cell, s.main?.base, ...Object.values(s.branches).map(b => b.cell), ...s.tree.map(f => f.cell)]) if (Array.isArray(c?.parts)) { c.parts = c.parts.filter(known); if (!c.parts.some(p => PARTS[p.t].group === 'Mouths')) c.parts.push({ t: s.diet === 'meat' ? 'jaw' : 'filter', a: 0 }); }
+  // from before a cell had only one mouth: what is taken off the cell you play is paid back
+  for (const c of [s.cell, s.base, s.elder, s.main?.cell, s.main?.base, ...Object.values(s.branches).map(b => b.cell), ...s.tree.map(f => f.cell)]) if (Array.isArray(c?.parts)) { const off = oneMouth(c); if (c === s.cell && off.length) { s.dna = (s.dna || 0) + off.reduce((n, p) => n + PARTS[p.t].cost, 0); const t = c.parts[mouthOf(c)].t; if (!s.unlocked.includes(t)) s.unlocked.push(t); } }
+  for (const q of s.kin) if (q?.gene?.k === 'extra' && isMouth(q.gene.t)) q.gene.k = 'strong';
   s.unlocked = s.unlocked.filter(t => PARTS[t]); s.dormant = s.dormant.filter(known); s.kin = s.kin.filter(q => gene(q.gene)); if (s.clutch && ![s.clutch.you, s.clutch.mate, s.clutch.egg || s.clutch.you].every(gene)) s.clutch = null;
   return true;
 }
 
 // how harsh the water is
-export const CHALLENGE = {   // prowl: hunters come for your newborns; visit: about how many seconds at home between hostile visitors
-  calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4, prowl: false, visit: 170 },
-  normal: { name: 'Normal', bite: .36, dmg: 1.55, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6, prowl: true, visit: 95 },
-  fierce: { name: 'Fierce', bite: .46, dmg: 2.05, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4, prowl: true, visit: 60 },
+export const CHALLENGE = {   // lurk: hunters at a feeding bed; prowl: hunters come for your newborns; visit: about how many seconds at home between hostile visitors; roam, roamEye and roamChase: the gaps between giant hunters before you have a home, how quickly they notice you and how long they chase
+  calm: { name: 'Calm', bite: .16, dmg: .7, hunger: 1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4, lurk: .7, prowl: false, visit: 170, roam: 1.7, roamEye: .6, roamChase: .6 },
+  normal: { name: 'Normal', bite: .36, dmg: 1.25, hunger: 1.6, chasers: 2, big: 4, lunge: 2.3, heal: .6, lurk: 1.2, prowl: true, visit: 95, roam: 1, roamEye: 1, roamChase: 1 },
+  fierce: { name: 'Fierce', bite: .46, dmg: 2.05, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4, lurk: 2, prowl: true, visit: 60, roam: .7, roamEye: 1.4, roamChase: 1.3 },
 };
