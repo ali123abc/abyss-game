@@ -1,6 +1,6 @@
 // The big map: all the places in the drop, who holds them and what each one is worth. The game waits while it is open.
 import { BRANCHES, SEA, SEAS, LESSONS, RIVALS, GROUND, GROUNDS, HOME, SHORE, ZONES, standing } from './data.js';
-import { geneName } from './family.js';
+import { stepName } from './family.js';
 
 const NS = 'http://www.w3.org/2000/svg', $ = s => document.querySelector(s), SCALE = .325;
 const make = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
@@ -21,12 +21,12 @@ export function seaFood(game, id) {
 // the branch of your family that lives at a rival reef, or how to start one there
 function branchLine(game, id) {
   const b = game.run.branches[id], D = BRANCHES[id]; if (!b) return [['A branch here', game.friendly(id) ? `With three mates at home you can settle one. ${D.note}` : 'Take this reef or make them your ally, and part of your family can live here.']];
-  return [[`Your ${D.name}`, !game.settledAt(id) ? 'In hiding until this reef is friendly again' : `Split off at generation ${b.gen}${b.log.length ? `. Since then: ${[...new Set(b.log.map(g => geneName(g).replace(': ', ' ')))].slice(-3).join(', ').toLowerCase()}` : ''}`]];
+  return [[`Your ${D.name}`, !game.settledAt(id) ? 'In hiding until this reef is friendly again' : `Split off at generation ${b.gen}${b.log.length ? `. Since then: ${[...new Set(b.log.map(g => stepName(g)))].slice(-3).join(', ').toLowerCase()}` : ''}`]];
 }
 /** Everything the panel says about a place. */
 export function describe(game, id) {
   const R = game.run, s = status(game, id), D = GROUNDS[id], q = R.grounds[id], under = game.raid?.at === id, lines = [];
-  if (id === 'home') return { title: 'Your home reef', state: under ? 'Under attack' : `Level ${R.home.level}, ${mates(R.home.mates)}`, lines: [['Food', `Feeds ${mates(GROUND.home)} of any kind`], ...(seaFood(game, id) ? [seaFood(game, id)] : []), ['Nesting room', `${mates(HOME.mates[R.home.level - 1])}`]] };
+  if (id === 'home') return { title: game.homeSite?.name || 'Your home reef', state: under ? 'Under attack' : `Level ${R.home.level}, ${mates(R.home.mates)}`, lines: [['Food', `Feeds ${mates(game.homeBase())} of any kind`], ...(seaFood(game, id) ? [seaFood(game, id)] : []), ['Nesting room', `${mates(HOME.mates[R.home.level - 1])}`], ...(game.homeSite ? [['Benefit', game.homeSite.good], ['Catch', game.homeSite.bad]] : [])] };
   if (RIVALS[id]) return s === 'unknown' ? { title: 'Unknown', state: 'Not visited yet', lines: [['', 'Swim there to find out who lives here.']] } : { title: `${RIVALS[id].name} reef`, state: { yours: 'Your outpost', allied: 'Your ally', hostile: 'Hostile', wary: 'Wary of you' }[s], lines: s === 'yours' ? [['Benefit', 'Room for two more mates, and DNA'], ...branchLine(game, id)] : [['About them', RIVALS[id].note], ['Reef level', String(R.rivals[id].level)], ...(R.rivals[id].learned?.length ? [['Learned from you', R.rivals[id].learned.map(k => LESSONS[k].text).join('; ')]] : []), ...branchLine(game, id), ...(game.struggling(id) ? [['Right now', 'Going hungry. A gift counts double.']] : [])] };
   if (s === 'unknown') return { title: 'Unknown feeding ground', state: 'Not visited yet', lines: [['Region', ZONES[D.zone].name], ['', 'Swim there to see what it is worth.']] };
   const n = Math.floor(game.worth(id, null) + .001), now = seaFood(game, id), owner = RIVALS[q.owner]?.name; lines.push(['Food', `Algae for ${D.algae}, prey for ${D.prey}. ${s === 'allied' ? `Your ally shares enough for ${mates(Math.floor(n / 2))}` : `Feeds ${mates(n)} of your kind`}`], ...(now ? [[now[0], now[1]]] : []), ['Benefit', D.gain], ['Catch', D.risk]);
@@ -50,6 +50,7 @@ export class Atlas {
   choose(id) { this.pick = id; this.draw(); }
   draw() {
     const game = this.game, R = game.run, G = R.geo, P = game.player, [x, y] = at([Math.max(-140, Math.min(140, G.x)), Math.max(-140, Math.min(140, G.y))]); this.me.setAttribute('transform', `translate(${x} ${y}) rotate(${90 - (P?.h || 0) * 180 / Math.PI})`);
+    { const [hx, hy] = at(R.home.at || [0, 0]); this.marks.home.setAttribute('transform', `translate(${hx} ${hy})`); }
     for (const id of PLACES) {
       const g = this.marks[id], s = status(game, id), n = id === 'home' ? 'Home' : (RIVALS[id] || GROUNDS[id]).name, under = game.raid?.at === id; g.dataset.s = s; g.classList.toggle('chosen', id === this.pick); g.classList.toggle('under', under); g.classList.toggle('poorer', s !== 'unknown' && !!seaFood(game, id)?.[2]); g.classList.toggle('marked', R.mark === id); g.setAttribute('aria-label', s === 'unknown' ? 'Not visited yet' : `${n}, ${describe(game, id).state}`);
       g.querySelector('.sign').textContent = under ? '!' : s === 'unknown' ? '?' : ''; g.querySelector('.label').textContent = s === 'unknown' ? '' : n; g.style.setProperty('--c', id === 'home' ? '#ff9e85' : (RIVALS[GROUNDS[id] ? R.grounds[id].owner : id] || GROUNDS[id]).line);

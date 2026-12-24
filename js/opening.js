@@ -241,8 +241,6 @@ export class Opening {
   makeOthers() {
     this.giant = new CellModel(SPECIES.leviathan.look, 1); this.giant.group.visible = false; this.shadowC = { value: new THREE.Color() }; for (const m of [this.giant.lm, this.giant.mm, this.giant.eyeMat]) m.uniforms.uWater = this.shadowC;   // a dark shape, not lost in the haze
     this.scene.add(this.giant.group);
-    // neighbours that come into view once the cell reaches open water
-    this.others = [['mote', -6, 4.6, 7.8, .3], ['mote', -4.8, 5.4, 7.2, -.2], ['mote', 6.4, -.6, 7.4, 2.8], ['dartling', 7.6, 4.8, 6.6, 2.6], ['dartling', 8.6, 5.6, 6.2, 2.6], ['dartling', 8.9, 4.2, 6.4, 2.7], ['pufflet', -7.8, -1.2, 5.6, .5], ['thornback', 4.6, 7.4, 4.4, -1.9]].map(([k, x, y, z, a]) => { const m = new CellModel(SPECIES[k].look, .5); m.group.visible = false; this.scene.add(m.group); return { m, x, y, z, a, r: SPECIES[k].r * .5 }; });
   }
   // silt, bubbles, smoke and drifting specks. Each one's whole life is worked out in the shader from the clock
   makeDust() {
@@ -346,14 +344,13 @@ export class Opening {
   moveOthers(dt, t) {
     const g = this.giant, k = (t - SHADOW[0]) / (SHADOW[1] - SHADOW[0]); g.group.visible = k > 0 && k < 1;
     if (g.group.visible) { this.shadowC.value.copy(this.u.uDeep.value).lerp(this.u.uMid.value, .12); g.setFog(.97); g.update(dt, 2.7, mix(-19, 17, k), 13, 4.3 + Math.sin(k * 3) * .6, -.02, .25); g.group.rotation.x = .75; }
-    for (const o of this.others) { const m = o.m; m.group.visible = t > LEAVE; if (!m.group.visible) continue; const s = t - 41, x = o.x + Math.cos(o.a) * s * .45, y = o.y + Math.sin(o.a) * s * .45; m.setFog(mix(.96, .3 + (9 - o.z) * .11, ease(LEAVE + 1, 41, t))); m.update(dt, o.r, x, y, o.z + Math.sin(t * .6 + o.x) * .15, o.a + Math.sin(t * .5 + o.y) * .2, .35); }
   }
 
   resize(w, h, ratio) { this.w = w; this.h = h; this.ratio = ratio; this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(ratio); this.composer.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.u.uAsp.value = w / h; this.u.uRes.value.set(w * ratio, h * ratio); this.u.uPx.value = h * ratio / Math.tan(FOV * Math.PI / 360); }
   render() { this.composer.render(); }
   dispose() {
     this.score.stop();
-    for (const m of [this.cell, this.giant, ...this.others.map(o => o.m)]) m.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); o.material?.dispose(); });
+    for (const m of [this.cell, this.giant]) m.dispose(); this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); o.material?.dispose(); });
     for (const p of this.composer.passes) p.dispose?.(); this.composer.dispose(); this.renderer.toneMappingExposure = this.kept.exposure; this.renderer.toneMapping = this.kept.mapping; waterColor.value.copy(this.kept.water);
   }
 }

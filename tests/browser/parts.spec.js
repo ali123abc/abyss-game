@@ -45,7 +45,8 @@ test('Breakaway tail: a hunter takes the false head and leaves you alone, and it
 test('Scent plume: small cells come to you, and a hunter smells it too', async ({ game, page }) => {
   await alone(game, page, cell('meat', { t: 'plume', a: .85 }), 'meat');
   const r = await page.evaluate(() => {
-    const g = __game.game, P = g.player, far = P.r * 6, small = [0, 2, 4].map(a => g.addCell('mote', P.x + Math.cos(a) * far, P.y + Math.sin(a) * far)), big = g.addCell('razorfin', P.x - P.r * 9, P.y); big.ai.hold = 9; const e = g.run.energy, gap = () => small.reduce((s, c) => s + Math.hypot(c.x - P.x, c.y - P.y), 0) / 3, was = gap();
+    const g = __game.game, P = g.player, far = P.r * 6, small = [0, 2, 4].map(a => g.addCell('mote', P.x + Math.cos(a) * far, P.y + Math.sin(a) * far)), big = g.addCell('razorfin', P.x - P.r * 9, P.y); big.ai.hold = 9; small.forEach((c, i) => { c.h = [0, 2, 4][i] + Math.PI / 2; });   // side-on, so how far they must turn is not left to luck
+    const e = g.run.energy, gap = () => small.reduce((s, c) => s + Math.hypot(c.x - P.x, c.y - P.y), 0) / 3, was = gap();
     g.input.plume = true; g.update(1 / 30); const spent = e - g.run.energy, hunted = big.ai.target === P; g.vanish(big); for (let i = 0; i < 90; i++) { g.input.x = g.input.y = 0; g.update(1 / 30); } const now = gap(); for (let i = 0; i < 120; i++) g.update(1 / 30); return { was, now, spent, hunted, over: !g.scent };
   });
   expect(r.spent).toBeGreaterThan(20); expect(r.now).toBeLessThan(r.was * .75); expect(r.hunted).toBe(true); expect(r.over).toBe(true);

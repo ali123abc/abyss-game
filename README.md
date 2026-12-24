@@ -1,6 +1,6 @@
 # Abyss (working title: First Drop)
 
-A 3D evolution game that runs in the browser. You start as a speck in a tide pool, eat algae or meat, claim an old reef as your first home, raise a family there, redesign your cell in a 3D editor, deal with four rival colonies, and finally swim for the shore.
+A 3D evolution game that runs in the browser. You start as a speck in a tide pool, eat algae or meat, survive until you find a first home, raise a family there, redesign your cell in a 3D editor, deal with four rival colonies, and finally swim for the shore.
 
 ## Playing it
 
@@ -18,7 +18,7 @@ Then open http://localhost:8000.
 | Zoom | Mouse wheel, + and -, or pinch |
 | Call a mate, once you can have young | F |
 | Change your colours, at your reef | C |
-| Expand the reef, offer a gift, leave a mate on a ground, or settle a branch | G |
+| Settle in your first home, expand the reef, offer a gift, leave a mate on a ground, or settle a branch | G |
 | Swap to a branch of your family, or back | T |
 | Rally mates | R |
 | Open the map | M, or tap the small map |
@@ -30,11 +30,13 @@ The game follows whichever you used last, the keys or the mouse. To lock it to o
 
 Bites only count on soft spots, which pulse pink on nearby cells. Spikes hurt whoever bites them, and shell blocks hits until it cracks.
 
-You start alone. Once you have eaten a little, a faint light at the edge of the screen shows the way to an old, empty reef. Stay beside it for 20 seconds and its colour comes back: it is your first home, and two mates join you. Until then you can't have young, no one raids you, and dying puts you back where you began.
+You start alone, in an ocean with nothing in it but food and things that eat you. Giant hunters pass now and then. A `?` over one fills up as it notices you, and `!` means it is coming. Swim between rocks, or keep still in the weeds, and it loses you. The first time you meet a kind of cell, a label says whether it hunts you.
+
+Four places could be your first home, and each is good at something and bad at something. Once you have found two of them and your growth bar is nearly full, press G beside one to settle there. Stay close for about 25 seconds while your coral takes root. Something else will want the place too. Until you have a home you can't have young and no one raids you, and when you die your next egg hatches in a rock shelter nearby. The places are in `SITES`, the rocks in `SHELTERS` and the giants in `ROAM`, all in `js/data.js`.
 
 You can have young twice in each growth stage: at half growth, and when fully grown. Swim up to a mate whose difference you like and call it. Three young hatch, you choose one, and then shape it in the creator. The gallery keeps your family tree.
 
-Your home feeds five mates. For a larger family you need feeding grounds, which appear on your map (M) when your reef reaches level 3. Eight of them lie around the drop. Creatures guard three, and the champions of rival colonies guard five. A guardian stays on its ground, heals if you leave, and grows as you do. Wait until it is worn out, then bite or ram it. Win, and a mate moves in to look after the ground. Bring more mates and press G to leave them there too. Allies share their grounds.
+Your home feeds about five mates, depending on where it is. For a larger family you need feeding grounds, which appear on your map (M) when your reef reaches level 3. Eight of them lie around the drop. Creatures guard three, and the champions of rival colonies guard five. A guardian stays on its ground, heals if you leave, and grows as you do. Wait until it is worn out, then bite or ram it. Win, and a mate moves in to look after the ground. Bring more mates and press G to leave them there too. Allies share their grounds.
 
 Hostile colonies can attack your reef or a ground you hold. You get a warning, and if you can't get there in time, the mates there fight alone. To reach the shore, grow to your full size, hold or share three grounds, and live through two changes of the sea.
 
@@ -54,6 +56,7 @@ Progress is saved in the browser.
 | `js/game.js` | The simulation: survival, fighting, behaviour, reefs and raids |
 | `js/grounds.js` | Feeding grounds: guardians, keepers, food for the family, and attacks on them |
 | `js/seas.js` | Changes of the sea: warnings, food, and the family shrinking and recovering |
+| `js/beds.js` | Feeding beds: where algae grows on leaves, how it grows back, and the hunters that circle there |
 | `js/rivals.js` | How rival colonies go hungry, and learn from losing to you |
 | `js/branches.js` | Branches of the family: settling, adapting and playing as one |
 | `js/atlas.js` | The big map |
@@ -71,7 +74,7 @@ Progress is saved in the browser.
 | `js/opening.js` | The hatching scene from Chapter 1. To watch it on its own, open `/opening.html` |
 | `js/intro.js` | Plays that scene when a new game starts, and fades from it into the game |
 | `js/opening-times.js` | When each thing in that scene happens, and its words |
-| `js/score.js` | The music of that scene, played with the recordings in `audio/` |
+| `js/score.js` | The written music, for that scene and for reaching the shore, played with the recordings in `audio/` |
 | `js/main.js` | Menus, on-screen display, controls and saving |
 | `vendor/` | Three.js (MIT licence, see `vendor/three-LICENSE.txt`) |
 | `tests/unit/`, `tests/browser/` | The automatic checks, described below |

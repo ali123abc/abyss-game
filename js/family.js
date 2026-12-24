@@ -1,6 +1,6 @@
 // Generations: how traits pass from parent to young, how mutations happen, and the record of the family.
 // Nothing here draws or moves anything. A "gene" is one small change to a design, such as a stronger part or a longer body.
-import { SEAS, PARTS, SLOTS, SIZES, MAXG, cellStats, single } from './data.js';
+import { SEAS, PARTS, SLOTS, SIZES, MAXG, cellStats, single, isMouth, mouthOf } from './data.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), any = l => l[Math.floor(Math.random() * l.length)];
 export const copyCell = c => ({ ...c, parts: c.parts.map(p => ({ ...p })) });
@@ -30,7 +30,7 @@ export function freeSpot(cell, t) {
 }
 // can this gene still change this design?
 export function fits(g, cell, slots) {
-  const has = cell.parts.some(p => p.t === g.t), room = cell.parts.length < slots;
+  const has = cell.parts.some(p => p.t === g.t), room = cell.parts.length < slots; if (g.k !== 'strong' && isMouth(g.t)) return g.k !== 'extra' && !has;   // another kind of mouth takes the place of the old one
   return g.k === 'strong' ? cell.parts.some(p => p.t === g.t && (p.g || 0) < MAXG) : g.k === 'shape' ? !!shaped(cell, g.t) : g.k === 'extra' ? has && room : g.k === 'new' ? !has && room : room;
 }
 // the young that carries this gene. `at` is the part that changed, or -1
@@ -38,20 +38,23 @@ export function express(cell, g) {
   let c = copyCell(cell), at = -1;
   if (g.k === 'shape') c = shaped(cell, g.t) || c;
   else if (g.k === 'strong') { c.parts.forEach((p, i) => { if (p.t === g.t && (p.g || 0) < MAXG && (at < 0 || (p.g || 0) < (c.parts[at].g || 0))) at = i; }); if (at >= 0) c.parts[at].g = Math.min(MAXG, (c.parts[at].g || 0) + (g.n || 1)); }
+  else if (isMouth(g.t)) { const i = mouthOf(c); if (g.k !== 'extra' && c.parts[i]?.t !== g.t) { const p = { t: g.t, a: i < 0 ? 0 : c.parts[i].a, gift: true, ...(g.k === 'back' && g.part?.g && { g: g.part.g }) }; if (i < 0) at = c.parts.push(p) - 1; else c.parts[at = i] = p; } }
   else { const p = g.k === 'back' ? { t: g.t, ...g.part } : { t: g.t }; p.a = freeSpot(c, g.t); if (single(p)) delete p.solo; p.gift = true; at = c.parts.push(p) - 1; }
   return { cell: c, at };
 }
+const swaps = g => (g.k === 'new' || g.k === 'back') && isMouth(g.t);   // changes what the cell eats with
 const low = s => s[0].toLowerCase() + s.slice(1);
-export const geneName = g => g.k === 'shape' ? SHAPES[g.t].text : { strong: g.n > 1 ? 'Much stronger ' : 'Stronger ', extra: 'Extra ', new: 'New: ', back: 'Throwback: ' }[g.k] + low(PARTS[g.t].name);
+export const geneName = g => g.k === 'shape' ? SHAPES[g.t].text : { strong: g.n > 1 ? 'Much stronger ' : 'Stronger ', extra: 'Extra ', new: isMouth(g.t) ? 'New mouth: ' : 'New: ', back: 'Throwback: ' }[g.k] + low(PARTS[g.t].name);
+export const stepName = g => geneName(g).replace('mouth: ', '').replace(': ', ' ');   // the same, inside a sentence
 // what the change does, in words. shape changes are always a trade
 export function geneNote(g, cell) {
-  if (g.k !== 'shape') return g.k === 'strong' ? PARTS[g.t].more : g.k === 'extra' && PARTS[g.t].group === 'Mouths' ? 'Feeds from another side as well.' : PARTS[g.t].text;
+  if (g.k !== 'shape') return g.k === 'strong' ? PARTS[g.t].more : swaps(g) && mouthOf(cell) >= 0 ? `${PARTS[g.t].text} It takes the place of the ${low(PARTS[cell.parts[mouthOf(cell)].t].name)}.` : PARTS[g.t].text;
   const a = cellStats(cell), b = cellStats(express(cell, g).cell), up = [], down = [];
   for (const [n, f] of [['speed', s => s.speed], ['turning', s => s.turn], ['health', s => s.tough]]) { const d = Math.round((f(b) / f(a) - 1) * 100); if (d) (d > 0 ? up : down).push(`${n} ${d > 0 ? 'up' : 'down'} ${Math.abs(d)}%`); }
   const s = [...up, ...down].join(', '); return s ? s[0].toUpperCase() + s.slice(1) + '.' : '';
 }
 const strongest = (cell, w) => { const l = [...new Set(cell.parts.filter(p => (p.g || 0) < MAXG).map(p => p.t))]; return l.length ? { k: 'strong', t: weighted(l, w) } : null; };
-const extra = (cell, w, l = [...new Set(cell.parts.map(p => p.t))]) => l.length ? { k: 'extra', t: weighted(l, w) } : null;
+const extra = (cell, w, l = [...new Set(cell.parts.map(p => p.t))].filter(t => !isMouth(t))) => l.length ? { k: 'extra', t: weighted(l, w) } : null;
 const one = () => 1, shapes = cell => Object.keys(SHAPES).filter(t => shaped(cell, t));
 
 // the small difference that makes a reef mate its own cell
@@ -72,7 +75,7 @@ export const familyCell = run => run.base || run.cell;
 export function newbornGene(cell, slots, living) { const l = living.filter(g => fits(g, cell, slots)); return l.length && Math.random() > FRESH ? { ...any(l) } : kinGene(cell, slots); }
 // parts carried for long enough become family traits. Returns the names of the new ones
 export function establish(run) {
-  const made = []; for (const p of run.cell.parts) if (p.n >= SETTLED && !run.traits.some(q => q.t === p.t)) { const { n, ...part } = p; run.traits.push(part); made.push(PARTS[p.t].name); } return made;
+  const made = []; for (const p of run.cell.parts) if (p.n >= SETTLED && !isMouth(p.t) && !run.traits.some(q => q.t === p.t)) { const { n, ...part } = p; run.traits.push(part); made.push(PARTS[p.t].name); } return made;
 }
 // how a relative looks: the family design, its own difference, and every family trait even if you no longer carry it
 export function relative(run, gene) { const c = gene ? express(familyCell(run), gene).cell : copyCell(familyCell(run)); for (const q of run.traits) if (!c.parts.some(p => p.t === q.t)) c.parts.push({ ...q, a: freeSpot(c, q.t) }); return c; }
@@ -80,7 +83,7 @@ export function relative(run, gene) { const c = gene ? express(familyCell(run), 
 // with nobody left, a last egg hatches with your own design
 export function carryOn(run, slots) {
   const grown = run.kin.filter(q => !q.up), heir = grown.length ? any(grown) : run.kin.length ? any(run.kin) : null; if (!heir) return { egg: true };
-  const base = familyCell(run), gene = fits(heir.gene, base, slots) ? heir.gene : kinGene(base, slots), { cell, at } = express(base, gene); run.base = copyCell(base); if (cell.parts[at]?.gift) { delete cell.parts[at].gift; cell.parts[at].n = 1; } run.cell = cell;
+  const base = familyCell(run), gene = fits(heir.gene, base, slots) && !swaps(heir.gene) ? heir.gene : kinGene(base, slots), { cell, at } = express(base, gene); run.base = copyCell(base); if (cell.parts[at]?.gift) { delete cell.parts[at].gift; cell.parts[at].n = 1; } run.cell = cell;
   run.kin.splice(run.kin.indexOf(heir), 1); run.home.mates = Math.max(0, run.home.mates - 1); const e = lineage(run); e.on = { n: (e.on?.n || 0) + 1, gene: { ...gene } }; return { id: heir.id, gene };
 }
 
@@ -92,7 +95,7 @@ export function mutate(run, group = null, avoid = []) {
   const cell = run.cell, slots = slotsNow(run), lean = n => .35 + amountOf(run, n), w = t => lean(PARTS[t].group), taken = g => avoid.some(o => geneName(o) === geneName(g)), inGroup = t => !group || PARTS[t].group === group;
   const own = [...new Set(cell.parts.map(p => p.t))].filter(inGroup), make = {
     strong: () => { const l = own.filter(t => cell.parts.some(p => p.t === t && (p.g || 0) < MAXG)); return l.length && { k: 'strong', t: weighted(l, w) }; },
-    extra: () => own.length && { k: 'extra', t: weighted(own, w) },
+    extra: () => { const l = own.filter(t => !isMouth(t)); return l.length && { k: 'extra', t: weighted(l, w) }; },
     shape: () => { const l = group ? [] : shapes(cell); return l.length && { k: 'shape', t: weighted(l, t => lean(SHAPES[t].group)) }; },
     back: () => { const l = run.dormant.filter(p => PARTS[p.t] && inGroup(p.t)); if (!l.length) return null; const part = weighted(l, p => w(p.t)); return { k: 'back', t: part.t, part }; },
     new: () => { const l = Object.keys(PARTS).filter(t => !run.unlocked.includes(t) && inGroup(t)); return l.length && { k: 'new', t: weighted(l, w) }; },
@@ -101,7 +104,7 @@ export function mutate(run, group = null, avoid = []) {
   // young born during a change of the sea often have something that helps with it
   const sea = run.sea?.phase === 'on' && !group && Math.random() < TIDE && SEAS[run.sea.kind], apt = !sea ? [] : [...sea.parts.map(t => own.includes(t) ? cell.parts.some(p => p.t === t && (p.g || 0) < MAXG) ? { k: 'strong', t } : { k: 'extra', t } : { k: 'new', t }), ...sea.shapes.map(t => ({ k: 'shape', t }))].filter(g => fits(g, cell, slots) && !taken(g));
   if (apt.length) return { ...any(apt), why: `${sea.born}. This will help.` };
-  let g = null; for (let i = 0; i < 40 && !g; i++) { const kind = i < 12 ? weighted(Object.keys(ODDS), k => ODDS[k]) : any(['strong', 'extra', 'shape', 'known']), q = make[kind]() || make.strong(); if (q && fits(q, cell, slots) && (i > 25 || !taken(q))) g = q; }
+  let g = null; for (let i = 0; i < 40 && !g; i++) { const kind = i < 3 && group === 'Mouths' && Math.random() < .35 ? 'known' : i < 12 ? weighted(Object.keys(ODDS), k => ODDS[k]) : any(['strong', 'extra', 'shape', 'known']), q = make[kind]() || make.strong(); if (q && fits(q, cell, slots) && (i > 25 || !taken(q))) g = q; }
   g = g || kinGene(cell, slots); const from = groupOf(g); return { ...g, why: group ? 'You guided this change.' : g.k === 'back' ? 'An old family trait has come back.' : amountOf(run, from) >= .6 ? WHY[from] : 'Pure chance.' };
 }
 // three young: one like you, one like your mate, and a surprise that stays in its egg until you hatch or guide it.
@@ -124,6 +127,7 @@ export function settle(run, pick, cell) {
   const c = run.clutch, genes = { you: c.you, mate: c.mate, egg: openEgg(run) }, gene = genes[pick], born = youngFrom(run, gene), kept = new Set(cell.parts.filter(p => p.id != null).map(p => p.id));
   if (gene.k === 'back') { const i = run.dormant.findIndex(p => p.t === gene.t); if (i >= 0) run.dormant.splice(i, 1); }
   for (const p of born.parts) if (!kept.has(p.id) && !p.gift) run.dormant.unshift({ t: p.t, a: p.a, ...(p.g && { g: p.g }), ...(p.s && { s: p.s }) }); run.dormant.length = Math.min(6, run.dormant.length);
+  if (swaps(gene)) { const { a, g, s, t } = run.cell.parts[mouthOf(run.cell)] || {}; if (t) run.dormant.unshift({ t, a, ...(g && { g }), ...(s && { s }) }); run.dormant.length = Math.min(6, run.dormant.length); }   // the old mouth may come back one day
   if (!run.unlocked.includes(gene.t) && gene.k === 'new') run.unlocked.push(gene.t);
   for (const p of cell.parts) { delete p.id; delete p.gift; } run.cell = cell; run.base = null; run.clutch = null; run.life = {}; run.used = {};
   const plain = ({ why, part, ...g }) => g, others = Object.keys(genes).filter(k => k !== pick);

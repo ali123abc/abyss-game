@@ -1,4 +1,5 @@
 // Builds and animates every cell in the game from a small "look" description.
+import { boulders } from './cover.js';
 import * as THREE from '../vendor/three.module.min.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -289,3 +290,28 @@ export function reefGeometry(plan, CORAL = HOMECORAL) {
   }
   return g.build();
 }
+
+// boulders round a hiding place, mossy on top, with weed leaning in over it
+export function shelterGeometry(kind) {
+  const g = new Parts(), rnd = i => { const s = Math.sin(i * 41.7 + kind * 9.1) * 7351; return s - Math.floor(s); }, stone = ['#6f7a84', '#7d8488', '#646f7e'], moss = ['#5f9a58', '#83b35c', '#4a8a6c'];
+  boulders(kind).forEach((l, n) => {
+    g.ball(V(l.x, l.y, -.45), l.r, stone[n % 3], undefined, V(1, 1, .9), 22); g.ball(V(l.x, l.y, -2), l.r * 1.1, '#3f4a5c', undefined, V(1, 1, 1.2), 14);
+    for (let j = 0; j < 4; j++) { const b = Math.atan2(-l.y, -l.x) + (j - 1.5) * .8, L = 1 + rnd(n * 11 + j) * 1.1, x = l.x + Math.cos(b) * l.r * .6, y = l.y + Math.sin(b) * l.r * .6; g.tube(t => V(x + Math.cos(b) * L * t, y + Math.sin(b) * L * t, .1 + .8 * Math.sin(t * 2.4)), t => .15 * (1 - t * .8), 9, 6, moss[(n + j) % 3], '#a8d878', t => [-Math.sin(b), Math.cos(b), .16 * t, t * 2.4 + n + j], .45); }
+  });
+  return g.build();
+}
+// plain stone: rough, not see-through, with moss where it faces up
+export const stoneMaterial = () => new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uWater: waterColor, uFog: { value: .16 } },
+  vertexShader: `attribute vec4 aW; attribute vec3 color; uniform float uT; varying vec3 vC,vN,vP; varying float vS;
+    void main(){ vec3 p=position; vP=position; vS=step(.001,abs(aW.z)); p.xy+=aW.xy*aW.z*sin(uT*1.3-aW.w);
+      if(vS<.5) p+=normal*(sin(p.x*3.1+p.y*1.7)*.07+sin(p.y*4.3-p.z*2.9+p.x)*.06+sin(p.x*7.7-p.z*5.+p.y*6.1)*.03);
+      vC=color; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+  fragmentShader: `uniform vec3 uWater; uniform float uFog; varying vec3 vC,vN,vP; varying float vS;
+    float h(vec3 p){ p=fract(p*vec3(.1031,.103,.0973)+.1); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
+    float n(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+    void main(){ vec3 N=normalize(vN), c=vC; float a=n(vP*2.2), b=n(vP*7.+4.), d=n(vP*17.);
+      if(vS<.5){ N=normalize(N+(vec3(a,b,d)-.5)*.75); c*=.62+.5*a+.3*b*d; float crack=smoothstep(.06,.0,abs(n(vP*1.9+9.)-.5)); c*=1.-.45*crack; c=mix(c,mix(vec3(.13,.3,.12),vec3(.36,.52,.18),b),smoothstep(.52,.68,a*.6+N.z*.3+b*.12)*smoothstep(-.9,.1,vP.z)); }
+      float l=max(0.,dot(N,normalize(vec3(-.5,.65,.6)))); c*=.3+.95*l; c*=mix(.35,1.,smoothstep(-2.4,-.1,vP.z)); c=mix(c,uWater,uFog+.3*smoothstep(-.5,-2.4,vP.z)); gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
