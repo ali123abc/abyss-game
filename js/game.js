@@ -1,5 +1,5 @@
 // The simulation: survival rules, feeding, fighting, growth and the behaviour of every other cell.
-import { SEAS, loadSea, START, SHORE, RIVALS, GROUND, GROUNDS, loadGrounds, HOSTILE, ALLY, giftCost, HOME, ZONES, zoneAt, SPECIES, PARTS, SLOTS, CHALLENGE, STAGE_R, STAGE_NEED, cellStats, sides, armourOf, FOOD } from './data.js';
+import { DASH, SEAS, loadSea, START, SHORE, RIVALS, GROUND, GROUNDS, loadGrounds, HOSTILE, ALLY, giftCost, HOME, ZONES, zoneAt, SPECIES, PARTS, SLOTS, CHALLENGE, STAGE_R, STAGE_NEED, cellStats, sides, armourOf, FOOD } from './data.js';
 import { CellModel } from './cell.js';
 import { express, fits, kinGene, strangerGene, slotsNow, settle, record, NEXT, GROW, familyCell, newbornGene, establish, relative, carryOn, copyCell } from './family.js';
 import * as powers from './powers.js';
@@ -367,8 +367,8 @@ export class Game {
     f += (w - f) * (1 - Math.exp(-dt * accel * (w > f ? 1 : .55) / m)); l *= Math.exp(-dt * 2.3 * (1 + .45 * Math.min(3, c.fins || 0)) / m); c.vx = co * f - si * l; c.vy = si * f + co * l; c.model.slip = clamp(-l / (c.r * 9), -.35, .35);
   }
   drivePlayer(P, dt, sc) {
-    const I = this.input, m = Math.min(1, hyp(I.x, I.y)); this.run.energy = clamp(this.run.energy + dt * (this.run.hunger > 10 ? 15 : 6), 0, 100);
-    if (I.dash) { I.dash = false; if (P.dash < -.25 && this.spend(P.dashCost)) { P.dash = .32; const v = P.speed * sc * P.dashPow, bx = P.x - Math.cos(P.h) * P.r, by = P.y - Math.sin(P.h) * P.r; P.vx = Math.cos(P.h) * v; P.vy = Math.sin(P.h) * v; P.model.kick(5); this.lived('Movement'); this.used(2, 'jet', 'flagellum'); this.emit('dash'); this.world.burst(bx, by, '#e8fffb', 14, P.r * 2.5, P.r * .3); this.world.addRing(bx, by, P.r * 1.5, '#dffff6', .45); } }
+    const I = this.input, m = Math.min(1, hyp(I.x, I.y)); P.spent = Math.max(0, (P.spent || 0) - dt); if (!P.spent) this.run.energy = clamp(this.run.energy + dt * DASH.back * (this.run.hunger > 10 ? 1 : DASH.starving), 0, 100);
+    if (I.dash) { I.dash = false; if (P.dash < -.25 && this.spend(P.dashCost)) { P.dash = DASH.time; P.spent = DASH.tired; const v = P.speed * sc * P.dashPow, bx = P.x - Math.cos(P.h) * P.r, by = P.y - Math.sin(P.h) * P.r; P.vx = Math.cos(P.h) * v; P.vy = Math.sin(P.h) * v; P.model.kick(5); this.lived('Movement'); this.used(2, 'jet', 'flagellum'); this.emit('dash'); this.world.burst(bx, by, '#e8fffb', 14, P.r * 2.5, P.r * .3); this.world.addRing(bx, by, P.r * 1.5, '#dffff6', .45); } }
     if (I.toxin) { I.toxin = false; if (P.toxin && this.spend(30)) { this.world.addCloud(P.x - Math.cos(P.h) * P.r, P.y - Math.sin(P.h) * P.r, P.r * (2 + .5 * P.toxin)); P.model.kick(-4); this.lived('Abilities'); this.used(4, 'toxin'); this.emit('toxin'); } }
     if (I.zap) { I.zap = false; if (P.zap && this.spend(45)) { const R = P.r * (3.2 + .6 * P.zap); this.world.addRing(P.x, P.y, R, '#fff27a', .55, 1); P.model.kick(5); this.world.shake = Math.max(this.world.shake, .6); this.lived('Abilities'); this.used(4, 'zap'); this.emit('zap'); for (const c of [...this.cells]) if (c !== P && !this.pals(P, c) && hyp(c.x - P.x, c.y - P.y) < R + c.r * .6) { this.how = 'shock'; this.hurt(c, weight(P.r) * 3.2 * P.zap, P); this.how = null; c.ai.stun = c.steady ? .6 : 2.4; c.ai.state = 'wander'; c.ai.target = null; } } }
     powers.act(this, P); const cold = SEAS[this.sea]?.slow, v = P.speed * sc * m * (cold ? 1 + (1 / cold - 1) * this.suited(this.sea) : 1) * (this.run.hunger <= 0 ? .75 : 1) * ((P.stun = Math.max(0, (P.stun || 0) - dt)) > 0 ? .3 : 1), to = m > .05 ? Math.atan2(I.y, I.x) : null;
@@ -560,9 +560,9 @@ export class Game {
   // a dash, or the charge of a Ramhorn
   ram(a, b, nx, ny) {
     const charge = a.charge && a.ai.lunge > 0; if (!(a.player ? a.dash > 0 && a.cool <= .2 : charge && a.cool <= 0) || this.pals(a, b) || (a.key && a.key === b.key) || (b.player && b.safe > 0)) return; if (nx * Math.cos(a.h) + ny * Math.sin(a.h) < .5) return;
-    a.cool = a.player ? .5 : 1; const armed = this.cover(a, this.side(a, b.x, b.y))?.k === 'spike', horn = a.horn || charge, dmg = 4.2 * weight(a.r) * (b.guard && b.ai.tired > 0 ? 2.4 : 1) * (horn && armed ? 1.8 : armed ? 1.3 : 1) * (armed && a.player ? a.sharp : 1), hit = this.strike(a, b, b.player ? Math.min(dmg, b.max * .2 * this.level.dmg * this.mercy) : dmg, a.x + nx * a.r, a.y + ny * a.r, horn ? 3 : 2, armed);
+    a.cool = a.player ? .5 : 1; const armed = this.cover(a, this.side(a, b.x, b.y))?.k === 'spike', horn = a.horn || charge, dmg = (a.player ? DASH.ram : 4.2) * weight(a.r) * (b.guard && b.ai.tired > 0 ? a.player ? 4.2 : 2.4 : 1) * (horn && armed ? 1.8 : armed ? 1.3 : 1) * (armed && a.player ? a.sharp : 1), hit = this.strike(a, b, b.player ? Math.min(dmg, b.max * .2 * this.level.dmg * this.mercy) : dmg, a.x + nx * a.r, a.y + ny * a.r, horn ? 3 : 2, armed);
     a.model.kick(-6); b.model.kick(-7); this.world.addRing((a.x + b.x) / 2, (a.y + b.y) / 2, a.r * 1.8, '#ffffff', .35); const f = hit ? 7 : 4; b.vx += nx * a.r * f; b.vy += ny * a.r * f; if (!hit) { a.vx -= nx * a.r * 5; a.vy -= ny * a.r * 5; }
-    if (!b.player && hit) { b.ai.state = 'flee'; b.ai.from = a; b.ai.hold = 1.4; b.ai.target = null; } if (a.player || b.player) this.world.shake = Math.max(this.world.shake, .5); if (hit) this.emit(a.player ? 'bite' : b.player ? 'ouch' : 'far', b);
+    if (!b.player && hit && !(a.player && b.r > a.r * 1.15)) { b.ai.state = 'flee'; b.ai.from = a; b.ai.hold = 1.4; b.ai.target = null; } if (a.player || b.player) this.world.shake = Math.max(this.world.shake, .5); if (hit) this.emit(a.player ? 'bite' : b.player ? 'ouch' : 'far', b);
   }
   hurt(c, dmg, by, soft) {
     if ((by && this.pals(c, by)) || (c.kin && c.safe > 0)) return; if ((c.clan || c.champ) && (by?.player || by?.kin)) { this.offend(c.clan || c.champ, c, by); if (by.player) this.felt(c.clan || c.champ, soft ? 'poison' : this.how || (by.dash > 0 ? 'ram' : 'close'), dmg / c.max); }

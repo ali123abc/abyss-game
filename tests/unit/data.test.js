@@ -40,7 +40,7 @@ test('challenge levels get harder in order', () => { const { calm, normal, fierc
 
 test('old saves are brought up to date, and broken ones are refused', () => {
   const s = D.upgradeSave({ diet: 'meat', stage: 4, growth: 20, dna: 120, muts: ['spikes', 'tail', 'omni', 'store'], seen: ['mote'] });
-  assert.equal(s.dna, 155); assert.ok(s.cell.parts.some(p => p.t === 'spike')); assert.deepEqual(Object.keys(s.rivals).sort(), Object.keys(D.RIVALS).sort()); assert.ok(s.home.level >= 1);
+  assert.equal(s.dna, 170, 'the second mouth is paid back'); assert.deepEqual(s.cell.parts.filter(p => D.isMouth(p.t)).map(p => p.t), ['proboscis'], 'one mouth that still eats both'); assert.ok(s.cell.parts.some(p => p.t === 'spike')); assert.deepEqual(Object.keys(s.rivals).sort(), Object.keys(D.RIVALS).sort()); assert.ok(s.home.level >= 1);
   for (const bad of [null, {}, { stage: 9, diet: 'meat', seen: [] }, { stage: 1, diet: 'rocks', seen: [] }, { ...s, cell: { parts: [{ t: 'wings', a: 0 }] } }]) assert.equal(D.upgradeSave(bad), null);
 });
 
@@ -74,4 +74,16 @@ test('two abilities at a time: your choice comes first, and nothing sits on both
 test('a save with a part that no longer exists loses the part and carries on', () => {
   const s = { ...D.freshFamily(), stage: 1, diet: 'plant', seen: [], dna: 5, cell: { ...D.startCell('plant'), parts: [{ t: 'gone', a: 0 }, { t: 'eye', a: 1 }] }, unlocked: ['gone', 'eye'], kin: [{ id: 1, gene: { k: 'strong', t: 'gone' } }], dormant: [{ t: 'gone', a: 1 }] }, u = D.upgradeSave(s);
   assert.ok(u); assert.deepEqual(u.cell.parts.map(p => p.t).sort(), ['eye', 'filter']); assert.deepEqual(u.unlocked, ['eye']); assert.equal(u.kin.length + u.dormant.length, 0);
+});
+
+test('everything in the game has one mouth', () => {
+  for (const [k, R] of Object.entries(D.RIVALS)) assert.equal(R.cell.parts.filter(p => D.isMouth(p.t)).length, 1, k);
+  const s = D.upgradeSave({ ...D.freshFamily(), stage: 2, diet: 'meat', seen: [], dna: 5, unlocked: ['jaw', 'eye'], cell: { ...D.startCell('meat'), parts: [{ t: 'jaw', a: 0 }, { t: 'jaw', a: .6, g: 2 }, { t: 'eye', a: 1 }] }, traits: [{ t: 'jaw', a: 0 }], kin: [{ id: 1, gene: { k: 'extra', t: 'jaw' } }] });
+  assert.deepEqual(s.cell.parts.filter(p => D.isMouth(p.t)), [{ t: 'jaw', a: 0, g: 2 }], 'the strongest is kept, at the front'); assert.equal(s.dna, 25); assert.equal(s.traits.length, 0); assert.equal(s.kin.length, 1);
+  assert.deepEqual(D.sides({ t: 'jaw', a: .8 }), [1], 'a mouth never comes as a pair');
+});
+
+test('boosting is for the right moment: you cannot keep it up', () => {
+  const s = D.cellStats(D.startCell('plant')), rest = s.dashCost / D.DASH.back + D.DASH.tired; assert.ok(rest > 4, `one every ${rest.toFixed(1)} seconds`); assert.ok(s.dashCost * 2 < 100, 'but two in a row are possible');
+  const c = D.startCell('plant'); c.parts.push({ t: 'jet', a: 3 }, { t: 'jet', a: 2.5 }); const j = D.cellStats(c); assert.ok(j.dashCost < s.dashCost && j.dashCost / D.DASH.back + D.DASH.tired > 3, 'Jets help, within reason');
 });

@@ -1,6 +1,6 @@
 // The cell editor: a rotatable 3D cell, a shelf of parts, body and colour controls, live statistics.
 import * as THREE from '../vendor/three.module.min.js';
-import { PARTS, SLOTS, SWATCHES, PATTERNS, SPECIES, cellStats, slotsUsed, single, sides, costOf, worth, sizeOf, grown, SIZES, ZONES, ABILITIES, abilityKeys } from './data.js';
+import { PARTS, SLOTS, SWATCHES, PATTERNS, SPECIES, cellStats, slotsUsed, single, sides, costOf, worth, sizeOf, grown, SIZES, ZONES, ABILITIES, abilityKeys, isMouth, mouthOf } from './data.js';
 import { CellModel, partAnchor, bodyPoint, edge } from './cell.js';
 
 const $ = s => document.querySelector(s), copy = c => ({ ...c, parts: c.parts.map(p => ({ ...p })) });
@@ -43,14 +43,17 @@ export class Editor {
 
   /* ---------- changing the design ---------- */
   // move a part to an angle; pairs mirror themselves, and parts near the middle settle on the centre line
-  put(p, a, fine) { a = wrap(a); const m = Math.abs(a), k = fine ? .02 : .11; p.a = m < k ? 0 : m > Math.PI - k ? Math.PI : p.solo ? a : m; }
+  put(p, a, fine) { a = wrap(a); const m = Math.abs(a), k = fine ? .02 : .11; p.a = m < k ? 0 : m > Math.PI - k ? Math.PI : p.solo || isMouth(p.t) ? a : m; }
   solo() { const p = this.cell.parts[this.sel]; if (!p || single(p)) return; const q = { ...p, solo: !p.solo, a: Math.abs(p.a) }, d = costOf(q) - costOf(p), diff = d < 0 && p.n ? -Math.floor(-d / 2) : d; if (diff > this.dna) { this.say(`You need ${diff - this.dna} more DNA for the pair.`); return; } this.save(); this.dna -= diff; if (!q.solo) delete q.solo; this.cell.parts[this.sel] = q; this.changed(); this.sound.play('place'); }
-  can(t) { if (this.dna < PARTS[t].cost) { this.say(`You need ${PARTS[t].cost - this.dna} more DNA for that.`); return false; } if (slotsUsed(this.cell) >= this.slots) { this.say('No room left. Remove a part, or grow to fit more.'); return false; } return true; }
-  add(t, a) { if (!this.can(t)) return -1; this.save(); if (a == null) { a = PARTS[t].at; for (let k = 1; k < 12 && this.cell.parts.some(p => Math.abs(p.a - a) < .26); k++) a = Math.max(0, Math.min(Math.PI, PARTS[t].at + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .3));  } this.dna -= PARTS[t].cost; const p = { t, a }; this.put(p, a); this.cell.parts.push(p); this.sel = this.cell.parts.length - 1; this.changed(); this.model.kick(4); this.sound.play('place'); return this.sel; }
+  // a cell has one mouth: choosing another swaps it for the old one, which is sold
+  old(t, c = this.cell) { return isMouth(t) ? c.parts[mouthOf(c)] : null; }
+  price(t) { const o = this.old(t); return PARTS[t].cost - (o ? worth(o) : 0); }
+  can(t) { const o = this.old(t); if (o?.t === t) { this.say('Your cell already has this mouth.'); return false; } if (this.dna < this.price(t)) { this.say(`You need ${this.price(t) - this.dna} more DNA for that.`); return false; } if (!o && slotsUsed(this.cell) >= this.slots) { this.say('No room left. Remove a part, or grow to fit more.'); return false; } return true; }
+  add(t, a) { if (!this.can(t)) return -1; this.save(); if (this.old(t)) { const i = mouthOf(this.cell); this.dna -= this.price(t); this.cell.parts[i] = { t, a: this.cell.parts[i].a }; this.sel = i; this.changed(); this.model.kick(4); this.sound.play('place'); return i; } if (a == null) { a = PARTS[t].at; for (let k = 1; k < 12 && this.cell.parts.some(p => Math.abs(p.a - a) < .26); k++) a = Math.max(0, Math.min(Math.PI, PARTS[t].at + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .3));  } this.dna -= PARTS[t].cost; const p = { t, a }; this.put(p, a); this.cell.parts.push(p); this.sel = this.cell.parts.length - 1; this.changed(); this.model.kick(4); this.sound.play('place'); return this.sel; }
   remove(i) { const p = this.cell.parts[i]; if (!p) return; this.save(); this.dna += worth(p); this.cell.parts.splice(i, 1); this.sel = -1; this.changed(); this.model.kick(-4); this.sound.play('remove'); }
   changed(first) {
     if (!first) this.model.rebuild(copy(this.cell)); $('#eddna').textContent = this.dna; $('#edslots').textContent = `${slotsUsed(this.cell)} of ${this.slots} parts`; $('#undo').disabled = !this.past.length; $('#redo').disabled = !this.next.length; this.stats(); if (this.tab === 'Abilities' && this.keys?.isConnected) this.drawKeys();
-    document.querySelectorAll('#shelf .part').forEach(b => b.classList.toggle('poor', PARTS[b.dataset.p].cost > this.dna)); const s = this.cell.parts[this.sel]; $('#picked').hidden = !s; $('#edhelp').hidden = !!s || this.colour; if (s) { $('#picked > span').textContent = `${PARTS[s.t].name}${sides(s).length > 1 ? ' pair' : ''}${s.g ? `, strength ${s.g}` : ''}`; $('#picked > span').title = s.n ? 'Inherited, so it sells for half' : ''; $('#psize').value = s.s || 1; $('#pturn').value = s.r || 0; $('#solo').hidden = single(s); $('#solo').textContent = s.solo ? 'Make a pair' : 'One side only'; $('#removepart').textContent = `Sell, +${worth(s)}`; }
+    document.querySelectorAll('#shelf .part').forEach(b => { const t = b.dataset.p, mine = this.old(t)?.t === t; b.classList.toggle('poor', !mine && this.price(t) > this.dna); if (isMouth(t) && b.lastChild.tagName === 'EM') b.lastChild.textContent = mine ? 'Your mouth now' : `${PARTS[t].cost} DNA`; }); const s = this.cell.parts[this.sel]; $('#picked').hidden = !s; $('#edhelp').hidden = !!s || this.colour; if (s) { $('#picked > span').textContent = `${PARTS[s.t].name}${sides(s).length > 1 ? ' pair' : ''}${s.g ? `, strength ${s.g}` : ''}`; $('#picked > span').title = s.n ? 'Inherited, so it sells for half' : ''; $('#psize').value = s.s || 1; $('#pturn').value = s.r || 0; $('#solo').hidden = single(s) || isMouth(s.t); $('#solo').textContent = s.solo ? 'Make a pair' : 'One side only'; $('#removepart').textContent = `Sell, +${worth(s)}`; }
   }
   stats() {
     const now = cellStats(this.cell), was = cellStats(this.run.cell), rows = [['Speed', s => (s.speed - 3) / 4.5], ['Agility', s => (s.turn * s.accel - 6) / 60], ['Health', s => s.tough / 3.2], ['Attack', s => s.power * .4 + s.spikes * .06 + s.toxin * .1 + s.zap * .14 + s.plume * .06], ['Defence', s => s.plates * .17 + s.spikes * .05 + s.quill * .09 + s.decoy * .09], ['Sight', s => (s.view - .75) / .75 + s.whisker * .06]];
@@ -70,11 +73,12 @@ export class Editor {
         const any = el('label', 'dot any'), i = el('input'); i.type = 'color'; i.value = this.cell[k] || this.cell.b; i.setAttribute('aria-label', `${n}, any colour`); i.onfocus = () => { i.held = false; }; i.oninput = () => { if (!i.held) { i.held = true; this.save(); } this.cell[k] = i.value; this.changed(); }; any.append(i); w.append(any); return w; };
       const w = el('div', 'sw pats'); w.append(el('h3', '', 'Pattern')); for (const [n, v] of PATTERNS) { const b = el('button', 'pat', n); b.setAttribute('aria-pressed', this.cell.pat === v); b.onclick = () => { this.save(); this.cell.pat = v; this.changed(); this.shelf(); this.sound.play('place'); }; w.append(b); } box.append(row('Main colour', 'a'), row('Second colour', 'b'), row('Parts colour', 'c'), w, sl('Pattern size', 'ps', .5, 2, .05), sl('Pattern strength', 'pc', .1, 1.2, .05), this.lucky(true)); return;
     }
+    if (this.tab === 'Mouths') box.append(el('p', 'note', 'A cell has one mouth. Choosing another replaces it, and can change what you eat.'));
     if (this.tab === 'Abilities') { this.keys = el('div', 'sw keys'); box.append(this.keys); this.drawKeys(); }
     for (const [k, p] of Object.entries(PARTS)) if (p.group === this.tab) {
       const have = this.run.unlocked.includes(k), b = el('button', 'part' + (have ? '' : ' locked')); b.dataset.p = k; b.append(this.thumb(k), el('strong', '', have ? p.name : 'Undiscovered'), el('span', '', have ? p.text : p.zone ? `Crack open a meteor in the ${low(ZONES[p.zone].name)}.` : `Crack open a meteor, or beat a ${SPECIES[p.from].name}.`)); if (have) b.append(el('em', '', `${p.cost} DNA`)); b.disabled = !have;
-      b.addEventListener('pointerdown', e => { if (e.button === 0) this.drag = { t: k, id: e.pointerId, x: e.clientX, y: e.clientY, from: 'shelf' }; }); b.onclick = () => { if (this.skipClick) { this.skipClick = false; return; } this.add(k); }; b.classList.toggle('poor', p.cost > this.dna); box.append(b);
-    }
+      b.addEventListener('pointerdown', e => { if (e.button === 0) this.drag = { t: k, id: e.pointerId, x: e.clientX, y: e.clientY, from: 'shelf' }; }); b.onclick = () => { if (this.skipClick) { this.skipClick = false; return; } this.add(k); }; box.append(b);
+    } this.changed(true);
   }
 
   // a cell can use two abilities, one on each key. With only one there is nothing to choose
@@ -111,13 +115,13 @@ export class Editor {
     if (D.shape) { const c = this.cell; if (D.shape === 'len') c.len = clamp(((q.x - .3) / (1 + (c.taper ? 0 : 0))) ** 2, .85, 1.75); else { const x = { fw: .6, mw: 0, bw: -.6 }[D.shape], was = bodyPoint(c, new THREE.Vector3(x, Math.sqrt(1 - x * x), 0)).y; c[D.shape] = clamp((c[D.shape] || 1) * (1 + (clamp((Math.abs(q.y) - .16) / Math.max(.2, was), .5, 1.8) - 1) * .8), .7, 1.4); } this.changed(); const i = $('#b-' + D.shape); if (i) i.value = c[D.shape]; return; }
     if (D.from === 'shelf') {
       const n = this.nearest(q), onto = n.d < .75 || Math.hypot(q.x, q.y) < .8; this.ghost.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; this.ghost.classList.toggle('on', !onto || e.target?.closest?.('#left')); const allow = onto && !document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#left,#right');
-      if (!allow) { this.ghost.classList.add('on'); if (D.live) { D.live = false; this.cell = copy(D.base); this.sel = -1; this.changed(); } return; } if (!D.live) { D.live = true; this.cell.parts.push({ t: D.t, a: 0 }); this.sel = this.cell.parts.length - 1; } const L = this.cell.parts[this.sel]; this.put(L, n.a); this.changed(); return;
+      if (!allow) { this.ghost.classList.add('on'); if (D.live) { D.live = false; this.cell = copy(D.base); this.sel = -1; this.changed(); } return; } if (!D.live) { D.live = true; if (this.old(D.t)) this.cell.parts.splice(mouthOf(this.cell), 1); this.cell.parts.push({ t: D.t, a: 0 }); this.sel = this.cell.parts.length - 1; } const L = this.cell.parts[this.sel]; this.put(L, n.a); this.changed(); return;
     }
     D.bin = this.overBin(e); $('#bin').classList.toggle('hot', D.bin); const n = this.nearest({ x: q.x + D.ox, y: q.y + D.oy }), a = p.a; this.put(p, n.a); if (Math.abs(p.a - a) > .002) this.changed();
   }
   up(e) {
     const D = this.drag; if (e && D && D.id !== undefined && e.pointerId !== D.id) return; this.drag = null; document.body.classList.remove('dragging'); this.ghost.classList.remove('on'); $('#bin').classList.remove('hot'); $('#view').style.cursor = ''; setTimeout(() => { this.skipClick = false; }, 0); if (!D?.on) return;
-    if (D.from === 'shelf') { if (D.live && e) { this.save({ cell: D.base, dna: this.dna }); this.dna -= PARTS[D.t].cost; this.model.kick(4); this.sound.play('place'); } else { this.cell = D.base; this.sel = -1; } this.changed(); return; }
+    if (D.from === 'shelf') { if (D.live && e) { this.save({ cell: D.base, dna: this.dna }); const o = this.old(D.t, D.base); this.dna -= PARTS[D.t].cost - (o ? worth(o) : 0); this.model.kick(4); this.sound.play('place'); } else { this.cell = D.base; this.sel = -1; } this.changed(); return; }
     if (D.bin) { this.cell = D.was.cell; this.remove(D.i); return; } this.save(D.was); this.changed(); this.model.kick(2); this.sound.play('place');
   }
 
