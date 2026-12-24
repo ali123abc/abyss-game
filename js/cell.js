@@ -275,13 +275,14 @@ export class CellModel {
 export const HOMECORAL = [['#ff7f6b', '#ffd0b0'], ['#ff9fcb', '#ffe3f0'], ['#ffb347', '#fff0b8'], ['#a97bff', '#e6d2ff'], ['#46d6b8', '#d4fff0']];
 export function heartGeometry(c0, c1) { const g = new Parts(); g.ball(V(), .62, c0, [0, 1, .03, 0], V(1, 1, .85), 18); for (let k = 0; k < 9; k++) { const a = k * .698, x = Math.cos(a), y = Math.sin(a); g.ball(V(x * .62, y * .62, .1), .24, k % 2 ? c1 : c0, [x, y, .05, k], undefined, 9); g.tube(t => V(x * (.5 + .55 * t), y * (.5 + .55 * t), -.1 - .3 * t), t => .13 * (1 - t * .6), 6, 6, c0, c1, t => [-y, x, .09 * t, t * 2 + k]); } g.ball(V(-.12, .16, .5), .26, c1, [0, 1, .03, 0], undefined, 12); return g.build(); }
 // The coral of a reef, on the outcrops of its plan (js/coral.js). Each is a mound of rock at swimming height with coral growing on top.
-export function reefGeometry(plan, CORAL = HOMECORAL) {
+// form: which way the coral grows (see FORMS in shape.js), or -1 for some of each
+export function reefGeometry(plan, CORAL = HOMECORAL, form = -1) {
   const g = new Parts(), rnd = i => { const s = Math.sin(i * 57.3 + 4.1) * 9431; return s - Math.floor(s); };
   const branch = (p, a, len, w, depth, c, id) => { const q = V(p.x + Math.cos(a) * len * .7, p.y + Math.sin(a) * len * .7, p.z + len * .6); g.tube(t => V(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, p.z + (q.z - p.z) * t), t => w * (1 - t * .35), 4, 7, c[0], depth ? c[0] : c[1]); if (!depth) { g.ball(q, w * .95, c[1], undefined, undefined, 7); return; } for (const s of [-1, 1]) branch(q, a + s * (.45 + rnd(id + s) * .35), len * .74, w * .7, depth - 1, c, id * 2 + s); };
   for (const o of plan) {
     const main = CORAL[o.k % CORAL.length], base = '#' + new THREE.Color(main[0]).lerp(new THREE.Color('#3a3150'), .8).getHexString(), rim = '#' + new THREE.Color(main[0]).lerp(new THREE.Color('#5b4b6e'), .6).getHexString(), deep = '#' + new THREE.Color(main[0]).lerp(new THREE.Color('#1c2440'), .88).getHexString();
     o.lobes.forEach((l, n) => {
-      const id = o.k * 13 + n * 5, H = .5, kind = (o.k + n) % 4, c = n % 3 === 1 ? CORAL[(o.k + 2) % CORAL.length] : main, top = (x, y) => -.35 + H * l.r * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / (l.r * l.r)));
+      const id = o.k * 13 + n * 5, H = .5, kind = form < 0 ? (o.k + n) % 4 : form, c = n % 3 === 1 ? CORAL[(o.k + 2) % CORAL.length] : main, top = (x, y) => -.35 + H * l.r * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / (l.r * l.r)));
       g.ball(V(l.x, l.y, -.35), l.r * .95, base, undefined, V(1, 1, H), 18); g.ball(V(l.x + Math.cos(id) * .2, l.y + Math.sin(id) * .2, -2.1), l.r * 1.25, deep, undefined, V(1, 1, 1.1), 12);   // the rock it stands on
       for (let j = 0; j < 11; j++) { const a = j * .571 + rnd(id + j) * .3, q = l.r * (.2 + rnd(id + j * 3) * .06); g.ball(V(l.x + Math.cos(a) * (l.r - q), l.y + Math.sin(a) * (l.r - q), -.3 + rnd(j + id) * .2), q, j % 3 ? base : rim, undefined, V(1, 1, .8), 9); }   // a knobbly edge, never past the solid part
       const put = (a, d, f) => { const x = Math.cos(a) * d * l.r, y = Math.sin(a) * d * l.r; f(l.x + x, l.y + y, top(x, y), a); };

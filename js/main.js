@@ -4,6 +4,7 @@ import { Game } from './game.js';
 import { Sound } from './audio.js';
 import { Editor } from './editor.js';
 import { Gallery } from './gallery.js';
+import { Shaper } from './shaper.js';
 import { Birth } from './birth.js';
 import { makeClutch, youngFrom, slotsNow, lineage, geneName, stepName } from './family.js';
 import { Intro } from './intro.js';
@@ -100,6 +101,7 @@ const events = {
   warned(id) { sound.play('horn'); toast(`${RIVALS[id].name} did not like that`, 'Hurt them again and they will turn hostile.'); }, angered(id) { sound.play('horn'); toast(`${RIVALS[id].name} is now hostile`, 'They will attack on sight and may raid your reef.'); }, shielded() { warn('Guards protect the heart. Beat them first.'); },
   gaveup({ id, owner }) { sound.play('discover'); save(); const seen = game.run.grounds[id].met || game.run.heard; if (seen) toast(`${RIVALS[owner].name} has left ${GROUNDS[id].name}`, 'There was too little food. Swim there to claim it.'); },
   learned({ id, how }) { save(); setTimeout(() => { if (mode === 'play') { sound.play('horn'); toast(`${RIVALS[id].name} has learned from you`, `They now have ${LESSONS[how].text}.`.replace('have to', 'know how to')); } }, 9000); },
+  canshape() { toast('Shape your reef', `${touch ? 'Tap Shape reef' : 'Press B'} at home to move the coral, build and decorate. Two gifts are waiting for you.`); }, putaway(n) { setTimeout(() => { if (mode === 'play') toast(n === 1 ? 'One thing no longer fits' : `${n} things no longer fit`, 'Nothing is lost. Shape your reef to place it again.'); }, 4600); }, stung(c) { sound.play('pop', heard(c)); },
   gift({ id, ally, kind }) { sound.play(ally ? 'grow' : 'gift'); save(); toast(ally ? `${RIVALS[id].name} is now your ally` : `${RIVALS[id].name} likes that`, ally ? 'They will send help when your reef is raided.' : kind ? 'They are going hungry, so it meant twice as much.' : 'Keep it up and they will become allies.'); }, favour(id) { sound.play('gift'); toast(`${RIVALS[id].name} is grateful`, 'You beat a hunter in their territory.'); },
   captured({ id, g }) { sound.play('grow'); save(); toast(`You captured the ${RIVALS[id].name} reef`, `+${g} DNA. It is now your outpost, with room for 2 more mates. Its feeding grounds are free to claim.`); }, united() { setTimeout(() => { sound.play('grow'); toast('The drop is united', 'Every colony is yours or your ally. +200 DNA'); }, 4500); },
   rally(on) { sound.play(on ? 'horn' : 'click'); toast(on ? 'Your mates are following you' : 'Your mates are heading home', on ? 'They fight what you fight. Your reef is less protected.' : 'They will guard the reef.'); },
@@ -129,7 +131,7 @@ const events = {
 const branchHint = id => game.settledAt(id) ? ` Your ${BRANCHES[id].name} lives here.` : game.canBranch() ? ` ${touch ? 'Tap Settle a branch' : 'Press G'} to start a branch of your family here.` : game.mayBranch(id) ? ' With three grown mates at home you can settle a branch here.' : '';
 const game = new Game(world, (n, d) => events[n]?.(d));
 
-const editor = new Editor(world, sound), gallery = new Gallery(world, sound);
+const editor = new Editor(world, sound), gallery = new Gallery(world, sound), shaper = new Shaper(world, sound);
 const birth = new Birth(world, sound); birth.changed = save;
 // choosing one of the three young, then shaping it in the creator
 function nursery() {
@@ -143,6 +145,12 @@ function nursery() {
 }
 // colours and patterns are free to change at the reef
 function recolour() { if (mode !== 'play' || !game.atHome || !game.player || game.mate?.dance || game.raid?.here) return; save(); const copy = { ...game.run }; setMode('edit', 'editor'); editor.start(copy, ok => { if (ok) { game.recolour(copy.cell); sound.play('grow'); save(); } resume(); }, { title: 'New colours', ok: 'Keep these colours', colour: true }); }
+// shaping the home reef: coral, buildings, decorations and colours
+// the pointer is forgotten afterwards, so the cell stays home instead of swimming after the Done button
+function shapeReef() {
+  if (mode !== 'play' || !game.canShape()) return; if (game.threats().length) { toast('Not while something is hunting you', 'Get away from it first.'); return; }
+  save(); hideTip(); $('#toast').classList.remove('on'); game.run.shapeTip = true; setMode('shape', 'shape'); shaper.start(game, changed => { ptr = null; game.landClear(); if (changed) { sound.play('grow'); const h = game.homePos(); world.addRing(h.x, h.y, game.homeR(), '#ffd0c0', 1.1); } save(); resume(); });
+}
 const span = t => { const m = Math.max(1, Math.round(t / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} minute${m === 1 ? '' : 's'}`; };
 const openGallery = () => { back = mode; remember(game.run); const R = game.run || loadSave(); gallery.open({ seen: [...found.seen, ...(R?.seen || [])], done: found.done, run: R, named: save }); show('gallery'); }, closeGallery = () => { gallery.close(); show(back === 'pause' ? 'pause' : 'menu'); };
 // the ending: a few lines while your cell drifts into the light, then the story of the run
@@ -245,7 +253,7 @@ function hud(force) {
   $('#rallybtn').hidden = !(game.follow || (game.atHome && H.mates > 0)); $('#rallybtn span').textContent = game.follow ? 'Send mates home' : 'Rally mates';
   const G = R.geo, dot = (e, x, y) => { const d = Math.hypot(x, y), k = 42 * (1 - Math.exp(-d / 110)) / (d || 1); e.setAttribute('transform', `translate(${50 + x * k} ${50 - y * k})`); }; dot($('#here'), G.x, G.y); dot($('#m-shore'), ...SHORE.at); $('#m-shore').classList.toggle('met', !!(R.called || R.won)); for (const id in RIVALS) { const e = $('#m-' + id), q = R.rivals[id]; e.classList.toggle('met', q.met); e.dataset.s = standing(q); } for (const id in GROUNDS) { const e = $('#m-' + id), q = R.grounds?.[id]; e.classList.toggle('met', !!q && (q.met || !!R.heard)); e.dataset.s = game.held(id) ? 'yours' : game.shared(id) ? 'allied' : 'wild'; e.classList.toggle('under', game.raid?.at === id); } for (const z in ZONES) { const e = $('#z-' + z); e.classList.toggle('known', R.zones.includes(z)); e.classList.toggle('now', game.zone === z); } $('#place').textContent = Q ? (Q.state === 'taken' ? 'Your outpost' : `${RIVALS[game.inside].name}, ${standing(Q)}`) : game.ground ? `${GROUNDS[game.ground].name}, ${game.held(game.ground) ? 'yours' : game.shared(game.ground) ? 'shared' : R.grounds[game.ground].state === 'free' ? 'free' : 'guarded'}` : game.site ? game.site.name : ZONES[game.zone].name;
   const q = R.sea, D = SEAS[game.seaSoon], sb = $('#sea'); sb.hidden = !D; if (D) { const s = Math.max(0, Math.ceil(q.t)), clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, txt = q.phase === 'on' ? `${D.name}, ${clock} left` : `${D.name} in ${clock}`; if (sb.textContent !== txt) sb.textContent = txt; sb.dataset.phase = q.phase; }
-  $('#info').textContent = P ? `${P.plant && P.meat ? 'Eats algae and meat' : P.meat ? 'Meat eater' : 'Algae eater'}` : ''; $('#matebtn').hidden = !game.due || (!!game.mate && !game.mate.leave); $('#lookbtn').hidden = !game.atHome || !!game.raid?.here; const K = P ? abilityKeys(R.cell) : []; ['#ebtn', '#qbtn'].forEach((id, i) => { const b = $(id); b.hidden = !K[i]; if (K[i]) b.firstChild.textContent = ABILITIES[K[i]]; }); $('#holdbtn').hidden = !P?.skirt; $('#holdbtn').setAttribute('aria-pressed', !!game.input.hold);
+  $('#info').textContent = P ? `${P.plant && P.meat ? 'Eats algae and meat' : P.meat ? 'Meat eater' : 'Algae eater'}` : ''; $('#matebtn').hidden = !game.due || (!!game.mate && !game.mate.leave); $('#lookbtn').hidden = !game.atHome || !!game.raid?.here; $('#shapebtn').hidden = !game.canShape(); const K = P ? abilityKeys(R.cell) : []; ['#ebtn', '#qbtn'].forEach((id, i) => { const b = $(id); b.hidden = !K[i]; if (K[i]) b.firstChild.textContent = ABILITIES[K[i]]; }); $('#holdbtn').hidden = !P?.skirt; $('#holdbtn').setAttribute('aria-pressed', !!game.input.hold);
 }
 
 /* ---------- input ---------- */
@@ -254,10 +262,10 @@ const held = new Set(); let ptr = null, useKeys = false, keysAt = 0, drag0 = nul
 const MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 addEventListener('keydown', e => {
   if (e.target.id === 'line' && e.code !== 'Escape') return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'intro') intro.skip(); else if (mode === 'finale') epilogue(); else if (mode === 'map') resume(); else if (!$('#settings').hidden) closeSettings(); else if (!$('#gallery').hidden) closeGallery(); else if (mode === 'pause') resume(); return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'intro') intro.skip(); else if (mode === 'finale') epilogue(); else if (mode === 'shape') shaper.finish(true); else if (mode === 'map') resume(); else if (!$('#settings').hidden) closeSettings(); else if (!$('#gallery').hidden) closeGallery(); else if (mode === 'pause') resume(); return; }
   if (e.code === 'KeyM' && !e.repeat) { if (mode === 'map') resume(); else openMap(); return; }
   if (mode !== 'play') return; sound.unlock(); if (MOVE[e.code]) { held.add(e.code); useKeys = true; keysAt = performance.now(); drag0 = null; e.preventDefault(); } if (e.code === 'Space' || e.code === 'ShiftLeft') { e.preventDefault(); if (!e.repeat) game.input.dash = true; }
-  if (!e.repeat) { if (e.code === 'KeyF') callMate(); if (e.code === 'KeyG') useReef(); if (e.code === 'KeyC') recolour(); if (e.code === 'KeyT') game.swap(); if (e.code === 'KeyR') game.rally(); if (e.code === 'KeyE') ability(0); if (e.code === 'KeyQ') ability(1); if (e.code === 'KeyX') hold('key', true); }
+  if (!e.repeat) { if (e.code === 'KeyF') callMate(); if (e.code === 'KeyG') useReef(); if (e.code === 'KeyC') recolour(); if (e.code === 'KeyB') shapeReef(); if (e.code === 'KeyT') game.swap(); if (e.code === 'KeyR') game.rally(); if (e.code === 'KeyE') ability(0); if (e.code === 'KeyQ') ability(1); if (e.code === 'KeyX') hold('key', true); }
 });
 // a Ripple skirt lets you swim without turning while X, the right mouse button or the left trigger is held, or after tapping Hold
 const holds = {}; const hold = (who, v) => { holds[who] = v; game.input.hold = Object.values(holds).some(Boolean); };
@@ -270,7 +278,7 @@ addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && ptr && M
 cv.addEventListener('pointerdown', e => { sound.unlock(); if (mode !== 'play') return; ptr = { x: e.clientX, y: e.clientY }; if (e.pointerType !== 'mouse') useKeys = false; if (e.pointerType === 'mouse') { if (e.button === 2 && game.player?.skirt) hold('mouse', true); else game.input.dash = true; } else cv.setPointerCapture?.(e.pointerId); });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerType !== 'mouse') ptr = null; });
 $('#dashbtn').addEventListener('pointerdown', e => { e.preventDefault(); game.input.dash = true; });
-cv.addEventListener('contextmenu', e => { if (mode === 'play') e.preventDefault(); }); ['#ebtn', '#qbtn'].forEach((id, i) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); ability(i); })); $('#holdbtn').addEventListener('pointerdown', e => { e.preventDefault(); hold('tap', !holds.tap); }); $('#reefbtn').addEventListener('click', e => { e.currentTarget.blur(); useReef(); }); $('#swapbtn').addEventListener('click', e => { e.currentTarget.blur(); game.swap(); }); $('#rallybtn').addEventListener('click', e => { e.currentTarget.blur(); game.rally(); }); $('#matebtn').addEventListener('click', e => { e.currentTarget.blur(); callMate(); }); $('#lookbtn').addEventListener('click', e => { e.currentTarget.blur(); recolour(); });
+cv.addEventListener('contextmenu', e => { if (mode === 'play') e.preventDefault(); }); ['#ebtn', '#qbtn'].forEach((id, i) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); ability(i); })); $('#holdbtn').addEventListener('pointerdown', e => { e.preventDefault(); hold('tap', !holds.tap); }); $('#reefbtn').addEventListener('click', e => { e.currentTarget.blur(); useReef(); }); $('#swapbtn').addEventListener('click', e => { e.currentTarget.blur(); game.swap(); }); $('#rallybtn').addEventListener('click', e => { e.currentTarget.blur(); game.rally(); }); $('#matebtn').addEventListener('click', e => { e.currentTarget.blur(); callMate(); }); $('#lookbtn').addEventListener('click', e => { e.currentTarget.blur(); recolour(); }); $('#shapebtn').addEventListener('click', e => { e.currentTarget.blur(); shapeReef(); });
 // zoom: wheel, + and - keys, pinch, or the slider in settings
 let zoomT; function zoom(v) { settings.zoom = game.zoom = Math.max(.7, Math.min(2, v)); $('#s-zoom').value = 270 - settings.zoom * 100; clearTimeout(zoomT); zoomT = setTimeout(() => store.set(SET, settings), 400); }
 cv.addEventListener('wheel', e => { if (mode !== 'play') return; e.preventDefault(); zoom(settings.zoom * (1 + Math.max(-1, Math.min(1, e.deltaY / 60)) * .07)); }, { passive: false });
@@ -318,7 +326,7 @@ function tune(dt) {
   if (mode !== 'play' && mode !== 'pause') fight = 0; else if (mode === 'play' && (blowT -= dt) < 0) fight = Math.max(0, fight - dt / 4);
   sound.mood({ fight: mode === 'play' ? Math.max(fight, game.raid?.here ? .8 : 0) : 0 });
   const shore = mode === 'finale' || mode === 'win' || (mode === 'play' && !!world.shore);
-  sound.mood({ theme: mode === 'edit' || mode === 'birth' ? 'editor' : shore ? 'shore' : mode === 'menu' ? 'open' : game.zone, stage: mode === 'menu' ? 1 : mode === 'finale' || mode === 'win' ? 4 : game.stage, danger: mode !== 'play' ? 0 : Math.max(near, game.raid?.here ? .7 : 0, P && P.hp < P.max * .3 ? .5 : 0), quiet: mode === 'pause' || mode === 'map' || mode === 'dead' ? 1 : 0, swim: mode === 'play' && P ? Math.min(1, P.effort * .8) : 0 });
+  sound.mood({ theme: mode === 'edit' || mode === 'birth' || mode === 'shape' ? 'editor' : shore ? 'shore' : mode === 'menu' ? 'open' : game.zone, stage: mode === 'menu' ? 1 : mode === 'finale' || mode === 'win' ? 4 : game.stage, danger: mode !== 'play' ? 0 : Math.max(near, game.raid?.here ? .7 : 0, P && P.hp < P.max * .3 ? .5 : 0), quiet: mode === 'pause' || mode === 'map' || mode === 'dead' ? 1 : 0, swim: mode === 'play' && P ? Math.min(1, P.effort * .8) : 0 });
 }
 let raised = false; const sharp = world.ratio; let halted = false, last = 0, slow = 0, fast = 0, saveT = 0, drift = 0;
 function step(dt, draw = true) {
@@ -326,6 +334,7 @@ function step(dt, draw = true) {
   gallery.frame(); tune(dt);
   if (mode === 'edit') { editor.frame(dt); if (draw) world.render(); return; }
   if (mode === 'birth') { birth.frame(dt); if (draw) world.render(); return; }
+  if (mode === 'shape') { shaper.frame(dt); if (draw) world.render(); return; }
   if (mode === 'finale') { game.update(dt); if (mode === 'finale') finale(dt); } else if (mode === 'play') { steer(); game.update(dt); if ((saveT += dt) > 5) { saveT = 0; save(); } } else if (mode === 'menu' || mode === 'dead') game.update(dt * (mode === 'dead' ? .5 : 1));
   if (mode === 'menu') { drift += dt; game.anchor.x += Math.cos(drift * .07) * dt * .9; game.anchor.y += Math.sin(drift * .05) * dt * .5; }
   const still = mode === 'pause' || mode === 'win' || mode === 'map'; world.frame(still ? dt * .15 : dt, game.anchor.x + (game.player?.vx || 0) * .34, game.anchor.y + (game.player?.vy || 0) * .34, game.viewHalf() * (game.mate?.dance ? .5 : game.finale ? 1.45 : 1)); if (still) game.animate(dt * .3); if (mode !== 'menu' && mode !== 'finale') hud(); if (draw) world.render();
@@ -340,5 +349,5 @@ addEventListener('resize', () => world.resize()); document.addEventListener('vis
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); save(); pause(); toast('Graphics paused', 'The browser stopped the 3D view. Reload the page to carry on from your save.'); });
 menu(); world.warmUp(); $('#boot').remove();
 const hot = window.claude?.hot; hot?.snapshot?.(() => { save(); return { run: game.run }; }); hot?.ready?.(d => { const s = validSave(d?.run); if (s) { play(s); pause(); } });
-window.__game = { sound, gallery, found, finish: epilogue, game, editor, birth, settings, world, step, get mode() { return mode; }, play, begin, newRun, settledRun, get intro() { return intro; }, stop: () => { halted = true; }, setPtr: p => { ptr = p; useKeys = false; } };
+window.__game = { sound, gallery, found, finish: epilogue, game, editor, birth, shaper, settings, world, step, get mode() { return mode; }, play, begin, newRun, settledRun, get intro() { return intro; }, stop: () => { halted = true; }, setPtr: p => { ptr = p; useKeys = false; } };
 requestAnimationFrame(t => { last = t; loop(t); });

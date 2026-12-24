@@ -1,6 +1,7 @@
 // The big map: all the places in the drop, who holds them and what each one is worth. The game waits while it is open.
 import { BRANCHES, SEA, SEAS, LESSONS, RIVALS, GROUND, GROUNDS, HOME, SHORE, ZONES, standing } from './data.js';
 import { stepName } from './family.js';
+import { USES } from './shape.js';
 import { journey, suggest } from './goals.js';
 
 const NS = 'http://www.w3.org/2000/svg', $ = s => document.querySelector(s), SCALE = .325;
@@ -27,7 +28,7 @@ function branchLine(game, id) {
 /** Everything the panel says about a place. */
 export function describe(game, id) {
   const R = game.run, s = status(game, id), D = GROUNDS[id], q = R.grounds[id], under = game.raid?.at === id, lines = [];
-  if (id === 'home') return { title: game.homeSite?.name || 'Your home reef', state: under ? 'Under attack' : `Level ${R.home.level}, ${mates(R.home.mates)}`, lines: [['Food', `Feeds ${mates(game.homeBase())} of any kind`], ...(seaFood(game, id) ? [seaFood(game, id)] : []), ['Nesting room', `${mates(HOME.mates[R.home.level - 1])}`], ...(game.homeSite ? [['Benefit', game.homeSite.good], ['Catch', game.homeSite.bad]] : [])] };
+  if (id === 'home') return { title: game.homeSite?.name || 'Your home reef', state: under ? 'Under attack' : `Level ${R.home.level}, ${mates(R.home.mates)}`, lines: [['Food', `Feeds ${mates(Math.floor(game.homeFood(null) + .001))} of your kind`], ...(seaFood(game, id) ? [seaFood(game, id)] : []), ['Nesting room', `${mates(HOME.mates[R.home.level - 1] + game.works.room)}`], ...(game.works.use ? [['Speciality', `${USES[game.works.use].name}. ${USES[game.works.use].gives}`]] : []), ...(game.homeSite ? [['Benefit', game.homeSite.good], ['Catch', game.homeSite.bad]] : [])] };
   if (RIVALS[id]) return s === 'unknown' ? { title: 'Unknown', state: 'Not visited yet', lines: [['', 'Swim there to find out who lives here.']] } : { title: `${RIVALS[id].name} reef`, state: { yours: 'Your outpost', allied: 'Your ally', hostile: 'Hostile', wary: 'Wary of you' }[s], lines: s === 'yours' ? [['Benefit', 'Room for two more mates, and DNA'], ...branchLine(game, id)] : [['About them', RIVALS[id].note], ['Reef level', String(R.rivals[id].level)], ...(R.rivals[id].learned?.length ? [['Learned from you', R.rivals[id].learned.map(k => LESSONS[k].text).join('; ')]] : []), ...branchLine(game, id), ...(game.struggling(id) ? [['Right now', 'Going hungry. A gift counts double.']] : [])] };
   if (s === 'unknown') return { title: 'Unknown feeding ground', state: 'Not visited yet', lines: [['Region', ZONES[D.zone].name], ['', 'Swim there to see what it is worth.']] };
   const n = Math.floor(game.worth(id, null) + .001), now = seaFood(game, id), owner = RIVALS[q.owner]?.name; lines.push(['Food', `Algae for ${D.algae}, prey for ${D.prey}. ${s === 'allied' ? `Your ally shares enough for ${mates(Math.floor(n / 2))}` : `Feeds ${mates(n)} of your kind`}`], ...(now ? [[now[0], now[1]]] : []), ['Benefit', D.gain], ['Catch', D.risk]);

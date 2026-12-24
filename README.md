@@ -18,6 +18,7 @@ Then open http://localhost:8000.
 | Zoom | Mouse wheel, + and -, or pinch |
 | Call a mate, once you can have young | F |
 | Change your colours, at your reef | C |
+| Shape your reef, when you are at home | B, or the Shape reef button |
 | Settle in your first home, expand the reef, offer a gift, leave a mate on a ground, or settle a branch | G |
 | Swap to a branch of your family, or back | T |
 | Rally mates | R |
@@ -41,6 +42,8 @@ Four places could be your first home, and each is good at something and bad at s
 You can have young twice in each growth stage: at half growth, and when fully grown. Swim up to a mate whose difference you like and call it. Three young hatch, you choose one, and then shape it in the creator. The gallery keeps your family tree.
 
 Your home feeds about five mates, depending on where it is. For a larger family you need feeding grounds, which appear on your map (M) when your reef reaches level 3. Eight of them lie around the drop. Creatures guard three, and the champions of rival colonies guard five. A guardian stays on its ground, heals if you leave, and grows as you do. Wait until it is worn out, then bite or ram it. Win, and a mate moves in to look after the ground. Bring more mates and press G to leave them there too. Allies share their grounds.
+
+Your home reef is yours to shape. Press B while you are there, and the sea waits while you work. Drag things from the shelf into your reef, move or turn the coral that is already there, and choose its colours and shape. Buildings cost DNA and do something: an algae garden or a drift net feeds one more mate, a nursery holds one more, a weed thicket hides you, a warm spring heals, thorns and stinging anemones hurt raiders, and a lantern gives light. Most also have a drawback, written on their card. Decorations are only for looks. A bigger reef has room for more, and three buildings with the same purpose (food, raising young or defence) give the reef a speciality. Anything you put away is kept, and costs nothing to place again.
 
 Hostile colonies can attack your reef or a ground you hold. You get a warning, and if you can't get there in time, the mates there fight alone. To reach the shore, grow to your full size, hold or share three grounds, and live through two changes of the sea.
 
@@ -75,6 +78,10 @@ Progress is saved in the browser.
 | `js/models.js` | The shapes of those parts |
 | `js/world.js` | Water, lighting, particles, reefs and camera |
 | `js/coral.js` | Where the coral of each reef stands, what makes it solid, and how cells find their way round it |
+| `js/shape.js` | Shaping your home reef: everything you can build, what it costs and does, colours, and where things fit |
+| `js/shaper.js` | The screen where you shape it |
+| `js/homestead.js` | Makes what you built do its work in the game |
+| `js/structures.js` | How each building and decoration looks |
 | `js/family.js` | Generations: how traits are inherited, how mutations happen, and the odds |
 | `js/birth.js` | The screen where you choose one of three young |
 | `js/editor.js` | The cell editor |
