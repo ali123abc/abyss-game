@@ -9,6 +9,7 @@ import { makeClutch, youngFrom, slotsNow, lineage, geneName } from './family.js'
 import { Intro } from './intro.js';
 import { Atlas } from './atlas.js';
 import { felt } from './powers.js';
+import { wildlife, newSeed } from './species.js';
 import { SEA, SEAS, LESSONS, START, SHORE, ENDING, RIVALS, GROUNDS, GROUND, newRivals, standing, HOSTILE, giftCost, HOME, ZONES, SPECIES, PARTS, CHALLENGE, START_PARTS, STAGE_NEED, STAGE_NAME, startCell, upgradeSave, freshFamily, ABILITIES, abilityKeys } from './data.js';
 
 const $ = s => document.querySelector(s), KEY = 'firstdrop.save.v1', SET = 'firstdrop.settings.v1', GAL = 'firstdrop.gallery.v1';
@@ -25,9 +26,9 @@ const validSave = s => { try { return upgradeSave(s); } catch { return null; } }
 const loadSave = () => validSave(store.get(KEY)) || memory;
 // the gallery is kept separately, so it survives starting a new game
 const found = { seen: [], done: [], ...store.get(GAL) }; if (!Array.isArray(found.seen)) found.seen = []; if (!Array.isArray(found.done)) found.done = [];
-function remember(run) { let n = 0; for (const k of run?.seen || []) if (!found.seen.includes(k) && SPECIES[k]) { found.seen.push(k); n++; } if (n) store.set(GAL, found); }
+function remember(run) { let n = 0; for (const k of run?.seen || []) if (!found.seen.includes(k) && SPECIES[k] && !SPECIES[k].wild) { found.seen.push(k); n++; } if (n) store.set(GAL, found); }
 function save() { if (game.run) { memory = game.run; store.set(KEY, game.run); remember(game.run); } }
-function menu() { save(); game.run = null; game.demo(); setMode('menu', 'menu'); const s = loadSave(); $('#continue').hidden = !s; if (s) $('#continue small').textContent = `${STAGE_NAME[s.stage]}, generation ${lineage(s).gen}`; $('#continue').classList.toggle('main', !!s); $('#new').classList.toggle('main', !s); show('menu'); }
+function menu() { save(); game.run = null; const s = loadSave(); wildlife(s?.wild || newSeed()); game.demo(); setMode('menu', 'menu'); $('#continue').hidden = !s; if (s) $('#continue small').textContent = `${STAGE_NAME[s.stage]}, generation ${lineage(s).gen}`; $('#continue').classList.toggle('main', !!s); $('#new').classList.toggle('main', !s); show('menu'); }
 function play(run) { game.level = CHALLENGE[settings.level] || CHALLENGE.normal; game.start(run); enter(run); }
 // a new game opens with the hatching scene, played over the game that is already waiting underneath
 let intro = null;
@@ -52,7 +53,7 @@ const events = {
   hit() { const e = $('#hurt'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); if (!settings.shake) world.shake = 0; },
   kill(k) { bump('#dna'); floating(k.x, k.y, `+${k.g} DNA`, ''); },
   discover(s) { if (mode !== 'play') return; sound.play('discover'); toast(s.name, s.note, 'minor'); },
-  dead(by) { sound.play('dead'); save(); $('#dead h2').textContent = game.homeless ? 'You are not the last' : 'The family lives on'; $('#deadby').textContent = by === 'hunger' ? 'You ran out of food.' : by === 'poison' ? 'The water there was poisonous.' : by ? `A ${by} got you.` : 'The drop got the better of you.'; const h = game.heir, left = game.run.home.mates; $('#heir').textContent = game.homeless ? 'You were alone, but another egg with your design is about to hatch where you began.' : h.egg ? 'No relatives are left, but one last egg is about to hatch with your design.' : `A relative from your reef carries on the family, with a difference of its own: ${low(geneName(h.gene))}.`; $('#again').textContent = game.homeless ? 'Hatch again' : h.egg ? 'Hatch the last egg' : 'Carry on'; $('#deadcost').textContent = `You keep your DNA and lose some growth.${h.egg ? '' : left ? ` ${left} mate${left === 1 ? '' : 's'} left at the reef.` : ' That was your last relative.'}`; setMode('dead'); setTimeout(() => { if (mode === 'dead') show('dead'); }, 900); },
+  dead(by) { sound.play('dead'); save(); $('#dead h2').textContent = game.homeless ? 'You are not the last' : 'The family lives on'; $('#deadby').textContent = by === 'hunger' ? 'You ran out of food.' : by === 'poison' ? 'The water there was poisonous.' : by ? `${/^[AEIOU]/i.test(by) ? 'An' : 'A'} ${by} got you.` : 'The drop got the better of you.'; const h = game.heir, left = game.run.home.mates; $('#heir').textContent = game.homeless ? 'You were alone, but another egg with your design is about to hatch where you began.' : h.egg ? 'No relatives are left, but one last egg is about to hatch with your design.' : `A relative from your reef carries on the family, with a difference of its own: ${low(geneName(h.gene))}.`; $('#again').textContent = game.homeless ? 'Hatch again' : h.egg ? 'Hatch the last egg' : 'Carry on'; $('#deadcost').textContent = `You keep your DNA and lose some growth.${h.egg ? '' : left ? ` ${left} mate${left === 1 ? '' : 's'} left at the reef.` : ' That was your last relative.'}`; setMode('dead'); setTimeout(() => { if (mode === 'dead') show('dead'); }, 900); },
   light() { sound.play('call'); save(); toast('Something is glowing, far away', 'Follow the soft light at the edge of the screen.'); },
   oldreef() { sound.play('zone'); toast('An old, empty reef', 'Nobody lives here now. Stay close to bring it back to life.'); }, waking() { sound.play('tend'); },
   home() { sound.play('grow'); save(); toast('You have a home', 'Two cells like you are coming to join you. Spend DNA here to expand your reef.'); },
@@ -122,7 +123,7 @@ function nursery() {
 // colours and patterns are free to change at the reef
 function recolour() { if (mode !== 'play' || !game.atHome || !game.player || game.mate?.dance || game.raid?.here) return; save(); const copy = { ...game.run }; setMode('edit', 'editor'); editor.start(copy, ok => { if (ok) { game.recolour(copy.cell); sound.play('grow'); save(); } resume(); }, { title: 'New colours', ok: 'Keep these colours', colour: true }); }
 const span = t => { const m = Math.max(1, Math.round(t / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} minute${m === 1 ? '' : 's'}`; };
-const openGallery = () => { back = mode; remember(game.run); gallery.open({ seen: found.seen, done: found.done, run: game.run || loadSave(), named: save }); show('gallery'); }, closeGallery = () => { gallery.close(); show(back === 'pause' ? 'pause' : 'menu'); };
+const openGallery = () => { back = mode; remember(game.run); const R = game.run || loadSave(); gallery.open({ seen: [...found.seen, ...(R?.seen || [])], done: found.done, run: R, named: save }); show('gallery'); }, closeGallery = () => { gallery.close(); show(back === 'pause' ? 'pause' : 'menu'); };
 // the ending: a few lines while your cell drifts into the light, then the story of the run
 let finaleT = 0, finaleI = -1; const LINE = 4.6;
 function finale(dt) {
