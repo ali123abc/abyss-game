@@ -6,6 +6,7 @@ import * as powers from './powers.js';
 import { territory } from './grounds.js';
 import { seas } from './seas.js';
 import { rivalry } from './rivals.js';
+import { wildlife, variants, newSeed } from './species.js';
 import { HEART, pushOut, openSpot, wayRound } from './coral.js';
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot;
@@ -28,7 +29,7 @@ export class Game {
   endMate() { this.mate?.model.dispose(); this.mate = null; }
   demo() { this.clear(); this.stage = 1; this.world.setStage(0, true); this.world.frame(0, 0, 0, this.viewHalf(), true); this.populate(true); }
   start(save) {
-    this.clear(); this.run = save; save.grounds = loadGrounds(save.grounds, save.rivals); save.sea = loadSea(save.sea); this.stage = save.stage; this.time = 0; this.world.setStage(this.stage, true);
+    this.clear(); this.run = save; wildlife(save.wild ||= newSeed()); save.grounds = loadGrounds(save.grounds, save.rivals); save.sea = loadSea(save.sea); this.stage = save.stage; this.time = 0; this.world.setStage(this.stage, true);
     this.last = { x: 0, y: 0 }; this.homeless ? this.world.setOldReef(0) : this.world.setReef(save.home.level); this.world.reef.grow = 1; this.zone = zoneAt(save.geo.x, save.geo.y); this.world.setZone(ZONES[this.zone], true); this.paintSea(true); this.spawnPlayer(0, 0); if (!save.taught) this.player.safe = 30; this.player.hp = this.player.max * clamp(save.hp ?? 1, .3, 1); this.world.frame(0, 0, 0, this.viewHalf(), true); this.populate(true);
   }
   spawnPlayer(x, y, heading = 0) {
@@ -43,8 +44,8 @@ export class Game {
   viewHalf() { return STAGE_R[this.stage] * 7.6 * (this.run ? this.zoom : 1.1) * (this.player ? this.player.view : 1); }
   get ref() { return this.player ? this.player.r : STAGE_R[this.stage]; }
   addCell(key, x, y) {
-    const s = SPECIES[key], r = s.r * rand(.88, 1.14), c = { ...s, key, r, x, y, vx: 0, vy: 0, h: rand(0, 6.28), cool: 0, touch: 0, dash: 0, age: 0, effort: .3, turn: 3.2, food: rand(.2, .9), wound: 0, nerve: rand(.6, 1.4), ai: { state: 'wander', t: rand(0, .3), dir: rand(0, 6.28), tired: 0 } };
-    c.max = c.hp = 10 * weight(r) * s.tough; c.power = s.power; c.spikes = s.spikes || (s.look.spikes || s.look.horns ? .7 : 0); this.arm(c); c.model = new CellModel(s.look); this.world.scene.add(c.model.group); this.cells.push(c); return c;
+    const s = SPECIES[key], L = variants(key), look = L[Math.floor(Math.random() * L.length)], r = s.r * rand(.88, 1.14), c = { ...s, look, key, r, x, y, vx: 0, vy: 0, h: rand(0, 6.28), cool: 0, touch: 0, dash: 0, age: 0, effort: .3, turn: 3.2, food: rand(.2, .9), wound: 0, nerve: rand(.6, 1.4), ai: { state: 'wander', t: rand(0, .3), dir: rand(0, 6.28), tired: 0 } };
+    c.max = c.hp = 10 * weight(r) * s.tough; c.power = s.power; c.spikes = s.spikes || (s.look.spikes || s.look.horns ? .7 : 0); this.arm(c); c.model = new CellModel(look); this.world.scene.add(c.model.group); this.cells.push(c); return c;
   }
   addPellet(kind, x, y, r, vx = 0, vy = 0) { if (this.pellets.length < 230) this.pellets.push({ kind, x, y, r, vx, vy, age: 0, spin: rand(0, 6.28), life: kind === 'meat' ? 50 : 1e9 }); }
 
