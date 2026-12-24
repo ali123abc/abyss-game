@@ -1,6 +1,7 @@
 // Feeding beds: rooted, leafy places where algae grows thickly. Each has its own place on the map and its own size, and grazers and hunters gather there.
 // These are methods of Game, kept in a file of their own. The numbers are in BED in data.js. Positions are in body lengths, like everything on the big map.
 import { BED, RIVALS, GROUNDS, SHORE, SPECIES, STAGE_R, zoneAt } from './data.js';
+import { shelters, ROCKS } from './cover.js';
 
 const rand = (a, b) => a + Math.random() * (b - a), hyp = Math.hypot;
 const dice = (i, j, k) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };   // the same answer every time, so beds stay where they are
@@ -10,7 +11,7 @@ export const BEDS = (() => {
   const L = BED.fixed.map(([x, y, size], i) => ({ id: 'f' + i, x, y, size })), near = (x, y, at, d) => hyp(x - at[0], y - at[1]) < d;
   for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) {
     const x = (i + .5 + (dice(i, j, 1) - .5) * .6) * BED.apart, y = (j + .5 + (dice(i, j, 2) - .5) * .6) * BED.apart; if (dice(i, j, 3) > BED.chance[zoneAt(x, y)] || hyp(x, y) < 40) continue;
-    if ([...Object.values(RIVALS), ...Object.values(GROUNDS)].some(o => near(x, y, o.at, 26)) || near(x, y, SHORE.at, 34) || BED.bare.some(([a, b, d]) => near(x, y, [a, b], d)) || BED.fixed.some(f => near(x, y, f, 24))) continue;
+    if ([...Object.values(RIVALS), ...Object.values(GROUNDS)].some(o => near(x, y, o.at, 26)) || near(x, y, SHORE.at, 34) || BED.bare.some(([a, b, d]) => near(x, y, [a, b], d)) || BED.fixed.some(f => near(x, y, f, 24)) || shelters.some(s => near(x, y, [s.x, s.y], ROCKS + BED.size[1]))) continue;
     L.push({ id: `${i},${j}`, x, y, size: BED.size[0] + dice(i, j, 4) * (BED.size[1] - BED.size[0]) });
   }
   for (const b of L) b.rich = Math.max(0, Math.min(1, (b.size - BED.size[0]) / (BED.size[1] - BED.size[0]))); return L;
@@ -67,9 +68,10 @@ export const feeding = {
       const k = kinds[Math.floor(Math.random() * kinds.length)], h = SPECIES[k].r, a = Math.atan2(p.y - this.anchor.y, p.x - this.anchor.x) + rand(-.8, .8), c = this.addCell(k, p.x + Math.cos(a) * r * .8, p.y + Math.sin(a) * r * .8); c.lair = b.id; c.den = { x: p.x, y: p.y, r }; c.food = rand(.35, .6); c.ai.dir = a + 1.57;
     }
   },
-  // circles its bed when it has nothing to chase, and does not follow you far from it. Returns true when it has given up a chase
+  // circles its bed when it has nothing to chase, and does not follow you far from it. Returns true while it is on its way back from too far out
   lurk(c, dt) {
-    const A = c.ai, D = c.den, dx = c.x - D.x, dy = c.y - D.y, d = hyp(dx, dy); if (A.state === 'hunt' && d > D.r * BED.leash) { A.state = 'wander'; A.target = null; A.chase = 0; A.lunge = A.wind = 0; A.tired = rand(3, 5); }
-    if (A.state === 'wander' && !A.leave) { const a = Math.atan2(dy, dx), out = d / (D.r * .9) - 1; A.dir = a + Math.PI / 2 + Math.max(-1.3, Math.min(1.5, out * 1.6)); } c.food = Math.min(c.food, .6);
+    const A = c.ai, D = c.den, dx = c.x - D.x, dy = c.y - D.y, d = hyp(dx, dy); if (d > D.r * BED.leash) c.back = true; else if (d < D.r * 1.2) c.back = false;
+    if (c.back && A.state !== 'flee' && A.state !== 'wander') { A.state = 'wander'; A.target = null; A.chase = 0; A.lunge = A.wind = 0; A.tired = rand(3, 5); }
+    if (A.state === 'wander' && !A.leave) { const a = Math.atan2(dy, dx), out = d / (D.r * .9) - 1; A.dir = a + Math.PI / 2 + Math.max(-1.3, Math.min(1.5, out * 1.6)); } c.food = Math.min(c.food, .6); return A.state === 'wander' && !A.leave && d > D.r * 1.5;
   },
 };
