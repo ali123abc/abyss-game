@@ -14,6 +14,7 @@ import { roamers } from './roamers.js';
 import { homes } from './homes.js';
 import { physics } from './physics.js';
 import { GRIP, gripping } from './grip.js';
+import { FULL, growth, viewFor } from './growth.js';
 import { HEART, pushOut, openSpot, wayRound } from './coral.js';
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot;
@@ -28,7 +29,7 @@ export class Game {
   constructor(world, emit) { this.world = world; this.emit = emit; this.cells = []; this.pellets = []; this.solid = []; this.bulk = []; this.lands = []; this.visitT = 45; this.player = null; this.time = 0; this.stage = 0; this.input = { x: 0, y: 0, dash: false, toxin: false, zap: false }; this.level = CHALLENGE.normal; this.rocks = []; this.orbs = []; this.mate = null; this.zoom = 1.25; this.anchor = { x: 0, y: 0, a: 0 }; }
 
   /* ---------- setting up ---------- */
-  clear() { for (const o of [...this.world.roots]) this.world.removeRoots(o); this.growing = new Map(); this.grazed = new Map(); this.quiet = new Map(); this.bedT = 0; powers.clear(this); for (const c of this.cells) c.model.dispose(); this.cells = []; this.pellets = []; this.solid = []; this.bulk = []; this.lands = []; this.visitT = 45; while (this.world.plants.length) this.world.removePlant(this.world.plants[0]); this.player = null; for (const o of this.rocks) this.dropRock(o); for (const o of this.orbs) o.m.dispose(); this.rocks = []; this.orbs = []; this.endMate(); this.rockT = 14; while (this.world.streams.length) this.world.removeStream(this.world.streams[0]); for (const c of this.world.clouds) c.life = 0; this.vents = []; this.eventT = 40; this.divisions = 0; for (const s of this.eaten || []) s.model.dispose(); this.eaten = []; for (const id of Object.keys(this.world.reefs)) this.world.clearReef(id); this.bornT = 25; this.clashT = this.thiefT = this.spotT = 0; this.raid = null; this.raidT = 170; this.inside = null; this.ground = null; this.follow = false; this.reefT = 0; this.claim = this.glowT = 0; this.rooting = this.hush = this.rival_ = false; this.prospect = this.site = null; this.hidden = 0; this.dens = []; this.roamT = 0; this.world.clearShelters(); this.zone = 'open'; this.world.setShore(false); this.finale = 0; this.fit = null; this.world.setSea(null, true); this.world.setZone(ZONES.open, true); }
+  clear() { for (const o of [...this.world.roots]) this.world.removeRoots(o); this.growing = new Map(); this.grazed = new Map(); this.quiet = new Map(); this.bedT = 0; powers.clear(this); for (const c of this.cells) c.model.dispose(); this.cells = []; this.pellets = []; this.solid = []; this.bulk = []; this.lands = []; this.visitT = 45; while (this.world.plants.length) this.world.removePlant(this.world.plants[0]); this.player = null; for (const o of this.rocks) this.dropRock(o); for (const o of this.orbs) o.m.dispose(); this.rocks = []; this.orbs = []; this.endMate(); this.rockT = 14; while (this.world.streams.length) this.world.removeStream(this.world.streams[0]); for (const c of this.world.clouds) c.life = 0; this.vents = []; this.eventT = 40; this.divisions = 0; for (const s of this.eaten || []) s.model.dispose(); this.eaten = []; for (const id of Object.keys(this.world.reefs)) this.world.clearReef(id); this.bornT = 25; this.clashT = this.thiefT = this.spotT = 0; this.raid = null; this.raidT = 170; this.inside = null; this.ground = null; this.follow = false; this.reefT = 0; this.claim = this.glowT = 0; this.rooting = this.hush = this.rival_ = false; this.prospect = this.site = null; this.hidden = 0; this.dens = []; this.roamT = 0; this.world.clearShelters(); this.zone = 'open'; this.world.setShore(false); this.finale = 0; this.fit = null; this.surge = null; this.shoalT = 3; this.swellMap(); this.world.setSea(null, true); this.world.setZone(ZONES.open, true); }
   // position on the big map, measured in body lengths so that it keeps its meaning as you grow
   geo(x, y) { const G = this.run?.geo, L = this.last, S = STAGE_R[this.stage]; return G && L ? { x: G.x + (x - L.x) / S, y: G.y + (y - L.y) / S } : { x: 0, y: 0 }; }
   zoneOf(x, y) { const g = this.geo(x, y); return zoneAt(g.x, g.y); }
@@ -49,8 +50,9 @@ export class Game {
     Object.assign(P, cellStats(this.run.cell)); P.mouths = []; P.max = 10 * weight(P.r) * P.tough; P.diet = P.meat && !P.plant ? 'meat' : 'plant';
     for (const p of this.run.cell.parts) for (const q of sides(p)) { if (PARTS[p.t].group === 'Mouths') P.mouths.push({ t: p.t, a: p.a * q }); }
   }
-  playerRadius() { return STAGE_R[this.stage] * (1 + .2 * clamp(this.run.growth / STAGE_NEED[this.stage], 0, 1)); }
-  viewHalf() { return STAGE_R[this.stage] * 7.6 * (this.run ? this.zoom : 1.1) * (this.player ? this.player.view : 1); }
+  fullness() { return clamp(this.run.growth / STAGE_NEED[this.stage], 0, 1); }
+  playerRadius() { const r = STAGE_R[this.stage] * (1 + (FULL - 1) * this.fullness()); return this.surge ? this.surgeR(r) : r; }
+  viewHalf() { const h = viewFor(this.run ? this.stage : 0, this.run ? this.fullness() : 0) * (this.run ? 1 : STAGE_R[this.stage]); return (this.surge ? this.surgeHalf(h) : h) * (this.run ? this.zoom : 1.1) * (this.player ? this.player.view : 1); }
   get ref() { return this.player ? this.player.r : STAGE_R[this.stage]; }
   addCell(key, x, y) {
     const s = SPECIES[key], L = variants(key), look = L[Math.floor(Math.random() * L.length)], r = s.r * rand(.88, 1.14), c = { ...s, look, key, r, x, y, vx: 0, vy: 0, h: rand(0, 6.28), cool: 0, touch: 0, dash: 0, age: 0, effort: .3, turn: 3.2, food: rand(.2, .9), wound: 0, nerve: rand(.6, 1.4), ai: { state: 'wander', t: rand(0, .3), dir: rand(0, 6.28), tired: 0 } };
@@ -67,11 +69,11 @@ export class Game {
     this.gatherCoral(); if (this.hush) return;   // the scene at the start has the ocean to itself
     const W = this.world, S = STAGE_R[this.stage], far = (o, k) => Math.abs(o.x - W.focus.x) > W.halfW * k + o.r || Math.abs(o.y - W.focus.y) > W.half * k + o.r;
     const crowd = clamp(W.cam.aspect / 1.5, .55, 1.15) * (this.run ? clamp(Math.pow(this.zoom, .8), .85, 1.5) : 1);
-    for (let i = this.cells.length - 1; i >= 0; i--) { const c = this.cells[i]; if (!c.player && !c.kin && !c.clan && !c.guard && (far(c, c.roam ? 2.6 : 2.3) || (c.r < S * .3 && far(c, 1.05)))) { c.model.dispose(); this.cells.splice(i, 1); } }
+    for (let i = this.cells.length - 1; i >= 0; i--) { const c = this.cells[i]; if (!c.player && !c.kin && !c.clan && !c.guard && (far(c, c.roam ? 2.6 : 2.3) || (c.r < S * (c.small ? .1 : .3) && far(c, 1.05)))) { c.model.dispose(); this.cells.splice(i, 1); } }
     this.pellets = this.pellets.filter(p => p.on || p.life > 0 && !far(p, 2) && !(p.r < S * .09 && far(p, 1)));
     for (const p of [...W.plants]) if (!p.bed && (far(p, 2.4) || (p.r < S * 1.1 && far(p, 1.3)))) this.uproot(p);
     const add = n => { for (let i = 0; i < (first ? n : Math.min(n, 2)); i++) this.spawnWild(first); };
-    const Z = this.water(this.zone); add(Math.round((this.homeless ? START.cells : 16) * crowd * (1 - this.landShare())) - this.cells.filter(c => !c.kin && !c.clan && !c.guard).length);
+    const Z = this.water(this.zone); add(Math.round((this.homeless ? START.cells : 16) * crowd * (1 - this.landShare())) - this.cells.filter(c => !c.kin && !c.clan && !c.guard && !c.small).length);
     if (this.run) this.beds(1); const greens = this.pellets.filter(p => p.kind === 'plant' && !p.on).length;
     for (let i = greens; i < BED.loose * crowd * Z.greens && (first || i < greens + 3); i += 3) { // a little algae drifts loose. Most of it grows on leaves, and thickest in the feeding beds (beds.js)
       const p = this.ring(first); for (let k = 0; k < 3; k++) this.addPellet('plant', p.x + rand(-1.7, 1.7) * S, p.y + rand(-1.7, 1.7) * S, S * rand(.24, .36)); }
@@ -105,7 +107,7 @@ export class Game {
     }
     powers.tick(this, dt); this.places(dt); this.gatherCoral(); this.regrow(dt); this.holdOn(dt); this.collide(); this.keepOut(); this.digest(dt); this.trails(dt); this.feed(dt);
     for (const cl of this.world.clouds) if (cl.wild) this.poison(cl, dt); else for (const c of this.cells) if (!c.player && !(P && this.pals(P, c)) && !c.immune && hyp(c.x - cl.x, c.y - cl.y) < cl.r + c.r * .5) { this.hurt(c, weight(this.ref) * (6 + 3 * (P?.toxin || 0)) * dt, P, true); c.sick = 5; c.ai.state = 'flee'; c.ai.from = cl; c.ai.hold = 1; }
-    if (this.run) this.beds(dt); this.leaves(dt);
+    if (this.run) { this.beds(dt); this.growUp(dt); this.shoals(dt); } this.leaves(dt);
     for (const c of [...this.cells]) if (c.hp <= 0 && this.cells.includes(c)) this.die(c);   // a copy, as one death can remove other cells too
     this.animate(dt);
     if (this.player && !this.mate?.dance) this.vitals(dt);
@@ -354,7 +356,7 @@ export class Game {
     for (const c of this.cells) {
       c.model.mood = c.player ? (this.hunted > 0 ? 1 : 0) : c.ai.state === 'flee' ? 1 : c.ai.state === 'hunt' ? -1 : 0;
       const t = c.ai.target && c.ai.target.hp > 0 ? c.ai.target : null, lx = c.player ? this.input.x : t ? t.x - c.x : Math.cos(c.h), ly = c.player ? this.input.y : t ? t.y - c.y : Math.sin(c.h), co = Math.cos(c.h), si = Math.sin(c.h);
-      c.model.update(dt, c.r * Math.min(1, .15 + c.age * 1.6), c.x, c.y, 0, c.h, c.effort, lx * co + ly * si + .001, -lx * si + ly * co);
+      c.model.update(dt, c.r * this.drawnAt(c) * Math.min(1, .15 + c.age * 1.6), c.x, c.y, 0, c.h, c.effort, lx * co + ly * si + .001, -lx * si + ly * co);
     }
     this.glow(dt);
     this.hunted = this.player ? (this.threats().length ? .5 : Math.max(0, (this.hunted || 0) - dt)) : 0;
@@ -535,14 +537,14 @@ export class Game {
   }
   // small prey goes down whole: dragged into the mouth, then seen dissolving inside
   swallow(a, b) {
-    if (a.player || a.kin) this.loot(b); this.cells.splice(this.cells.indexOf(b), 1); b.hp = 0; b.model.mood = 1; b.model.moodNow = 1; a.cool = .55; a.model.open = 1.3; this.eaten.push({ model: b.model, by: a, r: b.r, x: b.x, y: b.y, h: b.h, t: 0, key: b.key, n: clamp(Math.round(2 + b.r / this.ref * 2.6), 2, 6) }); if (a.player) this.emit('swallow');
+    if (a.player || a.kin) this.loot(b); this.cells.splice(this.cells.indexOf(b), 1); b.hp = 0; b.model.mood = 1; b.model.moodNow = 1; a.cool = .55; a.model.open = 1.3; this.eaten.push({ model: b.model, by: a, r: b.r, x: b.x, y: b.y, h: b.h, t: 0, key: b.key, n: b.small ? .75 : clamp(Math.round(2 + b.r / this.ref * 2.6), 2, 6) }); if (a.player) this.emit('swallow');
   }
   digest(dt) {
     for (const s of [...this.eaten]) {
       s.t += dt; const a = s.by, done = () => { s.model.dispose(); this.eaten.splice(this.eaten.indexOf(s), 1); }; if (!this.cells.includes(a) && !(a.player && this.player === a)) { done(); continue; }
       const co = Math.cos(a.h), si = Math.sin(a.h), G = .42;
       if (s.t < G) { const k = s.t / G, e = k * k * (3 - 2 * k), mx = a.x + co * a.r * 1.05, my = a.y + si * a.r * 1.05; a.model.open = 1.1; const w = Math.sin(s.t * 60) * .35 * (1 - k); s.model.update(dt, s.r + (Math.min(s.r, a.r * .36) - s.r) * e, s.x + (mx - s.x) * e, s.y + (my - s.y) * e, 0, s.h + w, 1.4, -1, 0); s.model.group.scale.x *= 1 + .45 * Math.sin(k * 3.14); s.model.group.scale.y *= 1 - .3 * Math.sin(k * 3.14); continue; }
-      if (!s.down) { s.down = true; a.model.gulp(); a.model.kick(5); this.world.burst(a.x + co * a.r, a.y + si * a.r, '#ff6a78', 9, a.r * 1.8, a.r * .16, .6); if (a.player) { this.emit('swallowed'); const g = Math.max(2, Math.round(4 * s.r / this.ref * this.water(this.zone).dna)); this.run.dna += g; this.run.kills++; this.emit('kill', { x: a.x, y: a.y, g }); const q = CARRIES[s.key]; if (q && !this.run.unlocked.includes(q) && !this.orbs.some(o => o.part === q)) this.addOrb(q, a.x - co * a.r * 3, a.y - si * a.r * 3); this.eat({ kind: 'meat', x: a.x + co * a.r, y: a.y + si * a.r, r: a.r * .22 }, s.n * .8); } else { a.food = Math.min(1, a.food + .3); a.hp = Math.min(a.max, a.hp + a.max * .1); } }
+      if (!s.down) { s.down = true; a.model.gulp(); a.model.kick(5); this.world.burst(a.x + co * a.r, a.y + si * a.r, '#ff6a78', 9, a.r * 1.8, a.r * .16, .6); if (a.player) { this.emit('swallowed'); const g = Math.max(s.n < 1 ? 1 : 2, Math.round(4 * s.r / this.ref * this.water(this.zone).dna)); this.run.dna += g; this.run.kills++; this.emit('kill', { x: a.x, y: a.y, g }); const q = CARRIES[s.key]; if (q && !this.run.unlocked.includes(q) && !this.orbs.some(o => o.part === q)) this.addOrb(q, a.x - co * a.r * 3, a.y - si * a.r * 3); this.eat({ kind: 'meat', x: a.x + co * a.r, y: a.y + si * a.r, r: a.r * .22 }, s.n * .8); } else { a.food = Math.min(1, a.food + .3); a.hp = Math.min(a.max, a.hp + a.max * .1); } }
       const k = Math.min(1, (s.t - G) / 2.6), back = .75 - 1.0 * Math.min(1, (s.t - G) * 1.6), q = Math.min(s.r, a.r * .36) * (1 - k * .75); s.model.mm.uniforms.uFade.value = 1 - k; s.model.update(dt, q, a.x + co * a.r * back, a.y + si * a.r * back, a.r * .12, a.h + Math.PI * .5 + Math.sin(s.t * 5) * .4 * (1 - k), .4 * (1 - k)); s.model.group.position.z = a.r * .15; if (k >= 1) done();
     }
   }
@@ -609,7 +611,7 @@ export class Game {
     // the two you did not choose join the reef, in place of mates that carried something else if it is full
     const H = R.home, slots = SLOTS[this.stage]; for (const gene of sibs) { if (H.mates < this.mateCap()) H.mates++; else { const i = R.kin.findIndex(q => !q.up); if (i < 0) continue; R.kin.splice(i, 1); } R.kin.push({ id: R.kid = (R.kid || 0) + 1, gene, up: GROW }); }
     for (const q of R.kin) { if (!fits(q.gene, familyCell(R), slots)) q.gene = kinGene(familyCell(R), slots); } this.adapted = this.branchesGrow();
-    this.remake(up); if (was !== this.stage) this.world.reef.grow = .3; const { x, y, r } = this.player;
+    this.remake(up); if (up) this.startSurge(was); const { x, y, r } = this.player;
     this.world.setStage(this.stage); this.world.addRing(x, y, r * 6, '#fff3c4', 1); this.world.addRing(x, y, r * 4, '#ff9fcb', .7); this.world.burst(x, y, '#fff3c4', 40, r * 6, r * .5, 1.4); this.world.burst(x, y, '#ff8a70', 24, r * 4, r * .4, 1.2); return up;
   }
   // swaps the bodies of you and your mates for the current design, where you are. Rival colonies are redrawn at your new size when you grow, but a raid carries on
@@ -632,4 +634,4 @@ export class Game {
   threats() { const P = this.player; return P ? this.cells.filter(c => c.ai.state === 'hunt' && c.ai.target === P) : []; }
 }
 
-for (const part of [territory, seas, rivalry, branching, feeding, cover, roamers, homes, physics, gripping]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [territory, seas, rivalry, branching, feeding, cover, roamers, homes, physics, gripping, growth]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
