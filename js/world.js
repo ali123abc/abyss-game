@@ -154,16 +154,20 @@ export class World {
   /* the home reef and the edge of its territory */
   get reef() { return this.reefs.home; }
   setReef(level, id = 'home', coral, line = '#ff9e85', heart = ['#ff7f6b', '#ffe3d6']) {
-    this.clearReef(id); const C = new THREE.Color(line), plan = coralPlan(level, id); const g = new THREE.Group(), m = new THREE.Mesh(reefGeometry(plan, coral), limbMaterial({ rigid: true })); m.material.uniforms.uFog.value = .06; g.add(m); const h = new THREE.Mesh(heartGeometry(...heart), limbMaterial({ rigid: true })); g.add(h);
+    // each bank is a mesh of its own, so that banks off the screen cost nothing. A reef that grows keeps the banks it had, and new ones are built one a frame, so that nothing stutters
+    const old = this.reefs[id], look = JSON.stringify(coral || 0), keep = old?.look === look ? old.banks : null; if (keep) old.banks = []; this.clearReef(id);
+    const C = new THREE.Color(line), plan = coralPlan(level, id), g = new THREE.Group(), m = new THREE.Group(); m.material = limbMaterial({ rigid: true }); m.material.uniforms.uFog.value = .06; g.add(m);
+    const banks = (keep || []).filter(b => { if (b.k < plan.length) return true; b.geometry.dispose(); return false; }), todo = plan.slice(banks.length), from = banks.length; for (const b of banks) { b.material = m.material; m.add(b); } const h = new THREE.Mesh(heartGeometry(...heart), limbMaterial({ rigid: true })); g.add(h);
     const e = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: this.bgU.uT, uP: { value: 0 }, uC: { value: C } }, vertexShader: 'varying vec2 v; void main(){ v=position.xy*1.06; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec2 v; uniform float uT,uP; uniform vec3 uC; void main(){ float d=length(v),a=atan(v.y,v.x+1e-5); float w=d+.006*sin(a*18.+uT*.8); float line=smoothstep(.014,.003,abs(w-.985))*(.55+.45*smoothstep(-.2,.3,sin(a*46.+uT*.5))); float in_=smoothstep(1.,.96,w)*(.035+.12*smoothstep(.72,1.,w)); gl_FragColor=vec4(mix(uC,vec3(1.,.95,.85),uP),min(1.,line*.8+in_+uP*smoothstep(1.,.9,w)*.35)); ${END} }` })); e.renderOrder = -20; g.add(e);
-    this.reefs[id] = { plan, g, m, e, h, grow: 0, pulse: 1, hit: 0 }; this.scene.add(g);
+    const q = this.reefs[id] = { plan, banks, todo, from, coral, look, g, m, e, h, grow: 0, pulse: 1, hit: 0 }; this.scene.add(g); if (id === 'home' && !from) while (todo.length) this.buildBank(q);
   }
   // the old, empty reef you find at the start: grey and still. Its colour comes back as k goes from 0 to 1
   setOldReef(k) {
     const mix = (c, old) => '#' + new THREE.Color(old).lerp(new THREE.Color(c), k).getHexString();
     this.setReef(1, 'home', HOMECORAL.map(([a, b]) => [mix(a, '#6b7880'), mix(b, '#a9b5b8')]), mix('#ff9e85', '#8fa9b0'), [mix('#ff7f6b', '#5f6b74'), mix('#ffe3d6', '#a3afb3')]); Object.assign(this.reefs.home, { grow: 1, pulse: 0, still: true });
   }
+  buildBank(q) { const o = q.todo.shift(), b = new THREE.Mesh(reefGeometry([o], q.coral), q.m.material); b.k = o.k; q.banks.push(b); q.m.add(b); }
   // the shore: a bank of pale sand with waves sliding over it, and sunlight pouring in
   setShore(on) {
     if (!on) { if (this.shore) { this.shore.removeFromParent(); this.shore.geometry.dispose(); this.shore.material.dispose(); this.shore = null; } return; } if (this.shore) return;
@@ -177,10 +181,10 @@ export class World {
           c=mix(c,vec3(1.),clamp(foam,0.,1.)*.75); gl_FragColor=vec4(c,clamp(o,0.,1.)*smoothstep(1.,.55,d)*uA); ${END} }` })); m.renderOrder = -15; this.scene.add(m);
   }
   placeShore(dt, x, y, R) { const m = this.shore; if (!m) return; const u = m.material.uniforms.uA; u.value = Math.min(1, u.value + dt * .6); m.position.set(x, y, -R * .03); m.scale.setScalar(R); }
-  clearReef(id = 'home') { const q = this.reefs[id]; if (!q) return; q.g.removeFromParent(); for (const m of [q.m, q.e, q.h]) { m.geometry.dispose(); m.material.dispose(); } delete this.reefs[id]; }
+  clearReef(id = 'home') { const q = this.reefs[id]; if (!q) return; q.g.removeFromParent(); for (const b of q.banks) b.geometry.dispose(); q.m.material.dispose(); for (const m of [q.e, q.h]) { m.geometry.dispose(); m.material.dispose(); } delete this.reefs[id]; }
   placeReef(id, dt, x, y, S, R, health = 1) {
     const q = this.reefs[id]; if (!q) return; q.grow = Math.min(1, q.grow + dt * .8); q.pulse = Math.max(0, q.pulse - dt * .7); q.hit = Math.max(0, q.hit - dt * 4); const k = 1 - Math.pow(1 - q.grow, 3), n = this.bgU.uT.value, beat = q.still ? 0 : Math.pow(Math.max(0, Math.sin(n * (health < .5 ? 5 : 2.4))), 6);
-    q.g.position.set(x, y, 0); q.m.scale.set(S, S, S * (.2 + .8 * k)); q.m.position.z = -S * 2.4 * (1 - k); q.up = k; /* new coral rises from below */ q.m.material.uniforms.uPhase.value = n * 1.2; q.e.scale.setScalar(R * 1.06 * (.8 + .2 * k)); q.e.position.z = -S; q.e.material.uniforms.uP.value = q.pulse;
+    q.g.position.set(x, y, 0); q.up = k; if (q.todo.length) this.buildBank(q); q.m.scale.setScalar(S); for (const b of q.banks) { const u = b.k < q.from ? 1 : k; b.scale.z = .2 + .8 * u; b.position.z = -2.4 * (1 - u); } /* new coral rises from below */ q.m.material.uniforms.uPhase.value = n * 1.2; q.e.scale.setScalar(R * 1.06 * (.8 + .2 * k)); q.e.position.z = -S; q.e.material.uniforms.uP.value = q.pulse;
     q.h.scale.setScalar(S * 1.25 * (1 + beat * .07 - q.hit * .1) * (.75 + .25 * health)); q.h.rotation.z = n * .1; q.h.material.uniforms.uPhase.value = n * 2; q.h.material.uniforms.uFlash.value = q.hit;
   }
   addGhost(model, r, x, y, h) { this.ghosts.push({ model, r, x, y, h, t: 0 }); }
@@ -197,9 +201,12 @@ export class World {
     this.darkM.visible = true; this.composer.render(); if (!this.glow) this.renderer.render(this.scene, this.cam); q.g.removeFromParent(); for (const m of list) m.removeFromParent(); this.warm = list; this.spotN = 0; this.spotsDone();
   }
   setStage(s, now) { this.stage = s; this.tint(now); }
-  setZone(z, now) { this.zone = z; this.darkTo = z.dark; if (now) this.dark = z.dark; this.tint(now); }
+  setZone(z, now) { this.zone = z; this.shade(now); }
+  // a change of the sea colours the water everywhere: { pal, k = how strongly, dark }, or null when it is over
+  setSea(sea, now) { this.sea = sea; this.shade(now); }
+  shade(now) { this.darkTo = Math.max(this.zone?.dark || 0, this.sea?.dark || 0); if (now) this.dark = this.darkTo; this.tint(now); }
   // water colour comes mostly from the zone, with a hint of the growth stage
-  tint(now) { WATER[this.stage || 0].forEach((c, i) => { this.waterTo[i].set(c); if (this.zone?.pal) this.waterTo[i].lerp(new THREE.Color(this.zone.pal[i]), .82); if (now) this.water[i].copy(this.waterTo[i]); }); }
+  tint(now) { WATER[this.stage || 0].forEach((c, i) => { this.waterTo[i].set(c); if (this.zone?.pal) this.waterTo[i].lerp(new THREE.Color(this.zone.pal[i]), .82); if (this.sea) this.waterTo[i].lerp(new THREE.Color(this.sea.pal[i]), this.sea.k); if (now) this.water[i].copy(this.waterTo[i]); }); }
   resize() {
     const w = innerWidth, h = innerHeight; if (!w || !h) return;
     this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h); this.pxU.value.set(1 / (w * this.ratio), 1 / (h * this.ratio));

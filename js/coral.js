@@ -13,14 +13,14 @@ export function coralPlan(level, id = 'home') {
   if (plans[id + level]) return plans[id + level];
   let s = 7; for (const ch of id) s = (s * 31 + ch.charCodeAt(0)) | 0;
   const rnd = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const out = [];
+  const out = [], all = [];
   const make = (a, d, r, l) => { // a bank of coral: a curving row of mounds, roughly following the edge of the reef
     let x = Math.cos(a) * d, y = Math.sin(a) * d, b = a + 1.571 + (rnd() - .5) * .9; const bend = (rnd() - .35) * .7, n = 3 + Math.floor(rnd() * 2.6), lobes = [];
     for (let i = 0, q = r * .62; i < n; i++) { lobes.push({ x, y, r: q }); const w = i === n - 2 ? r * .55 : r * (.8 + rnd() * .25), step = (q + w) * .68; b += bend; x += Math.cos(b) * step; y += Math.sin(b) * step; q = w; }
     const mx = lobes.reduce((t, l) => t + l.x, 0) / n - Math.cos(a) * d, my = lobes.reduce((t, l) => t + l.y, 0) / n - Math.sin(a) * d; for (const p of lobes) { p.x -= mx; p.y -= my; }
     return { k: out.length, level: l, lobes };
   };
-  const room = o => Math.min(...o.lobes.map(p => Math.min(hyp(p.x, p.y) - p.r - HEART, ...out.flatMap(q => q.lobes.map(l => hyp(l.x - p.x, l.y - p.y) - l.r - p.r)))));
+  const room = o => { let g = 1e9; for (const p of o.lobes) { g = Math.min(g, hyp(p.x, p.y) - p.r - HEART); for (const l of all) { if (g < GAP) return g; g = Math.min(g, hyp(l.x - p.x, l.y - p.y) - l.r - p.r); } } return g; };
   const inside = (o, l) => o.lobes.every(p => hyp(p.x, p.y) + p.r < EDGE[l - 1]);
   for (let l = 1; l <= level; l++) while (out.length < COUNT[l - 1]) {
     let best = null, score = -1;
@@ -29,7 +29,7 @@ export function coralPlan(level, id = 'home') {
       const g = room(o); if (g < GAP || !inside(o, l)) continue; const q = 1 / g; if (q > score) { score = q; best = o; }   // the closest fit that still leaves a way through
       if (l === 1) break;
     }
-    if (!best) break; out.push(best);
+    if (!best) break; out.push(best); all.push(...best.lobes);
   }
   return plans[id + level] = out;
 }

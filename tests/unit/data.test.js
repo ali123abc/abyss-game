@@ -17,7 +17,7 @@ for (const [key, s] of Object.entries(D.SPECIES)) test(`species: ${s.name || key
 });
 
 for (const [key, p] of Object.entries(D.PARTS)) test(`part: ${p.name || key}`, () => {
-  assert.ok(p.name && p.text && p.group, 'has a name, a description and a group'); assert.ok(p.cost > 0 && Number.isFinite(p.at)); if (p.from) assert.ok(D.SPECIES[p.from], `is dropped by an unknown species, ${p.from}`); else assert.ok(D.START_PARTS.includes(key), 'can never be found: no species drops it and you do not start with it');
+  assert.ok(p.name && p.text && p.group, 'has a name, a description and a group'); assert.ok(p.cost > 0 && Number.isFinite(p.at)); if (p.from) assert.ok(D.SPECIES[p.from], `is dropped by an unknown species, ${p.from}`); else if (p.zone) assert.ok(D.ZONES[p.zone], `is found in an unknown zone, ${p.zone}`); else assert.ok(D.START_PARTS.includes(key), 'can never be found: no species drops it and you do not start with it');
   const cell = D.startCell('plant'); cell.parts.push({ t: key, a: p.at }); finite(D.cellStats(cell));
 });
 
@@ -42,4 +42,36 @@ test('old saves are brought up to date, and broken ones are refused', () => {
   const s = D.upgradeSave({ diet: 'meat', stage: 4, growth: 20, dna: 120, muts: ['spikes', 'tail', 'omni', 'store'], seen: ['mote'] });
   assert.equal(s.dna, 155); assert.ok(s.cell.parts.some(p => p.t === 'spike')); assert.deepEqual(Object.keys(s.rivals).sort(), Object.keys(D.RIVALS).sort()); assert.ok(s.home.level >= 1);
   for (const bad of [null, {}, { stage: 9, diet: 'meat', seen: [] }, { stage: 1, diet: 'rocks', seen: [] }, { ...s, cell: { parts: [{ t: 'wings', a: 0 }] } }]) assert.equal(D.upgradeSave(bad), null);
+});
+
+test('every change of the sea names parts, shapes and places that exist, and leaves some food', () => {
+  for (const [k, S] of Object.entries(D.SEAS)) {
+    for (const t of S.parts) assert.ok(D.PARTS[t], `${k}: ${t}`); for (const id of [S.worst, S.warm]) if (id) assert.ok(D.GROUNDS[id], `${k}: ${id}`);
+    for (const what of ['algae', 'prey']) for (const z in S[what]) { assert.ok(D.ZONES[z], `${k}: ${z}`); assert.ok(S[what][z] > .2 && S[what][z] < 1.5); }
+    for (const diet of ['plant', 'meat']) { const c = D.startCell(diet), v = S.suits(D.cellStats(c), c); assert.ok(v >= 0 && v < .3, `${k}: a new cell should not cope well yet`); }
+  }
+});
+
+test('an old or broken save starts with a calm sea', () => {
+  for (const q of [undefined, null, {}, { phase: 'on', t: 5, kind: 'nonsense' }, { phase: 'on', kind: 'cold' }]) { const s = D.loadSea(q); assert.equal(s.phase, 'calm'); assert.equal(s.lived, 0); }
+  assert.equal(D.loadSea({ phase: 'on', t: 5, kind: 'cold', lived: 1 }).lived, 1);
+});
+
+test('a colony always has a weak spot, whatever it has learned', async () => {
+  const { rivalry, openSide } = await import('../../js/rivals.js'), all = Object.keys(D.LESSONS);
+  for (const how of all) assert.ok(D.PARTS[D.LESSONS[how].part], how);
+  for (const id in D.RIVALS) for (let level = 1; level <= 5; level++) for (let skip = 0; skip < all.length; skip++) {
+    const learned = all.filter((_, i) => i !== skip), g = { run: { rivals: { [id]: { level, learned } } } }, plain = rivalry.design.call({ run: { rivals: { [id]: { level } } } }, id), c = rivalry.design.call(g, id);
+    assert.ok(openSide(c) > .3, `${id} at level ${level}: ${openSide(c).toFixed(2)}, before ${openSide(plain).toFixed(2)}`); assert.ok(c.parts.length > plain.parts.length, `${id} at level ${level} shows what it learned`);
+  }
+});
+
+test('two abilities at a time: your choice comes first, and nothing sits on both keys', () => {
+  const c = (parts, keys) => D.abilityKeys({ parts: parts.map(t => ({ t, a: 1 })), keys });
+  assert.deepEqual(c([]), [null, null]); assert.deepEqual(c(['zap']), [null, 'zap']); assert.deepEqual(c(['toxin', 'zap']), ['toxin', 'zap']); assert.deepEqual(c(['plume']), ['plume', null]); assert.deepEqual(c(['plume', 'toxin', 'zap'], ['plume', 'toxin']), ['plume', 'toxin']); assert.deepEqual(c(['zap'], ['plume', 'zap']), [null, 'zap']); assert.deepEqual(c(['zap', 'plume'], ['zap', 'zap']), ['zap', 'plume']);
+});
+
+test('a save with a part that no longer exists loses the part and carries on', () => {
+  const s = { ...D.freshFamily(), stage: 1, diet: 'plant', seen: [], dna: 5, cell: { ...D.startCell('plant'), parts: [{ t: 'gone', a: 0 }, { t: 'eye', a: 1 }] }, unlocked: ['gone', 'eye'], kin: [{ id: 1, gene: { k: 'strong', t: 'gone' } }], dormant: [{ t: 'gone', a: 1 }] }, u = D.upgradeSave(s);
+  assert.ok(u); assert.deepEqual(u.cell.parts.map(p => p.t).sort(), ['eye', 'filter']); assert.deepEqual(u.unlocked, ['eye']); assert.equal(u.kin.length + u.dormant.length, 0);
 });

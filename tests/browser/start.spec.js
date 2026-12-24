@@ -64,14 +64,15 @@ test('you start alone, find the light and claim your first home', async ({ game,
   await alone(game, page); await game.pass(1); let run = await game.run();
   expect(run.home).toMatchObject({ level: 0, mates: 0 }); expect(await page.evaluate(() => __game.game.cells.filter(c => c.kin).length)).toBe(0);
   await expect(page.locator('#home')).toHaveText('No home yet'); await expect(page.locator('#reefbtn')).toBeHidden(); expect(run.lit).toBe(false);
-  await page.evaluate(() => { __game.game.run.eaten = 8; }); await game.pass(.5); expect((await game.run()).lit).toBe(true); expect(await page.evaluate(() => getComputedStyle(document.querySelector('.arrow.light')).opacity)).toBe('1');
+  await page.evaluate(() => { Object.assign(__game.game.run, { eaten: 8, time: 30 }); }); await game.pass(.5); expect((await game.run()).lit).toBe(true); expect(await page.evaluate(() => getComputedStyle(document.querySelector('.arrow.light')).opacity)).toBe('1');
   await swimHome(page, 100); await game.pass(.2); run = await game.run(); expect(run.home).toMatchObject({ level: 1, mates: 2 });
   expect(await page.evaluate(() => __game.game.cells.filter(c => c.kin).length)).toBe(2); await expect(page.locator('#home')).toHaveText('Reef level 1, 2 mates');
   await game.pass(12); expect(await page.evaluate(() => __game.game.cells.filter(c => c.kin).map(c => !!c.arriving)), 'both mates arrive safely').toEqual([false, false]);
 });
 
 test('leaving the old reef early does not claim it', async ({ game, page }) => {
-  await alone(game, page, { geo: { x: 4, y: 0 }, lit: true }); await game.pass(10); const half = await page.evaluate(() => __game.game.claim); expect(half).toBeGreaterThan(.4); expect(half).toBeLessThan(.6);
+  await alone(game, page, { geo: { x: 4, y: 0 }, lit: true }); await page.evaluate(() => { const W = __game.world; W.addStream = () => {}; while (W.streams.length) W.removeStream(W.streams[0]); });   // a current could carry an idle cell away
+  await game.pass(10); const half = await page.evaluate(() => __game.game.claim); expect(half).toBeGreaterThan(.4); expect(half).toBeLessThan(.6);
   await page.evaluate(() => { const g = __game.game; g.run.geo.x += 40; }); await game.pass(24); expect(await page.evaluate(() => [__game.game.claim, __game.game.homeless])).toEqual([0, true]);
 });
 
@@ -87,5 +88,5 @@ test('closing the game before you have a home keeps your place', async ({ game, 
 });
 
 test('growing up as far as you can while alone is not lost when you find a home', async ({ game, page }) => {
-  await alone(game, page, { growth: 40, lit: true, geo: { x: 5, y: 0 } }); await game.pass(21); expect(await page.evaluate(() => { const g = __game.game; return [g.homeless, g.due]; })).toEqual([false, true]);
+  await alone(game, page, { growth: 40, lit: true, geo: { x: 5, y: 0 } }); await swimHome(page, 40); /* an idle cell can be carried off by a current */ expect(await page.evaluate(() => { const g = __game.game; return [g.homeless, g.due]; })).toEqual([false, true]);
 });
