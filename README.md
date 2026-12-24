@@ -18,7 +18,8 @@ Then open http://localhost:8000.
 | Zoom | Mouse wheel, + and -, or pinch |
 | Call a mate, once you can have young | F |
 | Change your colours, at your reef | C |
-| Expand the reef, offer a gift, or leave a mate on a ground | G |
+| Expand the reef, offer a gift, leave a mate on a ground, or settle a branch | G |
+| Swap to a branch of your family, or back | T |
 | Rally mates | R |
 | Open the map | M, or tap the small map |
 | Use an ability, such as poison, shock or scent | E, Q. You choose which goes where in the creator |
@@ -39,6 +40,8 @@ Hostile colonies can attack your reef or a ground you hold. You get a warning, a
 
 About every five minutes the sea changes for a while: it clouds over, turns cold or goes dark, the vents erupt, or hunters gather. You get a minute's warning, and the map shows which places will have less food. If there is not enough, mates leave one by one, the least suited first, but never below two, and the family grows back afterwards. Holding more grounds helps, and so does a cell that suits the change. Young born during a change often have something that helps. Rival colonies go hungry too: they may leave a ground, and gifts count double. A colony that loses to you learns from how you fought.
 
+Part of your family can settle at a rival reef you have taken or made friends with. It needs three grown mates at home: press G at that reef and two of them start a branch there. Each branch slowly adapts to its region, sends you DNA and looks after your grounds nearby. Press T at its reef to play as the branch, and T there or at home to go back to your main line.
+
 The two young you don't choose join your reef and need about a minute to grow up. Defend them: a hunter may come for them. Newborns copy mates that are still alive, so useful differences spread. A part your family has carried for three generations becomes a family trait that every mate has. When you die, a relative from the reef carries on.
 
 Progress is saved in the browser.
@@ -52,6 +55,7 @@ Progress is saved in the browser.
 | `js/grounds.js` | Feeding grounds: guardians, keepers, food for the family, and attacks on them |
 | `js/seas.js` | Changes of the sea: warnings, food, and the family shrinking and recovering |
 | `js/rivals.js` | How rival colonies go hungry, and learn from losing to you |
+| `js/branches.js` | Branches of the family: settling, adapting and playing as one |
 | `js/atlas.js` | The big map |
 | `js/cell.js` | Builds and animates every cell |
 | `js/species.js` | How solid and textured the wild cells are, and the species that each new game invents for itself |

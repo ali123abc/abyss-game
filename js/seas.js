@@ -1,7 +1,7 @@
 // The changing seas: when the water changes, what that does to the food and the wild cells, and how a hungry family shrinks and recovers.
 // These are methods of Game, kept in a file of their own. The changes themselves and all numbers are in SEA and SEAS in data.js.
 import { SEA, SEAS, GROUND, GROUNDS, ZONES, STAGE_R, cellStats } from './data.js';
-import { relative } from './family.js';
+import { relative, familyCell } from './family.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot;
 
@@ -10,13 +10,13 @@ export const seas = {
   get sea() { const q = this.run?.sea; return q?.phase === 'on' ? q.kind : null; },
   get seaSoon() { const q = this.run?.sea; return q && q.phase !== 'calm' ? q.kind : null; },
   // how well a design copes with a change, from 0 to 1
-  suited(kind) {
-    const cell = this.run.cell, warm = this.held(SEAS[kind].warm), f = this.fit; if (f && f.kind === kind && f.cell === cell && f.warm === warm) return f.v;
-    const v = clamp(SEAS[kind].suits(cellStats(cell), cell) + (warm ? .5 : 0), 0, 1); this.fit = { kind, cell, warm, v }; return v;
+  suited(kind, cell = this.run.cell) {
+    const warm = this.held(SEAS[kind].warm), f = this.fit?.get(cell); if (f && f.kind === kind && f.warm === warm) return f.v;
+    const v = clamp(SEAS[kind].suits(cellStats(cell), cell) + (warm ? .5 : 0), 0, 1); (this.fit ||= new WeakMap()).set(cell, { kind, warm, v }); return v;
   },
   // how much of the usual food a place gives your family during a change. id is a feeding ground, or nothing for home
   tide(what, id, kind) {
-    if (!kind) return 1; const D = SEAS[kind]; let k = D[what][id ? GROUNDS[id].zone : 'open'] ?? 1; if (id && D.worst === id) k *= .5; return k < 1 ? 1 - (1 - k) * (1 - .5 * this.suited(kind)) : k;
+    if (!kind) return 1; const D = SEAS[kind]; let k = D[what][id ? GROUNDS[id].zone : 'open'] ?? 1; if (id && D.worst === id) k *= .5; return k < 1 ? 1 - (1 - k) * (1 - .5 * this.suited(kind, familyCell(this.run))) : k;
   },
   // a region as it is now: the usual one, or what the change has made of it. Everything wild follows from this
   water(zone) {
