@@ -45,6 +45,7 @@ export function express(cell, g) {
 const swaps = g => (g.k === 'new' || g.k === 'back') && isMouth(g.t);   // changes what the cell eats with
 const low = s => s[0].toLowerCase() + s.slice(1);
 export const geneName = g => g.k === 'shape' ? SHAPES[g.t].text : { strong: g.n > 1 ? 'Much stronger ' : 'Stronger ', extra: 'Extra ', new: isMouth(g.t) ? 'New mouth: ' : 'New: ', back: 'Throwback: ' }[g.k] + low(PARTS[g.t].name);
+export const stepName = g => geneName(g).replace('mouth: ', '').replace(': ', ' ');   // the same, inside a sentence
 // what the change does, in words. shape changes are always a trade
 export function geneNote(g, cell) {
   if (g.k !== 'shape') return g.k === 'strong' ? PARTS[g.t].more : swaps(g) && mouthOf(cell) >= 0 ? `${PARTS[g.t].text} It takes the place of the ${low(PARTS[cell.parts[mouthOf(cell)].t].name)}.` : PARTS[g.t].text;
@@ -134,4 +135,4 @@ export function settle(run, pick, cell) {
 }
 export const NEXT = (run, stage) => stage < 4 ? 99 : run.next < 1 ? 2 : run.next + 1;   // the growth, in bars, at which the next young can be had
 export const lineage = run => run.tree[run.tree.length - 1];
-export const record = (run, stage, diet, how, sibs) => { run.tree.push({ gen: lineage(run).gen + 1, stage, diet, cell: copyCell(run.cell), how, sibs }); if (run.tree.length > 200) run.tree.splice(1, 1); };
+export const record = (run, stage, diet, how, sibs) => { run.tree.push({ gen: lineage(run).gen + 1, ...(run.as && { as: run.as }), stage, diet, cell: copyCell(run.cell), how, sibs }); if (run.tree.length > 200) run.tree.splice(1, 1); };

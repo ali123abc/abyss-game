@@ -76,6 +76,13 @@ test('a save with a part that no longer exists loses the part and carries on', (
   assert.ok(u); assert.deepEqual(u.cell.parts.map(p => p.t).sort(), ['eye', 'filter']); assert.deepEqual(u.unlocked, ['eye']); assert.equal(u.kin.length + u.dormant.length, 0);
 });
 
+test('every branch favours parts that exist, and broken saves lose only what is broken', () => {
+  for (const id in D.RIVALS) { assert.ok(D.BRANCHES[id], id); for (const t of D.BRANCHES[id].favours) assert.ok(D.PARTS[t], t); }
+  const cell = D.startCell('plant'), save = more => D.upgradeSave({ diet: 'plant', stage: 1, growth: 0, dna: 0, seen: [], cell, unlocked: [...D.START_PARTS], ...more });
+  assert.deepEqual(save({}).branches, {}); assert.equal(save({}).as, null);
+  const s = save({ branches: { nightglass: { cell }, sunspear: { cell: { parts: [{ t: 'nonsense', a: 0 }] } } }, as: 'sunspear', main: { cell, base: null, diet: 'plant' } }); assert.deepEqual(Object.keys(s.branches), ['nightglass']); assert.equal(s.as, null); assert.deepEqual(s.cell, cell);
+});
+
 test('everything in the game has one mouth', () => {
   for (const [k, R] of Object.entries(D.RIVALS)) assert.equal(R.cell.parts.filter(p => D.isMouth(p.t)).length, 1, k);
   const s = D.upgradeSave({ ...D.freshFamily(), stage: 2, diet: 'meat', seen: [], dna: 5, unlocked: ['jaw', 'eye'], cell: { ...D.startCell('meat'), parts: [{ t: 'jaw', a: 0 }, { t: 'jaw', a: .6, g: 2 }, { t: 'eye', a: 1 }] }, traits: [{ t: 'jaw', a: 0 }], kin: [{ id: 1, gene: { k: 'extra', t: 'jaw' } }] });

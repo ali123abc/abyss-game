@@ -1,5 +1,6 @@
 // The big map: all the places in the drop, who holds them and what each one is worth. The game waits while it is open.
-import { SEA, SEAS, LESSONS, RIVALS, GROUND, GROUNDS, HOME, SHORE, ZONES, standing } from './data.js';
+import { BRANCHES, SEA, SEAS, LESSONS, RIVALS, GROUND, GROUNDS, HOME, SHORE, ZONES, standing } from './data.js';
+import { stepName } from './family.js';
 
 const NS = 'http://www.w3.org/2000/svg', $ = s => document.querySelector(s), SCALE = .325;
 const make = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
@@ -17,14 +18,19 @@ export function seaFood(game, id) {
   const kind = game.seaSoon; if (!kind || RIVALS[id]) return null; const f = k => id === 'home' ? game.homeFood(k) : game.worth(id, k), a = f(null), b = f(kind), x = Math.round(a), y = Math.round(b); if (Math.abs(a - b) < .05) return null;
   return [`${SEAS[kind].name}${game.sea ? '' : ', coming soon'}`, x === y ? `A little ${b < a ? 'less' : 'more'} food than usual` : `Food for ${y} instead of ${x}`, b < a];
 }
+// the branch of your family that lives at a rival reef, or how to start one there
+function branchLine(game, id) {
+  const b = game.run.branches[id], D = BRANCHES[id]; if (!b) return [['A branch here', game.friendly(id) ? `With three mates at home you can settle one. ${D.note}` : 'Take this reef or make them your ally, and part of your family can live here.']];
+  return [[`Your ${D.name}`, !game.settledAt(id) ? 'In hiding until this reef is friendly again' : `Split off at generation ${b.gen}${b.log.length ? `. Since then: ${[...new Set(b.log.map(g => stepName(g)))].slice(-3).join(', ').toLowerCase()}` : ''}`]];
+}
 /** Everything the panel says about a place. */
 export function describe(game, id) {
   const R = game.run, s = status(game, id), D = GROUNDS[id], q = R.grounds[id], under = game.raid?.at === id, lines = [];
   if (id === 'home') return { title: game.homeSite?.name || 'Your home reef', state: under ? 'Under attack' : `Level ${R.home.level}, ${mates(R.home.mates)}`, lines: [['Food', `Feeds ${mates(game.homeBase())} of any kind`], ...(seaFood(game, id) ? [seaFood(game, id)] : []), ['Nesting room', `${mates(HOME.mates[R.home.level - 1])}`], ...(game.homeSite ? [['Benefit', game.homeSite.good], ['Catch', game.homeSite.bad]] : [])] };
-  if (RIVALS[id]) return s === 'unknown' ? { title: 'Unknown', state: 'Not visited yet', lines: [['', 'Swim there to find out who lives here.']] } : { title: `${RIVALS[id].name} reef`, state: { yours: 'Your outpost', allied: 'Your ally', hostile: 'Hostile', wary: 'Wary of you' }[s], lines: s === 'yours' ? [['Benefit', 'Room for two more mates, and DNA']] : [['About them', RIVALS[id].note], ['Reef level', String(R.rivals[id].level)], ...(R.rivals[id].learned?.length ? [['Learned from you', R.rivals[id].learned.map(k => LESSONS[k].text).join('; ')]] : []), ...(game.struggling(id) ? [['Right now', 'Going hungry. A gift counts double.']] : [])] };
+  if (RIVALS[id]) return s === 'unknown' ? { title: 'Unknown', state: 'Not visited yet', lines: [['', 'Swim there to find out who lives here.']] } : { title: `${RIVALS[id].name} reef`, state: { yours: 'Your outpost', allied: 'Your ally', hostile: 'Hostile', wary: 'Wary of you' }[s], lines: s === 'yours' ? [['Benefit', 'Room for two more mates, and DNA'], ...branchLine(game, id)] : [['About them', RIVALS[id].note], ['Reef level', String(R.rivals[id].level)], ...(R.rivals[id].learned?.length ? [['Learned from you', R.rivals[id].learned.map(k => LESSONS[k].text).join('; ')]] : []), ...branchLine(game, id), ...(game.struggling(id) ? [['Right now', 'Going hungry. A gift counts double.']] : [])] };
   if (s === 'unknown') return { title: 'Unknown feeding ground', state: 'Not visited yet', lines: [['Region', ZONES[D.zone].name], ['', 'Swim there to see what it is worth.']] };
   const n = Math.floor(game.worth(id, null) + .001), now = seaFood(game, id), owner = RIVALS[q.owner]?.name; lines.push(['Food', `Algae for ${D.algae}, prey for ${D.prey}. ${s === 'allied' ? `Your ally shares enough for ${mates(Math.floor(n / 2))}` : `Feeds ${mates(n)} of your kind`}`], ...(now ? [[now[0], now[1]]] : []), ['Benefit', D.gain], ['Catch', D.risk]);
-  if (s === 'yours') lines.push(['Looked after by', q.keepers.length ? mates(q.keepers.length) : 'Nobody yet']); else if (s === 'wild') lines.push(['Guardian', `${D.title}. ${D.tip}`]); else if (owner && s !== 'allied') lines.push(['Guardian', `The ${owner} champion`]);
+  if (s === 'yours') lines.push(['Looked after by', [q.keepers.length && mates(q.keepers.length), game.minder(id) && `your ${BRANCHES[game.minder(id)].name}`].filter(Boolean).join(' and ') || 'Nobody yet']); else if (s === 'wild') lines.push(['Guardian', `${D.title}. ${D.tip}`]); else if (owner && s !== 'allied') lines.push(['Guardian', `The ${owner} champion`]);
   return { title: D.name, state: under ? `Under attack by ${RIVALS[game.raid.id].name}` : { yours: 'Yours', wild: 'Held by a guardian', free: 'Nobody holds it. Swim in to claim it', allied: `Shared by your ally ${owner}`, hostile: `Held by ${owner}, who are hostile`, wary: `Held by ${owner}, who are wary of you` }[s], lines };
 }
 

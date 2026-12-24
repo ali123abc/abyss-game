@@ -141,6 +141,15 @@ export const LESSONS = {
   close: { part: 'spike', text: 'spikes, against bites and jabs' }, ram: { part: 'plate', text: 'shell, against ramming' },
   poison: { part: 'toxin', text: 'to live with poison' }, shock: { part: 'cilia', text: 'to shake off shocks' },
 };
+/* Branches of your family, one for each rival reef you have taken or made friends with. favours = the parts its region rewards, tint = its second colour
+   mates = how many leave home to start one, members = how many live at its reef, dna = seconds for each DNA it sends home, odds = how much it helps when a ground nearby is attacked while you are away */
+export const BRANCH = { mates: 2, members: 3, dna: 18, odds: .35 };
+export const BRANCHES = {
+  sunspear: { name: 'Sunlit branch', favours: ['filter', 'cilia'], tint: '#f0b429', note: 'The shallows favour filter mouths and cilia.' },
+  thornweed: { name: 'Weed branch', favours: ['plate', 'spike'], tint: '#3f7d3a', note: 'The weed forest favours shell and spikes.' },
+  emberjaw: { name: 'Vent branch', favours: ['jaw', 'toxin'], tint: '#b8322a', note: 'The vent field favours jaws and poison.' },
+  nightglass: { name: 'Deep branch', favours: ['eye', 'zap'], tint: '#3a3fae', note: 'The deep favours eyes and shock organs.' },
+};
 export const HOSTILE = -20, ALLY = 60, giftCost = level => 30 + level * 15;
 export const newRivals = () => Object.fromEntries(Object.keys(RIVALS).map(k => [k, { level: k === 'sunspear' ? 1 : 2, guards: k === 'sunspear' ? 3 : 4, hp: 100, mood: RIVALS[k].mood, state: 'rival', met: false }]));
 export const standing = s => s.state === 'taken' ? 'yours' : s.mood >= ALLY ? 'allied' : s.mood <= HOSTILE ? 'hostile' : 'wary';
@@ -272,7 +281,7 @@ export function cellStats(c) {
 }
 
 // everything a run needs to remember about its family
-export const freshFamily = () => ({ kin: [], dormant: [], life: {}, used: {}, brood: false, next: .5, clutch: null, line: '', base: null, traits: [], elder: null });
+export const freshFamily = () => ({ kin: [], dormant: [], life: {}, used: {}, brood: false, next: .5, clutch: null, line: '', base: null, traits: [], elder: null, branches: {}, as: null, main: null });
 
 // brings saves from the first version (which had simple mutations) up to date
 export function upgradeSave(s) {
@@ -289,15 +298,18 @@ export function upgradeSave(s) {
   // saves from before generations: each shape the cell once had becomes an ancestor
   if (!Array.isArray(s.tree) || !s.tree.length) { const now = { stage: s.stage, diet: s.diet, cell: JSON.parse(JSON.stringify(s.cell)) }, old = Array.isArray(s.forms) ? s.forms.filter(f => Array.isArray(f?.cell?.parts)) : []; old[Math.max(0, old.length - 1)] = now; s.tree = old.map((f, i) => ({ gen: i + 1, stage: f.stage, diet: f.diet, cell: f.cell })); }
   delete s.forms; const kin = freshFamily(); for (const k in kin) if (s[k] == null || Array.isArray(s[k]) !== Array.isArray(kin[k])) s[k] = kin[k]; s.traits = s.traits.filter(p => PARTS[p?.t] && !isMouth(p.t));
+  // branches: anything that does not add up is dropped, and you are your main line again
+  const good = c => Array.isArray(c?.parts) && c.parts.some(p => PARTS[p?.t]) && c.parts.every(p => isFinite(p?.a)); s.branches = Object.fromEntries(Object.entries(s.branches || {}).filter(([k, b]) => BRANCHES[k] && good(b?.cell)).map(([k, b]) => [k, { ...b, log: Array.isArray(b.log) ? b.log : [] }]));
+  if (s.as && !(s.branches[s.as] && good(s.main?.cell))) { if (good(s.main?.cell)) { s.cell = s.main.cell; s.base = s.main.base; } s.as = null; } if (!s.as) s.as = s.main = null;
   if (!Array.isArray(s.cell.parts) || s.cell.parts.some(p => !isFinite(p.a)) || !Array.isArray(s.unlocked)) return null;
   return forget(s) ? s : null;
 }
 // takes parts that are no longer in the game out of a save, so that dropping a part never costs anyone their game
 function forget(s) {
   const known = p => !!PARTS[p?.t], gene = g => !!g && (g.k === 'shape' || known(g)); s.cell.parts = s.cell.parts.filter(known); if (!s.cell.parts.length) return false;
-  for (const c of [s.cell, s.base, s.elder, ...s.tree.map(f => f.cell)]) if (Array.isArray(c?.parts)) { c.parts = c.parts.filter(known); if (!c.parts.some(p => PARTS[p.t].group === 'Mouths')) c.parts.push({ t: s.diet === 'meat' ? 'jaw' : 'filter', a: 0 }); }
+  for (const c of [s.cell, s.base, s.elder, s.main?.cell, s.main?.base, ...Object.values(s.branches).map(b => b.cell), ...s.tree.map(f => f.cell)]) if (Array.isArray(c?.parts)) { c.parts = c.parts.filter(known); if (!c.parts.some(p => PARTS[p.t].group === 'Mouths')) c.parts.push({ t: s.diet === 'meat' ? 'jaw' : 'filter', a: 0 }); }
   // from before a cell had only one mouth: what is taken off the cell you play is paid back
-  for (const c of [s.cell, s.base, s.elder, ...s.tree.map(f => f.cell)]) if (Array.isArray(c?.parts)) { const off = oneMouth(c); if (c === s.cell && off.length) { s.dna = (s.dna || 0) + off.reduce((n, p) => n + PARTS[p.t].cost, 0); const t = c.parts[mouthOf(c)].t; if (!s.unlocked.includes(t)) s.unlocked.push(t); } }
+  for (const c of [s.cell, s.base, s.elder, s.main?.cell, s.main?.base, ...Object.values(s.branches).map(b => b.cell), ...s.tree.map(f => f.cell)]) if (Array.isArray(c?.parts)) { const off = oneMouth(c); if (c === s.cell && off.length) { s.dna = (s.dna || 0) + off.reduce((n, p) => n + PARTS[p.t].cost, 0); const t = c.parts[mouthOf(c)].t; if (!s.unlocked.includes(t)) s.unlocked.push(t); } }
   for (const q of s.kin) if (q?.gene?.k === 'extra' && isMouth(q.gene.t)) q.gene.k = 'strong';
   s.unlocked = s.unlocked.filter(t => PARTS[t]); s.dormant = s.dormant.filter(known); s.kin = s.kin.filter(q => gene(q.gene)); if (s.clutch && ![s.clutch.you, s.clutch.mate, s.clutch.egg || s.clutch.you].every(gene)) s.clutch = null;
   return true;

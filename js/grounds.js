@@ -5,7 +5,8 @@
 //   state    'wild' (a big creature holds it), 'rival' (the champion of the colony `owner` does), 'free' (nobody does) or 'yours'
 //   hp       health of the guardian, from 0 to 1        hold     how firmly you hold it, from 0 to 100: raiders bring it down
 //   keepers  the mates that live there                  claim    how far your coral has taken root on free ground, from 0 to 1
-import { SEA, GROUND, GROUNDS, RIVALS, HOSTILE, ALLY, HOME, STAGE_R, PARTS, cellStats } from './data.js';
+import { BRANCH, SEA, GROUND, GROUNDS, RIVALS, HOSTILE, ALLY, HOME, STAGE_R, PARTS, cellStats } from './data.js';
+import { familyCell } from './family.js';
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, weight = r => Math.pow(r, 1.5);
 const CARRIES = Object.fromEntries(Object.entries(PARTS).filter(p => p[1].from).map(([k, p]) => [p.from, k]));
@@ -19,8 +20,8 @@ export const territory = {
   /* ---------- how large the family can be ---------- */
   room() { return this.homeless ? 0 : HOME.mates[this.run.home.level - 1] + 2 * Object.values(this.run.rivals).filter(q => q.state === 'taken').length + (this.held('stone') ? 2 : 0); },
   // in mates fed, for what your kind can eat. kind is a change of the sea, if you want to know what a ground gives during it
-  worth(id, kind = this.sea) { const D = GROUNDS[id], P = cellStats(this.run.cell); return (P.plant ? D.algae * this.tide('algae', id, kind) : 0) + (P.meat ? D.prey * this.tide('prey', id, kind) : 0); },
-  homeFood(kind = this.sea) { const P = cellStats(this.run.cell); return this.homeBase() * Math.max(P.plant || !P.meat ? this.tide('algae', null, kind) : 0, P.meat ? this.tide('prey', null, kind) : 0); },
+  worth(id, kind = this.sea) { const D = GROUNDS[id], P = cellStats(familyCell(this.run)); return (P.plant ? D.algae * this.tide('algae', id, kind) : 0) + (P.meat ? D.prey * this.tide('prey', id, kind) : 0); },
+  homeFood(kind = this.sea) { const P = cellStats(familyCell(this.run)); return this.homeBase() * Math.max(P.plant || !P.meat ? this.tide('algae', null, kind) : 0, P.meat ? this.tide('prey', null, kind) : 0); },
   food(kind = this.sea) { let n = this.homeFood(kind); for (const id in GROUNDS) if (this.held(id)) n += this.worth(id, kind); else if (this.shared(id)) n += Math.floor(this.worth(id, kind) / 2); return Math.floor(n + .001); },
   mateCap() { return Math.min(this.room(), this.food()); },
 
@@ -31,7 +32,7 @@ export const territory = {
     if (this.held('fall')) R.dnaBit = (R.dnaBit || 0) + dt / 8;   // turned into whole DNA with the next bite, or by an outpost
     for (const id in GROUNDS) {
       const q = R.grounds[id], D = GROUNDS[id], p = this.reefPos(id), rr = this.reefR(id), mine = q.state === 'yours', under = this.raid?.at === id && this.raid.here;
-      if (mine) { if (!q.keepers.length) this.sendKeeper(id); if (!under) q.hold = Math.min(100, q.hold + dt * 2); }
+      if (mine) { if (!q.keepers.length && !this.minder(id)) this.sendKeeper(id); if (!under) q.hold = Math.min(100, q.hold + dt * 2); }
       const folk = this.cells.filter(c => c.guard === id || c.post === id);
       if (!this.sees(p, rr)) { if (W.reefs[id]) W.clearReef(id); for (const c of folk) { if (c.guard) q.hp = c.hp / c.max; this.vanish(c); } q.hp = Math.min(1, q.hp + dt / GROUND.heal); q.claim = 0; continue; }
       if (P && hyp(P.x - p.x, P.y - p.y) < rr) inside = id;
@@ -83,7 +84,7 @@ export const territory = {
     const R = this.run, q = R.grounds[id], p = this.reefPos(id), rr = this.reefR(id), W = this.world, S = STAGE_R[this.stage], g = c ? GROUND.dna + GROUND.perStage * this.stage : 0; Object.assign(q, { state: 'yours', owner: null, hp: 1, hold: 100, claim: 0, keepers: [] }); R.dna += g;
     W.clearReef(id); W.shake = 1; for (let k = 0; k < 3; k++) W.addRing(p.x, p.y, rr * (.5 + k * .3), k % 2 ? '#fff3c4' : '#ff9e85', .9 + k * .4); W.burst(p.x, p.y, '#ffd0c0', 50, S * 9, S * .5, 1.8);
     const L = this.locked(), part = L.includes(CARRIES[c?.key]) ? CARRIES[c.key] : L[Math.floor(Math.random() * L.length)]; if (c && part && !this.orbs.some(o => o.part === part)) this.addOrb(part, c.x, c.y);
-    this.sendKeeper(id); this.emit('wonground', { id, g, keeper: !!q.keepers.length });
+    if (!this.minder(id)) this.sendKeeper(id); this.emit('wonground', { id, g, keeper: !!q.keepers.length, minder: this.minder(id) });
   },
   // A mate moves to a ground to look after it, but home always keeps one. One that came with you stays there, or else one swims over from home. Set `only` to take none but a mate that is with you
   sendKeeper(id, only) {
@@ -107,5 +108,5 @@ export const territory = {
   pickTarget() { const L = ['home', 'home']; for (const id in GROUNDS) if (this.held(id)) for (let i = 0; i < (GROUNDS[id].open ? 3 : 2); i++) L.push(id); return L[Math.floor(Math.random() * L.length)]; },
   raidPlace() { const at = this.raid?.at; return !at || at === 'home' ? { p: this.homePos(), R: this.homeR() } : { p: this.reefPos(at), R: this.reefR(at) }; },
   // nobody came to help, so the keepers fight alone. Each one makes it likelier that they win
-  fightAlone() { const Q = this.raid, n = this.run.grounds[Q.at].keepers.length, odds = clamp(.15 + .3 * n - .08 * (Q.n - 2), .05, .95); if (Math.random() < odds) { this.endRaid(); this.emit('heldground', Q.at); } else this.loseGround(Q.at, Q.id); },
+  fightAlone() { const Q = this.raid, n = this.run.grounds[Q.at].keepers.length, odds = clamp(.15 + .3 * n + (this.minder(Q.at) ? BRANCH.odds : 0) - .08 * (Q.n - 2), .05, .95); if (Math.random() < odds) { this.endRaid(); this.emit('heldground', Q.at); } else this.loseGround(Q.at, Q.id); },
 };

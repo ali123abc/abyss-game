@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../../js/data.js';
 import * as F from '../../js/family.js';
+import { adapt, speciality } from '../../js/branches.js';
 
 const newRun = (diet = 'meat', more = {}) => ({ diet, stage: 1, dna: 100, tree: [{ gen: 1, stage: 0, diet, cell: D.startCell(diet) }], ...D.freshFamily(), home: { level: 3, mates: 4 }, cell: D.startCell(diet), unlocked: [...D.START_PARTS], ready: false, ...more });
 const legal = (cell, slots) => { assert.ok(cell.parts.length <= slots, 'has room for its parts'); for (const p of cell.parts) { assert.ok(D.PARTS[p.t], p.t); assert.ok(Number.isFinite(p.a)); assert.ok((p.g || 0) <= D.MAXG, 'no part is too strong'); } for (const [k, v] of Object.entries(D.cellStats(cell))) if (typeof v === 'number') assert.ok(Number.isFinite(v), k); };
@@ -58,4 +59,12 @@ test('a cell always has one mouth, and breeding can change which', () => {
   assert.ok(swaps > 30, `${swaps} births changed the mouth`);
   const c = F.express(D.startCell('plant'), { k: 'new', t: 'jaw' }).cell, s = D.cellStats(c); assert.ok(s.meat && !s.plant, 'an algae eater can have a meat eater'); assert.equal(c.parts.length, D.startCell('plant').parts.length, 'without using up room');
   const run = newRun('plant', { stage: 4 }); run.home.mates = 1; run.kin = [{ id: 1, gene: { k: 'new', t: 'jaw' } }]; F.carryOn(run, 14); assert.equal(mouths(run.cell)[0].t, 'filter', 'dying never changes what you eat');
+});
+
+test('a branch keeps one mouth however long it adapts, and can pass on a mouth of another kind', () => {
+  for (const diet of ['plant', 'meat']) for (const id in D.BRANCHES) for (let i = 0; i < 30; i++) {
+    const run = newRun(diet, { stage: 4 }); run.branches = { [id]: { cell: F.copyCell(run.cell), gen: 1, log: [] } }; for (let k = 0; k < 10; k++) adapt(run, id);
+    const cell = run.branches[id].cell, g = speciality(run, id); legal(cell, F.slotsNow(run)); assert.equal(cell.parts.filter(p => D.isMouth(p.t)).length, 1, id); if (g) assert.equal(F.express(run.cell, g).cell.parts.filter(p => D.isMouth(p.t)).length, 1, id);
+    for (const s of run.branches[id].log) assert.ok(!/:|mouth mouth/.test(F.stepName(s)), F.stepName(s));
+  }
 });

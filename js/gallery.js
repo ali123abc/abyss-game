@@ -1,6 +1,6 @@
 // The gallery: every species met so far, and your own family tree.
-import { SPECIES, ZONES, STAGE_NAME, PARTS } from './data.js';
-import { express, geneName } from './family.js';
+import { RIVALS, BRANCHES, SPECIES, ZONES, STAGE_NAME, PARTS } from './data.js';
+import { express, geneName, stepName } from './family.js';
 
 const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 // where to look for a species that has not been found yet
@@ -23,11 +23,14 @@ export class Gallery {
   line(forms) { return forms.map(f => this.form(f, `Generation ${f.gen}`, f.diet === 'meat' ? 'Meat eater' : 'Algae eater')); }
   // one row for each generation: the young you chose, with the two you did not beside it
   family(R) {
-    return R.tree.map((f, i) => {
-      const row = el('div', 'gen'), me = this.form(f, `Generation ${f.gen}`, `${STAGE_NAME[f.stage]}, ${f.diet === 'meat' ? 'meat eater' : 'algae eater'}`), how = el('div', 'how'), last = R.tree[i - 1];
+    return [...R.tree.map((f, i) => {
+      const row = el('div', 'gen'), me = this.form(f, `Generation ${f.gen}`, `${f.as ? `${BRANCHES[f.as].name}, ` : ''}${STAGE_NAME[f.stage]}, ${f.diet === 'meat' ? 'meat eater' : 'algae eater'}`), how = el('div', 'how'), last = R.tree.slice(0, i).findLast(q => q.as === f.as);
       if (f.how) how.append(el('strong', '', geneName(f.how)), el('span', '', f.how.why)); else how.append(el('strong', '', i ? 'An ancestor' : 'The first cell'), el('span', '', i ? 'It lived before your family kept records.' : 'It all began here.')); if (f.on) how.append(el('span', 'on', `${f.on.n > 1 ? `Carried on by ${f.on.n} relatives. The last brought` : 'Carried on by a relative, which brought'}: ${geneName(f.on.gene).toLowerCase()}.`)); row.append(me, how);
       if (f.sibs?.length && last) { const s = el('div', 'sibs'); for (const g of f.sibs) { const { cell } = express(last.cell, g), c = el('div', 'sib'); c.append(this.pic(cell, JSON.stringify(cell)), el('span', '', geneName(g))); s.append(c); } row.append(s); } return row;
-    });
+    }), ...Object.entries(R.branches || {}).map(([id, b]) => {
+      const row = el('div', 'gen'), cell = R.as === id ? R.cell : b.cell, how = el('div', 'how'); how.append(el('strong', '', `Split off at generation ${b.gen}`), el('span', '', b.log.length ? `Since then: ${b.log.map(g => stepName(g)).join(', ').toLowerCase()}.` : BRANCHES[id].note));
+      row.append(this.form({ cell }, BRANCHES[id].name, R.as === id ? 'You are playing it now' : `Lives at the ${RIVALS[id].name} reef`), how); return row;
+    })];
   }
   draw() {
     this.jobs = []; const D = this.data, list = $('#gallist'); for (const b of $('#galtabs').children) b.setAttribute('aria-pressed', b.dataset.v === this.tab); let out = [], note = '';
