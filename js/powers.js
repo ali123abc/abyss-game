@@ -37,7 +37,7 @@ function whirl(game, P, dt) {
 /* ---------- Ripple skirt ---------- */
 // swims any way without turning, so the same side keeps facing the danger
 export function glide(game, P, to, v, dt) {
-  const s = to == null ? 0 : v * Math.min(.95, SKIRT.speed + SKIRT.more * P.skirt), k = 1 - Math.exp(-dt * P.accel * .7), x = Math.cos(to || 0) * s, y = Math.sin(to || 0) * s; P.vx += (x - P.vx) * k; P.vy += (y - P.vy) * k;
+  const s = to == null ? 0 : v * Math.min(.95, SKIRT.speed + SKIRT.more * P.skirt), k = 1 - Math.exp(-dt * P.accel * .7 * (P.reel > 0 ? .1 : 1)), x = Math.cos(to || 0) * s, y = Math.sin(to || 0) * s; P.vx += (x - P.vx) * k; P.vy += (y - P.vy) * k;
   P.spin = (P.spin || 0) * Math.exp(-dt * 8); P.h += P.spin * dt; P.model.slip = 0; if (s) game.used(dt / 6, 'skirt');
 }
 export const softness = (c, q) => c.frill?.some(p => { const d = a => Math.abs(angle(q - a)) < .85; return d(p.a) || (!p.solo && d(-p.a)); }) ? SKIRT.soft : 1;

@@ -7,7 +7,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // uSpine holds how far each joint of the trailing spine has swung sideways; the head leans into the turn
 const BEND = `uniform float uBend,uSwim,uPhase,uSpine[6];
   float spine(float x){ if(x>=.2) return uBend*(x-.2)*(x-.2); float t=min((.2-x)/.62,4.999); int i=int(t); float f=t-float(i),a=uSpine[i>0?i-1:0],b=uSpine[i],c=uSpine[i+1],d=uSpine[i<4?i+2:5]; return b+.5*f*(c-a+f*(2.*a-5.*b+4.*c-d+f*(3.*(b-c)+d-a))); }
-  vec3 bend(vec3 p){ p.y+=spine(p.x)+uSwim*sin(p.x*1.9+uPhase*.8)*(.3+max(0.,.4-p.x)*.62); return p; }`;
+  uniform vec3 uDent;   // a push on one side: its direction, and how deep. That side goes in and the rest swells
+  vec3 bend(vec3 p){ float l=length(p.xy),k=max(0.,dot(p.xy,uDent.xy)); vec2 across=p.xy-uDent.xy*dot(p.xy,uDent.xy); p.xy+=across*uDent.z*.4-uDent.xy*uDent.z*k*k/max(l,.2); p.y+=spine(p.x)+uSwim*sin(p.x*1.9+uPhase*.8)*(.3+max(0.,.4-p.x)*.62); return p; }`;
 import { sides, sizeOf } from './data.js';
 import { MODELS } from './models.js';
 const LIGHT = 'vec3 L=normalize(vec3(-.45,.6,.75));';
@@ -69,7 +70,7 @@ export class Parts {
 /* ---------- materials ---------- */
 export function limbMaterial(extra = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { uPhase: { value: 0 }, uBend: { value: 0 }, uSpine: { value: [0, 0, 0, 0, 0, 0] }, uSwim: { value: 0 }, uFlash: { value: 0 }, uFog: { value: 0 }, uWater: waterColor }, defines: extra.rigid ? { RIGID: 1 } : {}, side: THREE.DoubleSide,
+    uniforms: { uPhase: { value: 0 }, uBend: { value: 0 }, uSpine: { value: [0, 0, 0, 0, 0, 0] }, uDent: { value: new THREE.Vector3(1, 0, 0) }, uSwim: { value: 0 }, uFlash: { value: 0 }, uFog: { value: 0 }, uWater: waterColor }, defines: extra.rigid ? { RIGID: 1 } : {}, side: THREE.DoubleSide,
     vertexShader: `attribute vec4 aW; attribute vec3 color; ${BEND} varying vec3 vN,vC,vP;
       void main(){ vec3 p=position; float ph=uPhase-aW.w;
       #ifdef USE_INSTANCING
@@ -99,7 +100,7 @@ function membraneMaterial(look) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: { uA: { value: new THREE.Color(look.a) }, uB: { value: new THREE.Color(look.b) }, uPat: { value: look.pat || 0 }, uPS: { value: 1 }, uPC: { value: .75 }, uThick: { value: look.thick || 0 }, uOp: { value: 0 }, uSkin: { value: 0 }, uSS: { value: 1 },
-      uPhase: { value: 0 }, uBend: { value: 0 }, uSpine: { value: [0, 0, 0, 0, 0, 0] }, uSwim: { value: 0 }, uGulp: { value: -9 }, uFlash: { value: 0 }, uFog: { value: 0 }, uFade: { value: 1 }, uBites: { value: Array.from({ length: 5 }, () => new THREE.Vector3(0, 0, 0)) }, uWater: waterColor },
+      uPhase: { value: 0 }, uBend: { value: 0 }, uSpine: { value: [0, 0, 0, 0, 0, 0] }, uDent: { value: new THREE.Vector3(1, 0, 0) }, uSwim: { value: 0 }, uGulp: { value: -9 }, uFlash: { value: 0 }, uFog: { value: 0 }, uFade: { value: 1 }, uBites: { value: Array.from({ length: 5 }, () => new THREE.Vector3(0, 0, 0)) }, uWater: waterColor },
     vertexShader: `${BEND} uniform float uGulp; varying vec3 vN,vP,vO;
       void main(){ vec3 p=position; p+=normal*(sin(p.x*3.+uPhase*.6)*.02+sin(p.y*4.-uPhase*.47)*.018); float gu=(p.x-uGulp)*3.6; p+=normal*.17*exp(-gu*gu); p=bend(p); vO=position;
         vN=mat3(modelMatrix)*normal; vN/=max(length(vN),1e-6); vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
@@ -225,7 +226,7 @@ export function forgetShapes(looks) { for (const l of looks) { const k = JSON.st
 export class CellModel {
   constructor(look, fog = 0) {
     this.look = look; this.group = new THREE.Group(); this.phase = Math.random() * 20; this.blink = 1 + Math.random() * 4; this.open = 0; this.flash = 0; this.lx = .3; this.ly = 0;
-    this.sq = 0; this.sv = 0; this.bend = 0; this.roll = 0; this.slip = 0; this.lastH = null; this.spine = [0, 0, 0, 0, 0, 0]; this.seg = null; this.group.rotation.order = 'ZYX'; this.gulpAt = -9; this.mood = 0; this.moodNow = 0; this.bites = []; this.eff = 0;
+    this.sq = 0; this.sv = 0; this.push = new THREE.Vector3(1, 0, 0); this.pushV = 0; this.bend = 0; this.roll = 0; this.slip = 0; this.lastH = null; this.spine = [0, 0, 0, 0, 0, 0]; this.seg = null; this.group.rotation.order = 'ZYX'; this.gulpAt = -9; this.mood = 0; this.moodNow = 0; this.bites = []; this.eff = 0;
     this.lm = limbMaterial(); this.mm = membraneMaterial(look); this.lm.uniforms.uFog.value = this.mm.uniforms.uFog.value = fog; this.eyeMat = limbMaterial({ rigid: true }); this.eyeMat.uniforms.uFog.value = fog; this.assemble(look);
   }
   assemble(look) {
@@ -249,6 +250,7 @@ export class CellModel {
   }
   swing(x) { const s = this.spine; if (x >= .2) return this.bend * (x - .2) * (x - .2); const t = Math.min((.2 - x) / .62, 4.999), i = Math.floor(t), f = t - i, a = s[Math.max(0, i - 1)], b = s[i], c = s[i + 1], d = s[Math.min(5, i + 2)]; return b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
   kick(v) { this.sv += v; }                       // squash-and-stretch impulse
+  dent(side, v) { if (this.still) return; if (Math.abs(v) > Math.abs(this.pushV) * .6) { this.push.x = Math.cos(side); this.push.y = Math.sin(side); } this.pushV += v; }   // knocked in on one side (or pulled out, if v is below 0), then wobbles back
   gulp() { this.gulpAt = this.look.len * .9; this.open = 1; this.sv += 1.2; }
   // effort: 0..1 swimming, look: local direction the eyes follow
   update(dt, r, x, y, z, heading, effort, lookX = 1, lookY = 0) {
@@ -256,15 +258,16 @@ export class CellModel {
     if (dt > 0) { const dh = this.lastH === null ? 0 : Math.atan2(Math.sin(heading - this.lastH), Math.cos(heading - this.lastH)) / dt; this.bend += (Math.max(-.3, Math.min(.3, dh * .11)) - this.bend) * Math.min(1, dt * 6); this.roll += (Math.max(-.42, Math.min(.42, dh * -.15)) - this.roll) * Math.min(1, dt * 5); this.lastH = heading; if (this.still) this.bend = this.roll = 0; else this.drag(dt, heading); }
     g.rotation.x = this.roll;
     const h = Math.min(dt, .033); this.sv += (-this.sq * 190 - this.sv * 11) * h; this.sq = Math.max(-.32, Math.min(.38, this.sq + this.sv * h));
+    for (let n = 0; n < 2; n++) { this.pushV += (-this.push.z * 210 - this.pushV * 9) * h / 2; this.push.z = Math.max(-.24, Math.min(.34, this.push.z + this.pushV * h / 2)); }
     const st = this.eff * .06 + Math.sin(this.phase * .5) * .022 + this.sq; g.scale.set(r * (1 + st), r * (1 - st * .8), r * (1 - st * .3));
     this.flash = Math.max(0, this.flash - dt * 4); this.open = Math.max(0, this.open - dt * 3.4); if (this.gulpAt > -8) { this.gulpAt -= dt * 3.4; if (this.gulpAt < -2) this.gulpAt = -9; }
-    const sw = this.still ? .008 : .03 + this.eff * .06; for (const m of [this.lm, this.mm]) { const u = m.uniforms; u.uPhase.value = this.phase; u.uFlash.value = this.flash; u.uBend.value = this.bend; u.uSpine.value = this.spine; u.uSwim.value = sw; } this.mm.uniforms.uGulp.value = this.gulpAt; this.eyeMat.uniforms.uFlash.value = this.flash;
+    const sw = this.still ? .008 : .03 + this.eff * .06; for (const m of [this.lm, this.mm]) { const u = m.uniforms; u.uPhase.value = this.phase; u.uFlash.value = this.flash; u.uBend.value = this.bend; u.uSpine.value = this.spine; u.uDent.value = this.push; u.uSwim.value = sw; } this.mm.uniforms.uGulp.value = this.gulpAt; this.eyeMat.uniforms.uFlash.value = this.flash;
     const dy = X => this.swing(X) + sw * Math.sin(X * 1.9 + this.phase * .8) * (.3 + Math.max(0, .4 - X) * .62);
     this.blink -= dt; if (this.blink < -.14) this.blink = 2 + Math.random() * 4; this.moodNow += (this.mood - this.moodNow) * Math.min(1, dt * 7); const q = this.moodNow;
     const m = Math.hypot(lookX, lookY) || 1, k = Math.min(1, dt * 8); this.lx += (lookX / m * .5 - this.lx) * k; this.ly += (lookY / m * .5 - this.ly) * k;
     // mood: +1 scared (wide eyes, small pupils), -1 hunting (narrowed eyes)
-    for (const e of this.eyes) { const u = e.userData, big = 1 + Math.max(0, q) * .22; e.position.x = u.x; e.position.y = u.y + dy(u.x); e.scale.set(u.s * big, u.s * big * (this.blink < 0 ? .12 : 1 + Math.min(0, q) * .36), u.s * big); u.pu.rotation.set(-this.ly, this.lx, 0); { const k = 1 - Math.max(0, q) * .2; u.pu.scale.set(k, k, 1); } }
-    const a = .12 + Math.max(this.open, .12 + .1 * Math.sin(this.phase * .4) + (q < -.3 ? .25 : 0)) * .8; for (const j of this.jaws) { const u = j.userData; j.position.x = u.x; j.position.y = u.y + dy(u.x); j.rotation.z = u.a + a * u.s; }
+    for (const e of this.eyes) { const u = e.userData, big = 1 + Math.max(0, q) * .22; const D = this.push, w = u.x * D.x + u.y * D.y, i = D.z * Math.max(0, w) ** 2 / Math.max(.2, Math.hypot(u.x, u.y)); e.position.x = u.x + (u.x - D.x * w) * D.z * .4 - D.x * i; e.position.y = u.y + dy(u.x) + (u.y - D.y * w) * D.z * .4 - D.y * i; e.scale.set(u.s * big, u.s * big * (this.blink < 0 ? .12 : 1 + Math.min(0, q) * .36), u.s * big); u.pu.rotation.set(-this.ly, this.lx, 0); { const k = 1 - Math.max(0, q) * .2; u.pu.scale.set(k, k, 1); } }
+    const a = .12 + Math.max(this.open, .12 + .1 * Math.sin(this.phase * .4) + (q < -.3 ? .25 : 0)) * .8; for (const j of this.jaws) { const u = j.userData; { const D = this.push, w = Math.max(0, u.x * D.x + u.y * D.y) * D.z; j.position.x = u.x - D.x * w; j.position.y = u.y + dy(u.x) - D.y * w; } j.rotation.z = u.a + a * u.s; }
   }
   dispose() { this.group.removeFromParent(); this.lm.dispose(); this.mm.dispose(); this.eyeMat.dispose(); if (this.geo.own) { this.geo.limbs.dispose(); this.geo.jaw?.dispose(); this.geo.bill?.dispose(); } }
 }

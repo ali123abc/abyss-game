@@ -112,6 +112,7 @@ const events = {
   visitor(name) { sound.play('tend'); toast(`${/^[AEIOU]/.test(name) ? 'An' : 'A'} ${name} is coming into your home`, 'Drive it off, or keep clear until it goes.'); },
   event(kind) { toast({ bloom: 'Algae bloom', fall: 'Something big has died', herd: 'A herd is passing' }[kind], { bloom: 'A cloud of food has opened up nearby.', fall: 'Meat is scattered nearby.', herd: 'Follow them, or watch who does.' }[kind]); },
   poison() { warn('Poisoned water! Get out.'); }, leech() { warn('A leech has latched on. Dash to shake it off.'); }, tend() { sound.play('tend'); }, buzz() { sound.play('zap'); },
+  latched() { sound.play('bite', { near: .8, size: 1 }); if (!game.run.gripTip) { game.run.gripTip = true; toast('You have latched on', 'Pull away or dash to tear a piece off.'); } }, torn(o) { sound.play('crack'); sound.play('bite', heard(o)); stir(.45); }, gripped() { sound.play('ouch'); warn('It has hold of you! Dash to break free.'); }, freed() { sound.play('dash'); },
   bump() { sound.play('bump'); }, crack() { sound.play('crack'); }, block() { sound.play('block'); },
   clash(c) { stir(.25); // tell the player why a hit did or did not count
     const t = { spikes: 'Clash!', pricked: c.mine ? 'Spikes!' : '', shell: c.mine ? 'Shell' : 'Blocked', cracked: c.mine ? 'Shell cracked!' : 'Your shell cracked!', weak: 'Weak spot!' }[c.kind]; if (c.kind !== 'weak') sound.play(c.kind === 'cracked' ? 'crack' : 'block', heard(c)); if (t) floating(c.x, c.y, t, c.kind);

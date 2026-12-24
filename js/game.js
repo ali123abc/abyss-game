@@ -12,6 +12,8 @@ import { branching } from './branches.js';
 import { cover } from './cover.js';
 import { roamers } from './roamers.js';
 import { homes } from './homes.js';
+import { physics } from './physics.js';
+import { GRIP, gripping } from './grip.js';
 import { HEART, pushOut, openSpot, wayRound } from './coral.js';
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot;
@@ -99,9 +101,9 @@ export class Game {
     if (this.mate) this.driveMate(dt, sc); this.finds(dt);
     for (const c of this.cells) if (!c.player) this.think(c, dt, sc);
     for (const c of this.cells) {
-      c.x += c.vx * dt; c.y += c.vy * dt; c.cool -= dt; c.touch -= dt; c.dash -= dt; c.age += dt; if (c.safe > 0) c.safe -= dt; if (c.wound > 0) c.wound -= dt;
+      c.x += c.vx * dt; c.y += c.vy * dt; c.cool -= dt; c.touch -= dt; c.dash -= dt; c.age += dt; if (c.reel > 0) c.reel -= dt; if (c.safe > 0) c.safe -= dt; if (c.wound > 0) c.wound -= dt;
     }
-    powers.tick(this, dt); this.places(dt); this.gatherCoral(); this.regrow(dt); this.collide(); this.keepOut(); this.digest(dt); this.trails(dt); this.feed(dt);
+    powers.tick(this, dt); this.places(dt); this.gatherCoral(); this.regrow(dt); this.holdOn(dt); this.collide(); this.keepOut(); this.digest(dt); this.trails(dt); this.feed(dt);
     for (const cl of this.world.clouds) if (cl.wild) this.poison(cl, dt); else for (const c of this.cells) if (!c.player && !(P && this.pals(P, c)) && !c.immune && hyp(c.x - cl.x, c.y - cl.y) < cl.r + c.r * .5) { this.hurt(c, weight(this.ref) * (6 + 3 * (P?.toxin || 0)) * dt, P, true); c.sick = 5; c.ai.state = 'flee'; c.ai.from = cl; c.ai.hold = 1; }
     if (this.run) this.beds(dt); this.leaves(dt);
     for (const c of [...this.cells]) if (c.hp <= 0 && this.cells.includes(c)) this.die(c);   // a copy, as one death can remove other cells too
@@ -142,11 +144,12 @@ export class Game {
   coralFor(c) { return !c.player && !c.kin && !c.clan && c.r > STAGE_R[this.stage] * 1.6 ? this.bulk : this.solid; }
   keepOut() {
     if (!this.solid.length) return; const P = this.player; const v = P ? hyp(P.vx, P.vy) : 0;
-    for (const c of this.cells) if (!c.ai.on && !(c.player && this.mate?.dance)) pushOut(c, c.r * .9, c.player ? this.solid.filter(s => !s.heart || !this.run.rivals[s.heart] || this.run.rivals[s.heart].state === 'taken') : this.coralFor(c), c.r * .25);   // touchHeart deals with you and rival hearts
+    for (const c of this.cells) if (!c.ai.on && !(c.player && this.mate?.dance)) pushOut(c, c.r * .9, c.player ? this.solid.filter(s => !s.heart || !this.run.rivals[s.heart] || this.run.rivals[s.heart].state === 'taken') : this.coralFor(c), c.r * .25, .4) && c.knock && this.jolt(c);   // touchHeart deals with you and rival hearts
     if (P && v - hyp(P.vx, P.vy) > P.r * 2.2 && !(P.bump > this.time)) { P.bump = this.time + .5; P.model.kick(-3); this.world.burst(P.x + Math.cos(P.h) * P.r, P.y + Math.sin(P.h) * P.r, '#ffe3c0', 7, P.r * 1.8, P.r * .14, .6); this.emit('bump'); }   // a soft knock, never a wound
     for (const p of this.pellets) pushOut(p, p.r, this.solid); for (const o of this.orbs) { o.vx = o.vy = 0; pushOut(o, o.r, this.solid); } for (const o of this.rocks) pushOut(o, o.r, this.solid);
     if (this.mate && !this.mate.dance) pushOut(this.mate, this.mate.r * .9, this.solid, this.mate.r * .25);
   }
+  jolt(c) { const k = c.knock; c.knock = null; if (k.v > c.r * 3) c.model.dent(angle(Math.atan2(-k.ny, -k.nx) - c.h), clamp(k.v / c.r * .45, 0, 5)); }
   /* A territory belongs to its colony. Wild cells stay outside it, and leave if they find themselves in one.
      The exceptions: hunters already chasing you, whoever comes for newborns (prowl), raiders, and a guest now and then (visit). Friendly visitors can use `visit` too. */
   landAt(x, y, k = 1) { return this.lands.find(l => hyp(x - l.x, y - l.y) < l.R * k); }
@@ -362,7 +365,8 @@ export class Game {
   }
   // swimming with weight: turning takes effort to start and stop, the body slides through corners, and each tail beat gives a small push
   swim(c, to, v, dt, turn, accel, sharp = 1) {
-    const m = clamp(Math.pow(c.r / this.ref, .6), .65, 2.2), off = to == null ? 0 : angle(to - c.h), rate = turn / Math.pow(m, .6); c.spin = c.spin || 0; const want = clamp(off * 3.4, -rate, rate) * sharp; c.spin += (want - c.spin) * (1 - Math.exp(-dt * 6.5 / m)); c.h += c.spin * dt;
+    const loose = c.reel > 0 ? .3 : 1; accel *= loose * loose;   // thrown off balance: it drifts and spins for a moment before it can swim properly
+    const m = clamp(Math.pow(c.r / this.ref, .6), .65, 2.2), off = to == null ? 0 : angle(to - c.h), rate = turn / Math.pow(m, .6); c.spin = c.spin || 0; const want = clamp(off * 3.4, -rate, rate) * sharp; c.spin += (want - c.spin) * (1 - Math.exp(-dt * 6.5 * loose / m)); c.h += c.spin * dt;
     const co = Math.cos(c.h), si = Math.sin(c.h); let f = c.vx * co + c.vy * si, l = -c.vx * si + c.vy * co; const beat = 1 + .2 * Math.sin(c.model.phase), w = v * beat * (.62 + .38 * Math.max(0, Math.cos(off)));
     f += (w - f) * (1 - Math.exp(-dt * accel * (w > f ? 1 : .55) / m)); l *= Math.exp(-dt * 2.3 * (1 + .45 * Math.min(3, c.fins || 0)) / m); c.vx = co * f - si * l; c.vy = si * f + co * l; c.model.slip = clamp(-l / (c.r * 9), -.35, .35);
   }
@@ -421,7 +425,7 @@ export class Game {
 
   /* ---------- behaviour of other cells ---------- */
   think(c, dt, sc) {
-    const A = c.ai, P = this.player; A.t -= dt; A.hold = (A.hold || 0) - dt; A.tired -= dt; A.rest = (A.rest || 0) - dt; if (A.stun > 0) { A.stun -= dt; c.vx *= 1 - dt * 5; c.vy *= 1 - dt * 5; c.h += Math.sin(this.time * 40) * dt * 2; c.effort = 0; c.model.flash = Math.max(c.model.flash, .15 + .15 * Math.sin(this.time * 30)); return; } c.food = Math.max(0, c.food - dt * .014);
+    const A = c.ai, P = this.player; A.t -= dt; A.hold = (A.hold || 0) - dt; A.tired -= dt; A.rest = (A.rest || 0) - dt; if (A.stun > 0) { A.stun -= dt; c.vx *= 1 - dt * 5; c.vy *= 1 - dt * 5; c.h += Math.sin(this.time * 40) * dt * 2; c.effort = 0; c.model.flash = Math.max(c.model.flash, .15 + .15 * Math.sin(this.time * 30)); return; } c.food = Math.max(0, c.food - dt * .014); if (c.grip) { Object.assign(A, { wind: 0, lunge: 0, chase: 0 }); this.swim(c, null, 0, dt, c.turn, .4); c.effort = 1; return; }
     if (c.food > .9 && c.age > 28 && !c.behave && !c.kin && !c.clan && !c.guard && this.cells.length < 20) this.divide(c);
     const out = this.lands.length > 0 && this.stranger(c), land = out && this.landAt(c.x, c.y, 1.03); if (land && GROUNDS[land.id] && A.state === 'hunt' && !this.held(land.id)) { A.state = 'wander'; A.target = null; A.tired = Math.max(A.tired, 5); A.lunge = A.wind = 0; }   // land: a wild cell somewhere it does not belong. No hunter follows you onto a guardian's ground
     if (land && !A.on && !c.loot) { /* no special tricks in here, just leave */ } else if (c.behave === 'leech' && this.leech(c, dt, sc)) return; else if (c.behave === 'tend' && this.tend(c, dt, sc)) return; else if (c.behave === 'thief' && this.thief(c, dt, sc)) return;
@@ -501,22 +505,12 @@ export class Game {
   }
 
   /* ---------- touching, biting, eating ---------- */
-  collide() {
-    const L = this.cells;
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j], dx = b.x - a.x, dy = b.y - a.y, R = (a.r + b.r) * .97; if (Math.abs(dx) > R * 1.4 || Math.abs(dy) > R * 1.4) continue;
-      if (a.ai.on === b || b.ai.on === a) continue; const d = hyp(dx, dy) || .01; this.bite(a, b, d, dx, dy); this.bite(b, a, d, -dx, -dy); if (d >= R) continue;
-      const nx = dx / d, ny = dy / d, ma = a.r * a.r, mb = b.r * b.r, q = R - d, u = mb / (ma + mb); a.x -= nx * q * u; a.y -= ny * q * u; b.x += nx * q * (1 - u); b.y += ny * q * (1 - u);
-      const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { a.vx += rv * nx * u; a.vy += rv * ny * u; b.vx -= rv * nx * (1 - u); b.vy -= rv * ny * (1 - u); }
-      this.sting(a, b); this.sting(b, a); this.ram(a, b, nx, ny); this.ram(b, a, -nx, -ny);
-    }
-  }
   /* Armour works by direction. Spikes hurt whoever bites them, shell takes hits until it cracks, and the rest is a weak spot. */
   arm(c) { c.armour = armourOf(c.look); powers.fit(c); this.gap(c); }
   gap(c) { // the middle of the widest unprotected stretch
     c.weak = null; if (!c.armour.length) return; let best = .06; for (let i = 0; i < 32; i++) { const a = angle(Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 16); let free = 9; for (const p of c.armour) if (p.t <= 0) free = Math.min(free, Math.abs(angle(a - p.a)) - p.w); if (free > best + .02) { best = free; c.weak = a; } }
   }
-  cover(c, a) { let hit = null, b = 1; for (const p of c.armour) { if (p.t > 0) continue; const k = Math.abs(angle(a - p.a)) / p.w; if (k < b) { b = k; hit = p; } } return hit; }
+  cover(c, side) { let hit = null, b = 1; const a = this.place(c, side); for (const p of c.armour) { if (p.t > 0) continue; const k = Math.abs(angle(a - p.a)) / p.w; if (k < b) { b = k; hit = p; } } return hit; }
   side(c, x, y) { return angle(Math.atan2(y - c.y, x - c.x) - c.h); }   // which side of c faces that point
   regrow(dt) { for (const c of this.cells) for (const p of c.armour) if (p.t > 0 && (p.t -= dt) <= 0) { p.hp = 3; this.gap(c); } }
   clash(a, b, kind) { const n = a.player || b.player; if (!n || (this.clashT || 0) > this.time) return; this.clashT = this.time + .45; this.emit('clash', { kind, mine: !!a.player, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: b.r }); }
@@ -529,15 +523,15 @@ export class Game {
     if (p) { p.hp -= crack; b.model.kick(-2); const gone = p.hp <= 0; if (gone) { p.t = 14; this.gap(b); } this.world.burst(x, y, '#f3dfb8', gone ? 22 : 7, a.r * (gone ? 3 : 1.8), a.r * (gone ? .24 : .12), gone ? .9 : .4); this.clash(a, b, gone ? 'cracked' : 'shell'); return false; }
     const back = (Math.abs(q) > 2.2 ? 1.3 : 1) * powers.softness(b, q); if (a.player && b.armour.length) this.clash(a, b, 'weak'); if (a.player) this.used(2, ...(armed ? ['spike', 'horn'] : ['jaw', 'beak', 'proboscis'])); this.hurt(b, dmg * back, a); powers.raise(this, b, q); return true;
   }
-  prick(a, b) { if (b.touch > 0 || (b.player && b.safe > 0) || this.pals(a, b)) return; b.touch = .6; if (a.player) this.used(2, 'spike'); const dmg = 2.6 * weight(Math.min(a.r, b.r * 1.5)) * (a.player ? 1.5 * a.sharp : a.spikes || .6); this.hurt(b, b.player ? Math.min(dmg, b.max * .14 * this.level.dmg) : dmg, a); if (b.player) this.emit('ouch'); }
+  prick(a, b, force = 1) { if (b.touch > 0 || (b.player && b.safe > 0) || this.pals(a, b)) return; b.touch = .6; if (a.player) this.used(2, 'spike'); const dmg = 2.6 * force * weight(Math.min(a.r, b.r * 1.5)) * (a.player ? 1.5 * a.sharp : a.spikes || .6); this.hurt(b, b.player ? Math.min(dmg, b.max * .14 * this.level.dmg) : dmg, a); if (b.player) this.emit('ouch'); }
   bite(a, b, d, dx, dy) {
-    if (!a.power || a.cool > 0 || this.pals(a, b) || (a.key && a.key === b.key) || d > (a.r + b.r) * 1.12) return; if (!a.player && a.ai.target !== b) return;
-    const to = Math.atan2(dy, dx), M = a.player ? a.mouths.filter(m => BITES[m.t] && Math.cos(to - a.h - m.a) > .55).sort((m, n) => (n.t === 'beak') - (m.t === 'beak'))[0] : { a: 0 }; if (!M || Math.cos(to - a.h - M.a) < .55 || (b.player && b.safe > 0)) return;
+    if (!a.power || a.cool > 0 || this.pals(a, b) || (a.key && a.key === b.key) || a.grip) return; if (!a.player && a.ai.target !== b) return;
+    const to = Math.atan2(dy, dx), M = a.player ? a.mouths.filter(m => BITES[m.t] && Math.cos(to - a.h - m.a) > .55).sort((m, n) => (n.t === 'beak') - (m.t === 'beak'))[0] : { a: 0 }; if (!M || Math.cos(to - a.h - M.a) < .55 || (b.player && b.safe > 0)) return; const F = this.facing(a, b); if (F.clash || d > F.solid + (a.r + b.r) * .1) return;   // spike against spike is a clash, never a bite
     a.cool = a.player ? .42 : .7; a.model.open = 1; a.model.kick(3.5);
     if (b.r < a.r * .62 && !(b.spikes > .3) && !b.kin && !b.clan && !b.player) { this.swallow(a, b); return; }
-    const x = a.x + Math.cos(a.h + M.a) * a.r, y = a.y + Math.sin(a.h + M.a) * a.r, dmg = 5.2 * weight(a.r) * a.power * (a.player ? 1.2 : 1) * (b.player ? this.level.dmg : 1);
-    if (!this.strike(a, b, b.player ? Math.min(dmg, b.max * this.level.bite * (a.guard ? .75 : 1) * (this.stage ? 1 : .65) * (a.roam ? ROAM.bite : 1) * this.mercy) : dmg, x, y, M.t === 'beak' ? 3 : 1)) return;
-    b.model.kick(-4); b.model.mark(this.side(b, x, y), clamp(.3 * a.r / b.r, .15, .36)); this.emit(a.player ? 'bite' : b.player ? 'ouch' : 'far', b); const n = 1 / d; b.vx += dx * n * a.r * 1.6; b.vy += dy * n * a.r * 1.6;
+    const x = a.x + Math.cos(a.h + M.a) * a.r, y = a.y + Math.sin(a.h + M.a) * a.r, whole = 5.2 * weight(a.r) * a.power * (a.player ? 1.2 : 1) * (b.player ? this.level.dmg : 1), dmg = b.player ? Math.min(whole, b.max * this.level.bite * (a.guard ? .75 : 1) * (this.stage ? 1 : .65) * (a.roam ? ROAM.bite : 1) * this.mercy) : whole, holds = b.grip?.on !== a, before = b.hp;
+    if (!this.strike(a, b, holds ? dmg * GRIP.first : dmg, x, y, M.t === 'beak' ? 3 : 1)) return; if (b.grip?.on === a) this.letGo(b);   // biting back knocks it loose
+    b.model.kick(-4); b.model.mark(this.side(b, x, y), clamp(.3 * a.r / b.r, .15, .36)); this.emit(a.player ? 'bite' : b.player ? 'ouch' : 'far', b); if (!(holds && this.latch(a, b, M.a, before - b.hp))) this.shove(a, b, dx / d, dy / d, Math.min(a.r, b.r) * 3.5);
   }
   // small prey goes down whole: dragged into the mouth, then seen dissolving inside
   swallow(a, b) {
@@ -555,15 +549,15 @@ export class Game {
   // wounded cells bleed, poisoned cells leave a sickly trail; hunters notice blood from further away
   trails(dt) { for (const c of this.cells) { const f = c.hp / c.max; c.model.heal(f, dt); c.sick = Math.max(0, (c.sick || 0) - dt); if (f > .62 && !c.sick) continue; if ((c.dripT = (c.dripT || 0) - dt) > 0) continue; c.dripT = c.sick ? .13 : .1 + f * .28; const a = c.h + Math.PI + rand(-.6, .6); this.world.drip(c.x + Math.cos(a) * c.r * .8, c.y + Math.sin(a) * c.r * .8, c.sick ? '#c6f03a' : c.puff ? '#ff9a3c' : '#d81f3f', c.r * (c.sick ? .3 : .2 + .16 * (1 - f)), 2.8); } }
   // spikes only work where they grow, and do nothing against other spikes or shell
-  sting(a, b) {
+  sting(a, b, force) {
     if (!(a.spikes || a.quill) || b.touch > 0 || this.pals(a, b) || (a.key && a.key === b.key) || (b.player && b.safe > 0) || this.cover(a, this.side(a, b.x, b.y))?.k !== 'spike') return;
-    if (this.cover(b, this.side(b, a.x, a.y))) { b.touch = .3; if (a.player || b.player) this.clash(a, b, 'spikes'); return; } this.prick(a, b);
+    if (this.cover(b, this.side(b, a.x, a.y))) { b.touch = .3; if (a.player || b.player) this.clash(a, b, 'spikes'); return; } this.prick(a, b, force);
   }
   // a dash, or the charge of a Ramhorn
   ram(a, b, nx, ny) {
     const charge = a.charge && a.ai.lunge > 0; if (!(a.player ? a.dash > 0 && a.cool <= .2 : charge && a.cool <= 0) || this.pals(a, b) || (a.key && a.key === b.key) || (b.player && b.safe > 0)) return; if (nx * Math.cos(a.h) + ny * Math.sin(a.h) < .5) return;
     a.cool = a.player ? .5 : 1; const armed = this.cover(a, this.side(a, b.x, b.y))?.k === 'spike', horn = a.horn || charge, dmg = (a.player ? DASH.ram : 4.2) * weight(a.r) * (b.guard && b.ai.tired > 0 ? a.player ? DASH.worn : 2.4 : 1) * (horn && armed ? 1.8 : armed ? 1.3 : 1) * (armed && a.player ? a.sharp : 1), hit = this.strike(a, b, b.player ? Math.min(dmg, b.max * .2 * this.level.dmg * this.mercy) : dmg, a.x + nx * a.r, a.y + ny * a.r, horn ? 3 : 2, armed);
-    a.model.kick(-6); b.model.kick(-7); this.world.addRing((a.x + b.x) / 2, (a.y + b.y) / 2, a.r * 1.8, '#ffffff', .35); const f = hit ? 7 : 4; b.vx += nx * a.r * f; b.vy += ny * a.r * f; if (!hit) { a.vx -= nx * a.r * 5; a.vy -= ny * a.r * 5; }
+    a.model.kick(-6); b.model.kick(-7); this.world.addRing((a.x + b.x) / 2, (a.y + b.y) / 2, a.r * 1.8, '#ffffff', .35); const s = Math.min(a.r, b.r * 1.6); this.shove(a, b, nx, ny, s * (hit ? 11 : 10), hit ? .4 : 1); a.model.dent(this.side(a, b.x, b.y), 3); b.model.dent(this.side(b, a.x, a.y), 5); if (!hit) { a.reel = .22; if (a.dash > 0) a.dash = 0; }
     if (!b.player && hit && !(a.player && b.r > a.r * 1.15)) { b.ai.state = 'flee'; b.ai.from = a; b.ai.hold = 1.4; b.ai.target = null; } if (a.player || b.player) this.world.shake = Math.max(this.world.shake, .5); if (hit) this.emit(a.player ? 'bite' : b.player ? 'ouch' : 'far', b);
   }
   hurt(c, dmg, by, soft) {
@@ -638,4 +632,4 @@ export class Game {
   threats() { const P = this.player; return P ? this.cells.filter(c => c.ai.state === 'hunt' && c.ai.target === P) : []; }
 }
 
-for (const part of [territory, seas, rivalry, branching, feeding, cover, roamers, homes]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
+for (const part of [territory, seas, rivalry, branching, feeding, cover, roamers, homes, physics, gripping]) Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(part));
