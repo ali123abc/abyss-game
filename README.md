@@ -28,7 +28,11 @@ Then open http://localhost:8000.
 
 The game follows whichever you used last, the keys or the mouse. To lock it to one, use Steering in the settings.
 
-Bites only count on soft spots, which pulse pink on nearby cells. Spikes hurt whoever bites them, and shell blocks hits until it cracks.
+Bites only count on soft spots, which pulse pink on nearby cells. Spikes hurt whoever bites them, and shell blocks hits until it cracks. Spike against spike hurts nobody: both cells are thrown back and lose their balance for a moment.
+
+Small cells are swallowed whole. On anything bigger your jaws latch on, and a piece tears off after about a second, or sooner if you pull away or dash. It can shake you loose by biting back, so go for its side or back. Hunters can latch onto you too: dash to break free.
+
+Cells have weight. Big ones shove small ones aside, shell makes a cell heavier, and a glancing hit spins both.
 
 You start alone, in an ocean with nothing in it but food and things that eat you. Giant hunters pass now and then. A `?` over one fills up as it notices you, and `!` means it is coming. Swim between rocks, or keep still in the weeds, and it loses you. The first time you meet a kind of cell, a label says whether it hunts you.
 
@@ -57,6 +61,8 @@ Progress is saved in the browser.
 | `js/grounds.js` | Feeding grounds: guardians, keepers, food for the family, and attacks on them |
 | `js/seas.js` | Changes of the sea: warnings, food, and the family shrinking and recovering |
 | `js/beds.js` | Feeding beds: where algae grows on leaves, how it grows back, and the hunters that circle there |
+| `js/physics.js` | How cells knock into each other: weight, bounce, spin, real body shapes, and spikes meeting spikes |
+| `js/grip.js` | Jaws that latch on, and tearing a piece off |
 | `js/rivals.js` | How rival colonies go hungry, and learn from losing to you |
 | `js/branches.js` | Branches of the family: settling, adapting and playing as one |
 | `js/atlas.js` | The big map |

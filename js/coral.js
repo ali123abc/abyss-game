@@ -34,13 +34,13 @@ export function coralPlan(level, id = 'home') {
   return plans[id + level] = out;
 }
 
-/** Push a round thing out of the coral. Returns the outcrop it touched, or null. `most` limits how far it moves at once. */
-export function pushOut(c, r, solids, most = 1e9) {
+/** Push a round thing out of the coral. Returns the outcrop it touched, or null. `most` limits how far it moves at once, and `bounce` is how springy a hard knock is. */
+export function pushOut(c, r, solids, most = 1e9, bounce = 0) {
   let hit = null;
   for (const s of solids) {
     const dx = c.x - s.x, dy = c.y - s.y, R = s.r + r; if (dx > R || dx < -R || dy > R || dy < -R) continue; const d = hyp(dx, dy); if (d >= R) continue;
     const nx = d > 1e-6 ? dx / d : 1, ny = d > 1e-6 ? dy / d : 0, q = Math.min(most, R - d); c.x += nx * q; c.y += ny * q; hit = s;
-    const v = c.vx * nx + c.vy * ny; if (v < 0) { c.vx -= nx * v; c.vy -= ny * v; }   // slide along it
+    const v = c.vx * nx + c.vy * ny; if (v < 0) { const b = bounce && -v > c.r * 3 ? 1 + bounce : 1; if (bounce && !(c.knock?.v > -v)) c.knock = { nx, ny, v: -v }; c.vx -= nx * v * b; c.vy -= ny * v * b; }   // slide along it, or bounce off if it was a hard knock
   }
   return hit;
 }
