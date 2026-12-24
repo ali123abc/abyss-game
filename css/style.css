@@ -143,3 +143,6 @@ select{font:600 16px Nunito,sans-serif;color:var(--ink);background:#04303a;borde
 #atlasgoal{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px}#atlasgoal li{display:flex;align-items:center;gap:7px}
 #goal.bump{animation:goal .9s}@keyframes goal{from{color:var(--sun);opacity:0}30%{color:var(--sun);opacity:1}}
 @media(max-width:700px){#atlasgoal .done{display:none}#pause{justify-content:flex-start}}
+/* goliaths: health, and how much of the pack is holding on */
+.goliath{display:grid;justify-items:center;gap:5px;opacity:0;transition:opacity .3s}.goliath div{width:190px;height:11px;border-radius:7px;background:#04222bc0;overflow:hidden}.goliath i{display:block;height:100%;background:#ffb27a;transform-origin:0 0}.goliath span{background:#04222bd0;border-radius:999px;padding:3px 14px;font:600 17px Fredoka,sans-serif;white-space:nowrap}.goliath.pinned span{background:#ffe27a;color:#3a2400}.goliath.danger span{background:#d8283f;color:#fff}.goliath.pinned i{background:#ff5a5a}
+.place[data-s=goliath] .dot{stroke:#fff3c4;stroke-width:1.2}

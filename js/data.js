@@ -75,6 +75,9 @@ export const SPECIES = {
     look: { len: 1.5, taper: .25, a: '#c9ff8a', b: '#2b3a67', pat: 2, eyes: 2, eye: .3, tails: 2, fins: 2, mouth: 'jaw', jaw: .7 } },
   colossus: { name: 'Colossus', note: 'A wandering giant that only wants algae.', r: 15, diet: 'plant', speed: 1.7, tough: 2, power: 0, w: .5, scale: [.5, 3.6], home: { open: 1, shallows: 1.4, forest: .6 },
     look: { len: 1.25, taper: .05, lump: .03, freq: 9, a: '#bfeadb', b: '#3f8f9c', pat: 3, eyes: 4, eye: .1, tails: 3, fins: 6, cilia: 34, plates: [.7, 1.4], mouth: 'filter' } },
+  // so large that it takes a whole pack (see goliath.js, which decides its real size and where it lives). A scale of nothing keeps it from turning up like other cells
+  goliath: { name: 'Goliath', note: 'Too big for anyone alone. A pack of five can bring it down.', r: 34, diet: 'plant', speed: 1.4, tough: 3, power: 0, immune: 1, behave: 'goliath', w: .1, scale: [0, 0],
+    look: { len: 1.4, taper: .12, lump: .035, freq: 11, a: '#e8a878', b: '#4a1f3f', pat: 3, ps: 1.5, eyes: 4, eye: .085, tails: 5, fins: 6, cilia: 40, warts: 26, crest: 8, op: 1, ss: 2, mouth: 'filter' } },
 };
 
 /* ---------- places ----------
