@@ -275,7 +275,7 @@ export class World {
   // picture of a single cell for menus
   portrait(look, size = 260, part) {
     const rt = new THREE.WebGLRenderTarget(size, size, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(33, 1, .1, 50), m = new CellModel(look);
-    m.blink = 9; m.phase = 2; m.update(0, 1, .3, .16, 0, part ? 0 : .5, .2); m.lx = .15; m.ly = -.1; m.blink = 9; m.update(.0001, 1, .3, .16, 0, part ? 0 : .5, .2, .3, -.2); sc.add(m.group); if (part) { const c = partAnchor(look, look.parts[0]), o = part; cam.position.set(c.x + .3 + o.x, c.y + .16 + o.y - o.d * .3, o.d); cam.lookAt(c.x + .3 + o.x, c.y + .16 + o.y, 0); m.group.rotation.z = 0; } else { cam.position.set(-.05, -1.7, 6.2); cam.lookAt(-.05, 0, 0); }
+    m.blink = 9; m.phase = 2; m.update(0, 1, .3, .16, 0, part ? 0 : .5, .2); m.lx = .15; m.ly = -.1; m.blink = 9; m.update(.0001, 1, .3, .16, 0, part ? 0 : .5, .2, .3, -.2); sc.add(m.group); if (part) { const c = partAnchor(look, look.parts[0] || look.trims[0]), o = part; cam.position.set(c.x + .3 + o.x, c.y + .16 + o.y - o.d * .3, o.d); cam.lookAt(c.x + .3 + o.x, c.y + .16 + o.y, 0); m.group.rotation.z = 0; } else { cam.position.set(-.05, -1.7, 6.2); cam.lookAt(-.05, 0, 0); }
     const R = this.renderer, old = R.getClearColor(new THREE.Color()), oa = R.getClearAlpha(); R.setRenderTarget(rt); R.setClearColor(0, 0); R.clear(); R.render(sc, cam);
     const px = new Uint8Array(size * size * 4); R.readRenderTargetPixels(rt, 0, 0, size, size, px); R.setRenderTarget(null); R.setClearColor(old, oa);
     const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'), im = x.createImageData(size, size), lut = Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 1 / 2.2) * 255);

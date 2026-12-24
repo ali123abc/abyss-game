@@ -142,7 +142,7 @@ function nursery() {
   }); setMode('birth', 'birth');
 }
 // colours and patterns are free to change at the reef
-function recolour() { if (mode !== 'play' || !game.atHome || !game.player || game.mate?.dance || game.raid?.here) return; save(); const copy = { ...game.run }; setMode('edit', 'editor'); editor.start(copy, ok => { if (ok) { game.recolour(copy.cell); sound.play('grow'); save(); } resume(); }, { title: 'New colours', ok: 'Keep these colours', colour: true }); }
+function recolour() { if (mode !== 'play' || !game.atHome || !game.player || game.mate?.dance || game.raid?.here) return; save(); const copy = { ...game.run }; setMode('edit', 'editor'); editor.start(copy, ok => { if (ok) { game.recolour(copy.cell); sound.play('grow'); save(); } resume(); }, { title: 'New look', ok: 'Keep this look', colour: true }); }
 const span = t => { const m = Math.max(1, Math.round(t / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} minute${m === 1 ? '' : 's'}`; };
 const openGallery = () => { back = mode; remember(game.run); const R = game.run || loadSave(); gallery.open({ seen: [...found.seen, ...(R?.seen || [])], done: found.done, run: R, named: save }); show('gallery'); }, closeGallery = () => { gallery.close(); show(back === 'pause' ? 'pause' : 'menu'); };
 // the ending: a few lines while your cell drifts into the light, then the story of the run
