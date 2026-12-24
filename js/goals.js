@@ -42,6 +42,7 @@ export function nextGoal(game, keys, was) {
   const have = game.reach(), rest = R.heard ? `To reach the shore: ${Math.min(have, GROUND.finish)} of ${many(GROUND.finish, 'feeding ground')}, ${Math.min(R.sea.lived, SEA.finish)} of ${many(SEA.finish, 'sea change')}` : '';
   const here = beside(game, was);
   if (game.raid) return { at: here, say: game.raid.at === 'home' ? 'Defend your reef' : `Defend ${GROUNDS[game.raid.at].name}`, how: game.raid.here ? 'Beat the raiders.' : game.raid.at === 'home' ? 'Raiders are on their way.' : 'Follow the red arrow.', rest };
+  const big = game.goliathNear?.(); if (big) return { at: here, say: big.fight ? 'Bring down the goliath' : 'A goliath', how: big.pack < big.need ? `It takes a pack of ${big.need}. You are ${big.pack}.` : big.warn?.yours && big.holding ? 'Let go!' : big.holding ? 'Hold on, and let go when it shudders.' : 'Swim into its side and hold on.', rest };
   if (R.ready) return { say: `Become ${a(STAGE_NAME[game.stage + 1])}`, how: `Swim up to a mate and ${keys.mate} to have young.`, rest };
   if (R.heard && have < GROUND.finish && here) return { ...claim(game, keys, here), at: here, rest };   // you are at one already
   // each growth stage needs a larger reef

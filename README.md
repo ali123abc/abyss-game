@@ -47,6 +47,8 @@ Your home reef is yours to shape. Press B while you are there, and the sea waits
 
 Hostile colonies can attack your reef or a ground you hold. You get a warning, and if you can't get there in time, the mates there fight alone. To reach the shore, grow to your full size, hold or share three grounds, and live through two changes of the sea.
 
+Once your reef reaches level 3, a goliath can turn up: a cell so large that one bite does nothing to it. It is marked on the map. It takes a pack of five, counting you, so rally your mates at home (R) first. Swim into its side to hold on, and your mates grab hold too. With five or more holding on it is pinned and loses health. With fewer it heals. When it shudders it is about to shake you off or sweep round, so dash away, and your mates let go when you do. If it misses you it is worn out for a few seconds, which is the time to go back in. Mates lost in the fight stay lost. Beating one gives DNA, a new part and a feast, and another comes later somewhere else. Goliaths are optional: the ending does not need one. The numbers are at the top of `js/goliath.js`.
+
 A line at the top of the screen always says what a good next step is, and what the ending still needs. When a feeding ground comes next, a blue arrow points to one, unless you have marked another place on the map. The pause screen and the map show the whole journey. Turn the line and the suggested arrow off with "Show what to do next" in Settings.
 
 About every five minutes the sea changes for a while: it clouds over, turns cold or goes dark, the vents erupt, or hunters gather. You get a minute's warning, and the map shows which places will have less food. If there is not enough, mates leave one by one, the least suited first, but never below two, and the family grows back afterwards. Holding more grounds helps, and so does a cell that suits the change. Young born during a change often have something that helps. Rival colonies go hungry too: they may leave a ground, and gifts count double. A colony that loses to you learns from how you fought.
@@ -68,6 +70,9 @@ Progress is saved in the browser.
 | `js/beds.js` | Feeding beds: where algae grows on leaves, how it grows back, and the hunters that circle there |
 | `js/physics.js` | How cells knock into each other: weight, bounce, spin, real body shapes, and spikes meeting spikes |
 | `js/grip.js` | Jaws that latch on, and tearing a piece off |
+| `js/goliath.js` | Goliaths: where they live, holding on as a pack, their attacks and the reward. Its numbers are at the top |
+| `js/goliath-hud.js` | What you see and hear on screen in that fight |
+| `js/goliath-music.js` | The music of that fight. To use a recording instead, put the file in `audio/` and set `RECORDING` at the top to its name, such as `'audio/goliath.mp3'` |
 | `js/rivals.js` | How rival colonies go hungry, and learn from losing to you |
 | `js/branches.js` | Branches of the family: settling, adapting and playing as one |
 | `js/atlas.js` | The big map |

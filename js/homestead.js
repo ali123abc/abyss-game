@@ -45,7 +45,7 @@ export const homestead = {
 
   /* ---------- every step ---------- */
   // whoever the thorns and stings are for
-  intruder(c) { return !c.player && !c.kin && !c.helper && c.hp > 0 && !(c.safe > 0) && (c.raider || c.prowl || (c.clan ? this.run.rivals[c.clan].mood <= HOSTILE : c.diet === 'meat' && (c.power || c.behave === 'leech' || c.loot))); },
+  intruder(c) { return !c.player && !c.kin && !c.helper && !c.goliath && c.hp > 0 && !(c.safe > 0) && (c.raider || c.prowl || (c.clan ? this.run.rivals[c.clan].mood <= HOSTILE : c.diet === 'meat' && (c.power || c.behave === 'leech' || c.loot))); },
   homestead(dt) {
     const h = this.homePos(), S = STAGE_R[this.stage], P = this.player, T = this.works, items = this.reefShape.items; if (!this.sees(h, this.homeR())) { if (this.weeds) this.weedsOff(); return; }
     if (this.surge) { this.weedsOff(); return; }   // while you grow up the reef is drawn at its old size, so its plants wait until it has spread out

@@ -12,6 +12,7 @@ import { Awakening } from './awakening.js';
 import { Atlas } from './atlas.js';
 import { nextGoal, journey } from './goals.js';
 import { felt } from './powers.js';
+import { drawGoliath, goliathMood, goliathEvents } from './goliath-hud.js';
 import { Score, SHORE_MUSIC, ARRIVE, SHORE_END } from './score.js';
 import { wildlife, newSeed } from './species.js';
 import { BRANCHES, SEA, SEAS, LESSONS, SITES, START, SHORE, ENDING, RIVALS, GROUNDS, GROUND, newRivals, standing, HOSTILE, giftCost, HOME, ZONES, SPECIES, PARTS, CHALLENGE, START_PARTS, STAGE_NEED, STAGE_NAME, startCell, upgradeSave, freshFamily, ABILITIES, abilityKeys } from './data.js';
@@ -130,6 +131,7 @@ const events = {
   win() { save(); hideTip(); const R = game.run; found.done.unshift({ diet: R.diet, cell: JSON.parse(JSON.stringify(R.cell)), note: `${span(R.time)}, ${R.seen.length} species found` }); found.done.length = Math.min(24, found.done.length); store.set(GAL, found); anthemReady(); anthem.on = anthem.over = false; anthemT = 0; sound.play('wave'); finaleT = 0; finaleI = -1; setMode('finale'); $('#hud').classList.remove('on'); $('#lines').hidden = false; $('#lines p').textContent = ''; },
 };
 const branchHint = id => game.settledAt(id) ? ` Your ${BRANCHES[id].name} lives here.` : game.canBranch() ? ` ${touch ? 'Tap Settle a branch' : 'Press G'} to start a branch of your family here.` : game.mayBranch(id) ? ' With three grown mates at home you can settle a branch here.' : '';
+Object.assign(events, goliathEvents({ sound, toast: (...a) => toast(...a), save, stir: n => stir(n), game: () => game, touch: matchMedia('(pointer: coarse)').matches }));
 const game = new Game(world, (n, d) => events[n]?.(d));
 
 const editor = new Editor(world, sound), gallery = new Gallery(world, sound), shaper = new Shaper(world, sound);
@@ -242,6 +244,7 @@ function hud(force) {
   // what a giant hunter knows about you, and whether you are hidden
   { const c = mode === 'play' && P && game.roamer, sees = c && c.ai.state === 'hunt' && c.ai.target === P, q = c && (sees ? 1 : c.roam.wary); eye.style.opacity = c && (sees || q > .1) ? 1 : 0; if (c) { const p = world.toScreen(c.x, c.y + c.r * 1.25), m = 40, x = Math.max(m, Math.min(innerWidth - m, p.x)), y = Math.max(m + 150, Math.min(innerHeight - m, p.y)); eye.textContent = sees ? '!' : '?'; eye.classList.toggle('danger', sees); eye.style.setProperty('--v', q); eye.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; }
     veil.style.opacity = mode === 'play' && P && game.hidden >= 1 && (game.homeless || game.threats().length) ? 1 : 0; if (P) { const p = world.toScreen(P.x, P.y - P.r * 1.7); veil.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,0)`; } }
+  drawGoliath(game, world, mode === 'play');
   if (!force && (hudT = (hudT + 1) % 4)) return;
   const set = (id, v) => { const e = $(id); e.style.setProperty('--v', v); e.classList.toggle('low', v < .3); e.setAttribute('aria-valuenow', Math.round(v * 100)); };
   set('#health', P ? Math.max(0, P.hp / P.max) : 0); set('#hunger', R.hunger / 100); set('#energy', R.energy / 100); $('#dna b').textContent = R.dna;
@@ -326,8 +329,9 @@ function tune(dt) {
   if (T.length > chased && growlT < 0 && T.some(c => c.r > P.r * .9)) { growlT = 5; sound.play('growl', heard(T.reduce((a, b) => b.r > a.r ? b : a))); } chased = T.length;
   if (mode !== 'play' && mode !== 'pause') fight = 0; else if (mode === 'play' && (blowT -= dt) < 0) fight = Math.max(0, fight - dt / 4);
   sound.mood({ fight: mode === 'play' ? Math.max(fight, game.raid?.here ? .8 : 0) : 0 });
+  const beast = goliathMood(game, mode === 'play'); sound.mood(beast); if (beast.goliath) sound.mood({ fight: Math.max(sound.want.fight, .35 + .6 * beast.pack) });   // the fight with a goliath has its own theme
   const shore = mode === 'finale' || mode === 'win' || (mode === 'play' && !!world.shore);
-  sound.mood({ theme: mode === 'edit' || mode === 'birth' || mode === 'shape' ? 'editor' : shore ? 'shore' : mode === 'menu' ? 'open' : game.zone, stage: mode === 'menu' ? 1 : mode === 'finale' || mode === 'win' ? 4 : game.stage, danger: mode !== 'play' ? 0 : Math.max(near, game.raid?.here ? .7 : 0, P && P.hp < P.max * .3 ? .5 : 0), quiet: mode === 'pause' || mode === 'map' || mode === 'dead' ? 1 : 0, swim: mode === 'play' && P ? Math.min(1, P.effort * .8) : 0 });
+  sound.mood({ theme: mode === 'edit' || mode === 'birth' || mode === 'shape' ? 'editor' : shore ? 'shore' : mode === 'menu' ? 'open' : beast.goliath ? 'goliath' : game.zone, stage: mode === 'menu' ? 1 : mode === 'finale' || mode === 'win' ? 4 : game.stage, danger: mode !== 'play' ? 0 : Math.max(near, game.raid?.here ? .7 : 0, P && P.hp < P.max * .3 ? .5 : 0), quiet: mode === 'pause' || mode === 'map' || mode === 'dead' ? 1 : 0, swim: mode === 'play' && P ? Math.min(1, P.effort * .8) : 0 });
 }
 let raised = false; const sharp = world.ratio; let halted = false, last = 0, slow = 0, fast = 0, saveT = 0, drift = 0;
 function step(dt, draw = true) {
