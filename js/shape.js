@@ -15,8 +15,8 @@ const hyp = Math.hypot, TAU = Math.PI * 2;
 /* What you can build. cost = DNA, r = size in body lengths, solid = nothing swims through it, most = how many a reef can have, use = what it counts towards (see USES), reach = how far it works
    food = mates it feeds (algae and meat eaters separately), room = mates it gives space, grow = how much sooner your young grow up, visit and raid = how often hostile visitors and raids come, compared with usual */
 export const BUILDS = {
-  garden: { name: 'Algae garden', use: 'feed', cost: 40, r: 1.9, most: 3, algae: 1, visit: 1.25, good: 'Feeds one more algae eater, and grows algae you can eat.', bad: 'The food draws hunters, so more come to visit.' },
-  net: { name: 'Drift net', use: 'feed', cost: 40, r: 1.6, most: 3, prey: 1, visit: 1.25, good: 'Feeds one more meat eater, and catches scraps of meat.', bad: 'The smell draws hunters, so more come to visit.' },
+  garden: { name: 'Algae garden', use: 'feed', cost: 40, r: 1.9, most: 3, algae: 1, visit: 1.1, good: 'Feeds one more algae eater, and grows algae you can eat.', bad: 'The food draws hunters, so more come to visit.' },
+  net: { name: 'Drift net', use: 'feed', cost: 40, r: 1.6, most: 3, prey: 1, visit: 1.1, good: 'Feeds one more meat eater, and catches scraps of meat.', bad: 'The smell draws hunters, so more come to visit.' },
   nest: { name: 'Nursery', use: 'raise', cost: 60, r: 2.4, most: 2, room: 1, grow: .5, good: 'Room for one more mate, and your young grow up faster.', bad: 'It takes up a lot of space.' },
   thicket: { name: 'Weed thicket', use: 'raise', cost: 25, r: 2, most: 4, good: 'Hunters lose sight of you in here while you keep still.', bad: 'No use against raiders.' },
   spring: { name: 'Warm spring', use: 'raise', cost: 50, r: 1.3, most: 2, reach: 4, heal: .05, good: 'You and your mates heal faster beside it.', bad: 'It only works close by.' },
