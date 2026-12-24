@@ -1,6 +1,7 @@
 // The big map: all the places in the drop, who holds them and what each one is worth. The game waits while it is open.
 import { BRANCHES, SEA, SEAS, LESSONS, RIVALS, GROUND, GROUNDS, HOME, SHORE, ZONES, standing } from './data.js';
 import { stepName } from './family.js';
+import { journey, suggest } from './goals.js';
 
 const NS = 'http://www.w3.org/2000/svg', $ = s => document.querySelector(s), SCALE = .325;
 const make = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
@@ -46,7 +47,7 @@ export class Atlas {
     this.me = make('path', { d: 'M0-3.4 2.4 2.6 0 1.2-2.4 2.6z', class: 'me' }); svg.append(this.me);
     $('#atlasgo').addEventListener('click', () => { const R = this.game.run; R.mark = R.mark === this.pick ? null : this.pick; this.draw(); });
   }
-  open(game) { this.game = game; const raid = game.raid?.at; if (raid) this.pick = raid; else if (game.ground) this.pick = game.ground; else if (game.run.mark) this.pick = game.run.mark; this.draw(); }
+  open(game) { this.game = game; const raid = game.raid?.at; if (raid) this.pick = raid; else if (game.ground) this.pick = game.ground; else if (game.run.mark) this.pick = game.run.mark; else if (!game.seaSoon && game.reach() < GROUND.finish) this.pick = suggest(game) || 'home'; this.draw(); }
   choose(id) { this.pick = id; this.draw(); }
   draw() {
     const game = this.game, R = game.run, G = R.geo, P = game.player, [x, y] = at([Math.max(-140, Math.min(140, G.x)), Math.max(-140, Math.min(140, G.y))]); this.me.setAttribute('transform', `translate(${x} ${y}) rotate(${90 - (P?.h || 0) * 180 / Math.PI})`);
@@ -58,6 +59,6 @@ export class Atlas {
     const d = describe(game, this.pick), box = $('#atlasinfo'), list = document.createElement('dl'); for (const [k, v] of d.lines) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; if (k) list.append(a); else b.className = 'wide'; list.append(b); }
     const h = document.createElement('h3'), s = document.createElement('p'); h.textContent = d.title; s.textContent = d.state; box.replaceChildren(h, s, list);
     const go = $('#atlasgo'); go.textContent = R.mark === this.pick ? 'Stop pointing there' : 'Point me there';
-    const have = game.reach(); $('#atlassum').textContent = `Your family: ${mates(R.home.mates)} at home. There is food for ${game.food()} and room for ${game.room()}.`; const kind = game.seaSoon, D = SEAS[kind], e = $('#atlassea'); e.hidden = !D; if (D) e.textContent = `${D.name} ${game.sea ? 'is here' : `in ${Math.ceil(R.sea.t)} seconds`}. ${D.note} ${game.sea ? '' : `There will be food for ${game.food(kind)}. `}Your kind copes ${(v => v < .25 ? 'badly' : v < .6 ? 'fairly well' : 'very well')(game.suited(kind))} with it. What helps: ${D.helps[0].toLowerCase()}${D.helps.slice(1)}`; $('#atlasgoal').textContent = R.won ? 'You have reached the shore.' : R.called ? 'The way to the shore is open.' : `To reach the shore, grow to your full size and hold or share ${GROUND.finish} feeding grounds and live through ${SEA.finish} changes of the sea. So far: ${have} ground${have === 1 ? '' : 's'}, ${R.sea.lived} change${R.sea.lived === 1 ? '' : 's'}.`; this.shore.classList.toggle('on', !!(R.called || R.won));
+    $('#atlassum').textContent = `Your family: ${mates(R.home.mates)} at home. There is food for ${game.food()} and room for ${game.room()}.`; const kind = game.seaSoon, D = SEAS[kind], e = $('#atlassea'); e.hidden = !D; if (D) e.textContent = `${D.name} ${game.sea ? 'is here' : `in ${Math.ceil(R.sea.t)} seconds`}. ${D.note} ${game.sea ? '' : `There will be food for ${game.food(kind)}. `}Your kind copes ${(v => v < .25 ? 'badly' : v < .6 ? 'fairly well' : 'very well')(game.suited(kind))} with it. What helps: ${D.helps[0].toLowerCase()}${D.helps.slice(1)}`; $('#atlasgoal').replaceChildren(...journey(game).map(({ what, how, done }) => { const e = document.createElement('li'); e.classList.toggle('done', done); e.textContent = done || !how ? what : `${what}: ${how.toLowerCase()}`; return e; })); this.shore.classList.toggle('on', !!(R.called || R.won));
   }
 }

@@ -73,7 +73,7 @@ test('after hatching you are alone, then a smaller cell is eaten in front of you
 test('you find places, choose one and hold it to win your first home', async ({ game, page }) => {
   await alone(game, page, ready); await game.pass(1); expect(await page.evaluate(() => __game.game.cells.filter(c => c.kin).length)).toBe(0); await expect(page.locator('#home')).toHaveText('No home yet');
   await swimHome(page, 100); await game.pass(.2); const run = await game.run(); expect(run.home).toMatchObject({ level: 1, mates: 2, site: 'cradle', at: [-54, -6] }); expect(run.found).toEqual(['hollow', 'cradle']);
-  expect(await page.evaluate(() => __game.game.cells.filter(c => c.kin).length)).toBe(2); await expect(page.locator('#home')).toHaveText('Reef level 1, 2 mates'); await expect(page.locator('#goal')).toBeHidden();
+  expect(await page.evaluate(() => __game.game.cells.filter(c => c.kin).length)).toBe(2); await expect(page.locator('#home')).toHaveText('Reef level 1, 2 mates'); await expect(page.locator('#goal')).toContainText('Eat to grow into a Swimmer');
   await game.pass(12); expect(await page.evaluate(() => __game.game.cells.filter(c => c.kin).map(c => !!c.arriving)), 'both mates arrive safely').toEqual([false, false]);
 });
 
