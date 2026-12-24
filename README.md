@@ -55,6 +55,7 @@ Progress is saved in the browser.
 | `js/rivals.js` | How rival colonies go hungry, and learn from losing to you |
 | `js/atlas.js` | The big map |
 | `js/cell.js` | Builds and animates every cell |
+| `js/species.js` | How solid and textured the wild cells are, and the species that each new game invents for itself |
 | `js/powers.js` | What the newer parts do: Whirl crown, Ripple skirt, Hinged quills, Breakaway tail, Scent plume and Ripple whiskers |
 | `js/models.js` | The shapes of those parts |
 | `js/world.js` | Water, lighting, particles, reefs and camera |

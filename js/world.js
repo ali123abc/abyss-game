@@ -27,8 +27,8 @@ export class World {
     this.composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null }, uPx: this.pxU = { value: new THREE.Vector2(.001, .001) } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',
       fragmentShader: 'varying vec2 v; uniform sampler2D tDiffuse; uniform vec2 uPx; bool ok(vec3 c){ return c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r<64.&&c.g<64.&&c.b<64.; } void main(){ vec3 c=texture2D(tDiffuse,v).rgb; if(!ok(c)){ vec3 s=vec3(0.); float n=0.; for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ vec3 q=texture2D(tDiffuse,v+vec2(x,y)*uPx).rgb; if(ok(q)){ s+=q; n+=1.; } } c=n>0.?s/n:vec3(.02,.1,.14); } gl_FragColor=vec4(c,1.); }' })); this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .38, .7, .82);
     this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass()); this.resize();
-    const keys = ['gulper', 'mantle', 'leviathan', 'veil'];
-    for (let i = 0; i < 4; i++) { const m = new CellModel(SPECIES[keys[i]].look, .87 + i * .02); this.scene.add(m.group); this.giants.push({ m, x: (Math.random() - .5) * 3, y: (Math.random() - .5) * 3, a: Math.random() * 6.28, r: .28 + i * .07, z: -1.1 - i * .35 }); }
+    const keys = ['gulper', 'mantle', 'leviathan', 'veil'];   // distant shapes in the background, always clear so that nobody takes them for real cells
+    for (let i = 0; i < 4; i++) { const m = new CellModel({ ...SPECIES[keys[i]].look, op: 0, skin: 0 }, .87 + i * .02); this.scene.add(m.group); this.giants.push({ m, x: (Math.random() - .5) * 3, y: (Math.random() - .5) * 3, a: Math.random() * 6.28, r: .28 + i * .07, z: -1.1 - i * .35 }); }
   }
   makeBackground() {
     this.bgU = { uOff: { value: this.off }, uT: { value: 0 }, uAsp: { value: 1 }, uC0: { value: this.water[0] }, uC1: { value: this.water[1] }, uC2: { value: this.water[2] } };
