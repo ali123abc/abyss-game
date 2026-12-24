@@ -184,7 +184,7 @@ export class World {
   /* rock shelters: boulders with moss and hanging weed over the way in */
   placeShelter(s, x, y, S) {
     let m = (this.dens ??= {})[s.id]; if (!m) { const geo = (this.denGeo ??= [])[s.kind] ??= shelterGeometry(s.kind); m = this.dens[s.id] = new THREE.Mesh(geo, this.denMat ??= stoneMaterial()); m.rotation.z = s.turn; this.scene.add(m); }
-    m.position.set(x, y, 0); m.scale.setScalar(S); this.denMat.uniforms.uT.value = this.time;
+    [x, y, S] = this.swelled(x, y, S); m.position.set(x, y, 0); m.scale.setScalar(S); this.denMat.uniforms.uT.value = this.time;
   }
   dropShelter(id) { const m = this.dens?.[id]; if (m) { m.removeFromParent(); delete this.dens[id]; } }
   clearShelters() { for (const id in this.dens || {}) this.dropShelter(id); }
@@ -204,10 +204,12 @@ export class World {
           float sun=pow(max(0.,1.-length((v-vec2(.05,.55))*vec2(.8,1.))),2.); c+=vec3(1.,.8,.45)*sun*.3; float o=max(sand*.92,foam*.75)+sun*.2;
           c=mix(c,vec3(1.),clamp(foam,0.,1.)*.75); gl_FragColor=vec4(c,clamp(o,0.,1.)*smoothstep(1.,.55,d)*uA); ${END} }` })); m.renderOrder = -15; this.scene.add(m);
   }
-  placeShore(dt, x, y, R) { const m = this.shore; if (!m) return; const u = m.material.uniforms.uA; u.value = Math.min(1, u.value + dt * .6); m.position.set(x, y, -R * .03); m.scale.setScalar(R); }
+  placeShore(dt, x, y, R) { const m = this.shore; if (!m) return; [x, y, R] = this.swelled(x, y, R); const u = m.material.uniforms.uA; u.value = Math.min(1, u.value + dt * .6); m.position.set(x, y, -R * .03); m.scale.setScalar(R); }
   clearReef(id = 'home') { const q = this.reefs[id]; if (!q) return; q.g.removeFromParent(); for (const b of q.banks) b.geometry.dispose(); q.m.material.dispose(); for (const m of [q.e, q.h]) { m.geometry.dispose(); m.material.dispose(); } delete this.reefs[id]; }
+  // while you grow up, the places on the map are drawn at their old size around you (growth.js)
+  swelled(x, y, s) { const w = this.swell; return w ? [w.x + (x - w.x) * w.k, w.y + (y - w.y) * w.k, s * w.k] : [x, y, s]; }
   placeReef(id, dt, x, y, S, R, health = 1) {
-    const q = this.reefs[id]; if (!q) return; q.grow = Math.min(1, q.grow + dt * .8); q.pulse = Math.max(0, q.pulse - dt * .7); q.hit = Math.max(0, q.hit - dt * 4); const k = 1 - Math.pow(1 - q.grow, 3), n = this.bgU.uT.value, beat = q.still ? 0 : Math.pow(Math.max(0, Math.sin(n * (health < .5 ? 5 : 2.4))), 6);
+    const q = this.reefs[id]; if (!q) return; [x, y, S] = this.swelled(x, y, S); R *= this.swell?.k ?? 1; q.grow = Math.min(1, q.grow + dt * .8); q.pulse = Math.max(0, q.pulse - dt * .7); q.hit = Math.max(0, q.hit - dt * 4); const k = 1 - Math.pow(1 - q.grow, 3), n = this.bgU.uT.value, beat = q.still ? 0 : Math.pow(Math.max(0, Math.sin(n * (health < .5 ? 5 : 2.4))), 6);
     q.g.position.set(x, y, 0); q.up = k; if (q.todo.length) this.buildBank(q); q.m.scale.setScalar(S); q.s.scale.setScalar(S); for (const b of q.banks) { const u = b.k < q.from ? 1 : k; b.scale.z = .2 + .8 * u; b.position.z = -2.4 * (1 - u); } /* new coral rises from below */ q.m.material.uniforms.uPhase.value = n * 1.2; q.e.scale.setScalar(R * 1.06 * (.8 + .2 * k)); q.e.position.z = -S; q.e.material.uniforms.uP.value = q.pulse;
     q.h.scale.setScalar(S * 1.25 * (1 + beat * .07 - q.hit * .1) * (.75 + .25 * health)); q.h.rotation.z = n * .1; q.h.material.uniforms.uPhase.value = n * 2; q.h.material.uniforms.uFlash.value = q.hit;
   }
