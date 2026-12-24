@@ -2,9 +2,15 @@
 export const STAGE_R = [1, 1.6, 2.6, 4.2, 6.6];
 // what one bite of each food is worth: growth towards the next stage, and DNA
 // The boost: a short burst to escape or strike with, not a way to travel. cost = energy, power = times your normal speed, time = seconds it lasts,
-// ram = how hard it hits, tired = seconds before energy starts to come back, back = energy regained a second (starving is what is left of that with no food), saves and jet = what each Jet does to cost and power
-export const DASH = { cost: 38, power: 1.9, time: .26, ram: 2.4, tired: 1.6, back: 10, starving: .4, saves: .85, jet: .22 };
+// ram = how hard it hits, worn = how many times harder against a worn-out guardian, tired = seconds before energy starts to come back, back = energy regained a second (starving is what is left of that with no food), saves and jet = what each Jet does to cost and power
+export const DASH = { cost: 42, power: 1.75, time: .26, ram: 2.4, worn: 6.5, tired: 2, back: 9, starving: .4, saves: .85, jet: .22 };
 export const FOOD = { plant: { growth: .9, dna: 1.2 }, meat: { growth: 1.15, dna: 2 } };
+// Feeding beds, where most of the algae grows. apart = how far from one bed to the next, chance = how likely each region is to have one, size = radius in body lengths, plants and buds = how many leafy plants and bunches of algae on each,
+// regrow = seconds for one plant to grow a bunch back, quiet = seconds of peace after its hunters are beaten, leash = how far they chase, in bed sizes, loose = how much algae drifts in open water, fixed = beds with a set place (x, y, size), bare = places kept clear (x, y, distance)
+export const BED = {
+  apart: 32, chance: { open: .5, shallows: .85, forest: .9, vents: .3, deep: .3 }, size: [4.5, 8], plants: [4, 9], buds: 5, regrow: 11, quiet: 120, leash: 2.6, loose: 9,
+  fixed: [[24, -8, 5], [-19, 21, 5.5], [-4, -30, 4.5], [70, 34, 8], [25, 66, 6.5], [-68, 38, 4.5]], bare: [[-54, -6, 24], [-14, -52, 20], [52, 20, 16], [8, 52, 16], [-46, 44, 14]],
+};
 export const STAGE_NEED = [40, 85, 110, 100, 105];
 export const STAGE_NAME = ['Speck', 'Swimmer', 'Forager', 'Contender', 'Giant of the drop'];
 
@@ -277,8 +283,8 @@ function forget(s) {
 }
 
 // how harsh the water is
-export const CHALLENGE = {   // prowl: hunters come for your newborns; visit: about how many seconds at home between hostile visitors
-  calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4, prowl: false, visit: 170 },
-  normal: { name: 'Normal', bite: .36, dmg: 1.55, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6, prowl: true, visit: 95 },
-  fierce: { name: 'Fierce', bite: .46, dmg: 2.05, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4, prowl: true, visit: 60 },
+export const CHALLENGE = {   // lurk: hunters at a feeding bed; prowl: hunters come for your newborns; visit: about how many seconds at home between hostile visitors
+  calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4, lurk: .7, prowl: false, visit: 170 },
+  normal: { name: 'Normal', bite: .36, dmg: 1.55, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6, lurk: 1.2, prowl: true, visit: 95 },
+  fierce: { name: 'Fierce', bite: .46, dmg: 2.05, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4, lurk: 2, prowl: true, visit: 60 },
 };

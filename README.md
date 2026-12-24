@@ -51,6 +51,7 @@ Progress is saved in the browser.
 | `js/game.js` | The simulation: survival, fighting, behaviour, reefs and raids |
 | `js/grounds.js` | Feeding grounds: guardians, keepers, food for the family, and attacks on them |
 | `js/seas.js` | Changes of the sea: warnings, food, and the family shrinking and recovering |
+| `js/beds.js` | Feeding beds: where algae grows on leaves, how it grows back, and the hunters that circle there |
 | `js/rivals.js` | How rival colonies go hungry, and learn from losing to you |
 | `js/atlas.js` | The big map |
 | `js/cell.js` | Builds and animates every cell |
@@ -66,7 +67,7 @@ Progress is saved in the browser.
 | `js/opening.js` | The hatching scene from Chapter 1. To watch it on its own, open `/opening.html` |
 | `js/intro.js` | Plays that scene when a new game starts, and fades from it into the game |
 | `js/opening-times.js` | When each thing in that scene happens, and its words |
-| `js/score.js` | The music of that scene, played with the recordings in `audio/` |
+| `js/score.js` | The written music, for that scene and for reaching the shore, played with the recordings in `audio/` |
 | `js/main.js` | Menus, on-screen display, controls and saving |
 | `vendor/` | Three.js (MIT licence, see `vendor/three-LICENSE.txt`) |
 | `tests/unit/`, `tests/browser/` | The automatic checks, described below |

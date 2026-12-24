@@ -9,6 +9,7 @@ import { makeClutch, youngFrom, slotsNow, lineage, geneName } from './family.js'
 import { Intro } from './intro.js';
 import { Atlas } from './atlas.js';
 import { felt } from './powers.js';
+import { Score, SHORE_MUSIC, ARRIVE, SHORE_END } from './score.js';
 import { SEA, SEAS, LESSONS, START, SHORE, ENDING, RIVALS, GROUNDS, GROUND, newRivals, standing, HOSTILE, giftCost, HOME, ZONES, SPECIES, PARTS, CHALLENGE, START_PARTS, STAGE_NEED, STAGE_NAME, startCell, upgradeSave, freshFamily, ABILITIES, abilityKeys } from './data.js';
 
 const $ = s => document.querySelector(s), KEY = 'firstdrop.save.v1', SET = 'firstdrop.settings.v1', GAL = 'firstdrop.gallery.v1';
@@ -54,6 +55,7 @@ const events = {
   discover(s) { if (mode !== 'play') return; sound.play('discover'); toast(s.name, s.note, 'minor'); },
   dead(by) { sound.play('dead'); save(); $('#dead h2').textContent = game.homeless ? 'You are not the last' : 'The family lives on'; $('#deadby').textContent = by === 'hunger' ? 'You ran out of food.' : by === 'poison' ? 'The water there was poisonous.' : by ? `A ${by} got you.` : 'The drop got the better of you.'; const h = game.heir, left = game.run.home.mates; $('#heir').textContent = game.homeless ? 'You were alone, but another egg with your design is about to hatch where you began.' : h.egg ? 'No relatives are left, but one last egg is about to hatch with your design.' : `A relative from your reef carries on the family, with a difference of its own: ${low(geneName(h.gene))}.`; $('#again').textContent = game.homeless ? 'Hatch again' : h.egg ? 'Hatch the last egg' : 'Carry on'; $('#deadcost').textContent = `You keep your DNA and lose some growth.${h.egg ? '' : left ? ` ${left} mate${left === 1 ? '' : 's'} left at the reef.` : ' That was your last relative.'}`; setMode('dead'); setTimeout(() => { if (mode === 'dead') show('dead'); }, 900); },
   light() { sound.play('call'); save(); toast('Something is glowing, far away', 'Follow the soft light at the edge of the screen.'); },
+  bed() { sound.play('discover'); toast('A feeding bed', 'Algae grows thickly on these leaves. Others come here to eat, and hunters know it.'); },
   oldreef() { sound.play('zone'); toast('An old, empty reef', 'Nobody lives here now. Stay close to bring it back to life.'); }, waking() { sound.play('tend'); },
   home() { sound.play('grow'); save(); toast('You have a home', 'Two cells like you are coming to join you. Spend DNA here to expand your reef.'); },
   needhome() { sound.play('discover'); if (game.homeless) { toast('Fully grown, but you have no home', 'Follow the soft light to find one. Then you can have young.'); return; } toast('Fully grown, but your home is too small', `Bring ${HOME.cost[game.run.home.level - 1]} DNA back to your reef and expand it.`); },
@@ -102,8 +104,8 @@ const events = {
   stolen(n) { sound.play('no'); bump('#dna'); toast(`A Snatcher took ${n} DNA`, 'Catch it before it gets away to win back double.', 'now'); }, gotback(n) { sound.play('gift'); toast('Got it back', `+${n} DNA`); }, zap() { sound.play('zap'); }, toxin() { sound.play('toxin'); }, plume() { sound.play('tend'); }, quills() { sound.play('place'); }, decoy() { sound.play('pop'); toast('Your false head snapped off', 'Get away while they are busy with it.', 'now'); }, love() { sound.play('love'); },
   part({ key, fresh }) { sound.play('part'); save(); toast(fresh ? `New part: ${PARTS[key].name}` : '+15 DNA', fresh ? `${PARTS[key].text} You can add it when you next have young.` : 'You already had that part.'); },
   birth(gene) { save(); hideTip(); makeClutch(game.run, gene); save(); nursery(); },
-  called() { sound.play('call'); save(); toast(...ENDING.call); },
-  win() { save(); hideTip(); const R = game.run; found.done.unshift({ diet: R.diet, cell: JSON.parse(JSON.stringify(R.cell)), note: `${span(R.time)}, ${R.seen.length} species found` }); found.done.length = Math.min(24, found.done.length); store.set(GAL, found); sound.play('call'); sound.play('wave'); finaleT = 0; finaleI = -1; setMode('finale'); $('#hud').classList.remove('on'); $('#lines').hidden = false; $('#lines p').textContent = ''; },
+  called() { sound.play('call'); anthemReady(); save(); toast(...ENDING.call); },
+  win() { save(); hideTip(); const R = game.run; found.done.unshift({ diet: R.diet, cell: JSON.parse(JSON.stringify(R.cell)), note: `${span(R.time)}, ${R.seen.length} species found` }); found.done.length = Math.min(24, found.done.length); store.set(GAL, found); anthemReady(); anthem.on = anthem.over = false; anthemT = 0; sound.play('wave'); finaleT = 0; finaleI = -1; setMode('finale'); $('#hud').classList.remove('on'); $('#lines').hidden = false; $('#lines p').textContent = ''; },
 };
 const game = new Game(world, (n, d) => events[n]?.(d));
 
@@ -124,16 +126,24 @@ function recolour() { if (mode !== 'play' || !game.atHome || !game.player || gam
 const span = t => { const m = Math.max(1, Math.round(t / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} minute${m === 1 ? '' : 's'}`; };
 const openGallery = () => { back = mode; remember(game.run); gallery.open({ seen: found.seen, done: found.done, run: game.run || loadSave(), named: save }); show('gallery'); }, closeGallery = () => { gallery.close(); show(back === 'pause' ? 'pause' : 'menu'); };
 // the ending: a few lines while your cell drifts into the light, then the story of the run
+// the music for the shore is written out in score.js. It holds back the usual music until it has finished, and lands its big moment as the lines end
+let anthem = null, anthemT = 0;
+const anthemReady = () => { anthem ||= new Score(sound, 1, SHORE_MUSIC); anthem.prepare(); };
+function playAnthem(dt) {
+  if (!anthem || (mode !== 'finale' && mode !== 'win')) { if (anthem?.on) { anthem.stop(1.5); anthem.on = false; sound.next = 0; } return; } if (anthem.over) return;
+  if (!anthem.on) { if (!anthem.bank?.size) { anthemT += dt; return; } anthem.on = true; }   // with no recordings, the usual shore music plays
+  sound.next = Infinity; const was = anthemT; anthemT += dt; anthem.between(was, anthemT); if (anthemT > SHORE_END) { anthem.over = true; anthem.on = false; sound.next = 0; }
+}
 let finaleT = 0, finaleI = -1; const LINE = 4.6;
 function finale(dt) {
   finaleT += dt; const i = Math.floor((finaleT - 1.2) / LINE), P = game.player, s = game.shorePos(), e = $('#lines p'); if (i !== finaleI) { finaleI = i; e.classList.remove('on'); if (i >= ENDING.lines.length) return epilogue(); if (i > 0) sound.play('wave'); setTimeout(() => { if (mode === 'finale') { e.textContent = ENDING.lines[Math.max(0, i)] || ''; e.classList.add('on'); } }, i > 0 ? 450 : 0); }
   const dx = s.x - P.x + Math.sin(finaleT * .5) * P.r * 3, dy = s.y + game.ref * 3 - P.y, d = Math.hypot(dx, dy) || 1, k = Math.min(.45, d / (P.r * 6)); game.input.x = dx / d * k; game.input.y = dy / d * k; game.run.hunger = 100;
 }
 function epilogue() {
-  if (mode !== 'finale') return; $('#lines').hidden = true; const R = game.run, q = Object.values(R.rivals), a = q.filter(v => v.state !== 'taken' && standing(v) === 'allied').length, c = q.filter(v => v.state === 'taken').length;
+  if (mode !== 'finale') return; if (anthem && anthemT < ARRIVE - .3) { anthem.stop(.4); anthemT = ARRIVE - .05; }   /* skipped: go straight to the big moment */ $('#lines').hidden = true; const R = game.run, q = Object.values(R.rivals), a = q.filter(v => v.state !== 'taken' && standing(v) === 'allied').length, c = q.filter(v => v.state === 'taken').length;
   $('#wintitle').textContent = ENDING.title; $('#wintext').textContent = ENDING.text; gallery.jobs = []; $('#winline').replaceChildren(...gallery.line(R.tree));
   $('#winstats').replaceChildren(...[[span(R.time), 'in the water'], [R.eaten, 'meals'], [R.kills, 'cells beaten'], [`${R.seen.length} of ${Object.keys(SPECIES).length}`, 'species found'], [a, a === 1 ? 'ally' : 'allies'], [c, c === 1 ? 'reef captured' : 'reefs captured']].map(([n, t]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = n; d.append(b, t); return d; }));
-  sound.play('grow'); setMode('win', 'win');
+  setMode('win', 'win');
 }
 const leaveEnding = () => { gallery.close(); game.endFinale(); save(); };
 const low = s => s[0].toLowerCase() + s.slice(1), listed = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
@@ -264,7 +274,7 @@ function tune(dt) {
 }
 let raised = false; const sharp = world.ratio; let halted = false, last = 0, slow = 0, fast = 0, saveT = 0, drift = 0;
 function step(dt, draw = true) {
-  if (intro) { pad(); intro?.step(dt, draw); return; }
+  if (intro) { pad(); intro?.step(dt, draw); return; } playAnthem(dt);
   gallery.frame(); tune(dt);
   if (mode === 'edit') { editor.frame(dt); if (draw) world.render(); return; }
   if (mode === 'birth') { birth.frame(dt); if (draw) world.render(); return; }
