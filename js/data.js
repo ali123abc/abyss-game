@@ -70,9 +70,28 @@ export const SPECIES = {
 /* ---------- places ----------
    Zones are laid out like a compass around the start: up is the shallows, down is the deep. */
 export const HOME = { size: [9, 12.5, 16.5, 21, 26], mates: [2, 3, 5, 7, 9], cost: [40, 110, 220, 360] }; // territory radius in body lengths, mates it can support, DNA to reach the next level
-// A new game starts with no home: home.level is 0 until you claim the old reef in the middle of the map.
-// at = where you hatch, meals or wait (in seconds) = when the light first shows, but never sooner than soonest, hold = seconds beside the reef to claim it, mates = how many cells then join you
-export const START = { at: [-46, 44], meals: 8, soonest: 25, wait: 90, hold: 20, mates: 2 };
+// A new game starts with no home: home.level is 0 until you claim one of the four places in SITES.
+// at = where you hatch, meals and lost = how many meals, and seconds without finding a place, before a faint light shows the way to one, strength = how much of the first growth bar you need before you can settle,
+// hold = seconds beside the reef for your coral to take root, slip = seconds for that to fade if you leave, around = how far a place changes the water round it, dna = reward for finding one, mates = how many cells then join you, cells = how many wild cells live around you before that (16 is usual)
+export const START = { at: [0, 0], meals: 6, lost: 80, strength: .8, hold: 24, slip: 45, around: 24, dna: 5, mates: 2, cells: 12 };
+// The four places that could be your first home, in body lengths on the big map. good and bad are shown when you find one.
+// While you live there: food = mates it feeds more or fewer than usual, visit and raid = how often hostile visitors and raids come (1 is usual), grow = how fast your young grow up
+// Around it: water = changes to the open water (see ZONES), roam = how often giant hunters pass before you have a home, rival and rivals = what else wants the place. old = the greys of the empty reef
+export const SITES = {
+  hollow: { name: 'Green Hollow', at: [52, 20], good: 'Thick with algae. Feeds two more of your family.', bad: 'The food draws hunters, so more come to visit.', food: 2, visit: 1.7, roam: 1.5, rival: ['nipper'], rivals: 2,
+    line: '#b8f27a', pal: ['#c8f2a0', '#2c9a6a', '#0c4238'], water: { greens: 1.7, hunters: 1.4, plants: 8, note: 'Thick with algae.' }, old: ['#66786a', '#a9bda6'] },
+  cradle: { name: 'Stone Cradle', at: [-54, -6], good: 'Rock walls keep most hunters and raiders away.', bad: 'Little grows here. Feeds one less of your family.', food: -1, visit: .35, raid: .6, roam: .6, rival: ['nipper'], rivals: 1,
+    line: '#c8c8b0', pal: ['#c4d2d0', '#4f8088', '#1a343e'], water: { greens: .5, hunters: .6, plants: 3, note: 'Bare rock on every side.' }, old: ['#77777a', '#b8b8b4'] },
+  ledge: { name: 'Sunlit Ledge', at: [8, 52], good: 'Bright and warm. Feeds one more, and your young grow up faster.', bad: 'Open on all sides, so raiders find it more often.', food: 1, raid: 1.6, grow: 1.6, rival: ['ramhorn'], rivals: 1,
+    line: '#ffe6a0', pal: ['#fff0b0', '#48c4bc', '#118090'], water: { greens: 1.4, plants: 2, note: 'Bright, warm and open.' }, old: ['#8a8474', '#c8c0a8'] },
+  trench: { name: 'Quiet Trench', at: [-14, -52], good: 'Everything you eat near here gives half as much DNA again.', bad: 'Dark, with little algae and larger hunters.', visit: 1.2, roam: 1.3, rival: ['razorfin'], rivals: 1,
+    line: '#8fa0e0', pal: ['#5a86c4', '#1a3a74', '#071230'], water: { greens: .7, meat: 1.6, hunters: 1.3, dna: 1.5, dark: .6, note: 'Dark and still.' }, old: ['#525e74', '#8c9ab4'] },
+};
+// Rock shelters to hide in. at = ones in a chosen place (the first is near where you hatch, and four stand round Stone Cradle), and the rest are scattered no closer than apart, up to reach from the middle
+export const SHELTERS = { seed: 41, count: 26, apart: 17, reach: 74, at: [[11, -7], [-9, 13], [-38, -8], [-54, 11], [-70, -6], [-52, -23]] };
+// The giant hunters that roam before you have a home. first = seconds before the first one, gap = seconds between them, size = body lengths, passes = how many times it swims by, miss = how far to your side it aims,
+// sight = how far it sees you, wary = how quickly it makes up its mind, speed = compared with yours, chase = seconds before it gives up, bite = how hard, compared with other hunters
+export const ROAM = { kinds: ['gulper', 'dreadmaw', 'razorfin'], first: 38, gap: [30, 50], size: [3, 4.6], passes: 2, miss: [4, 9], sight: 12, wary: .75, speed: 1.08, chase: 6, bite: 1.7 };
 const P = (...a) => a.map(([t, x]) => ({ t, a: x }));
 // rival colonies: each gains parts from its design as its reef levels up. mood below -20 attacks on sight, 60 or more is an ally
 export const RIVALS = {
@@ -246,6 +265,7 @@ export function upgradeSave(s) {
     delete s.muts;
   }
   if (!s.geo || !isFinite(s.geo.x + s.geo.y)) s.geo = { x: 0, y: 0 }; if (!Array.isArray(s.zones)) s.zones = ['open'];
+  if (s.home?.at && !(s.home.at.length === 2 && isFinite(s.home.at[0] + s.home.at[1]))) delete s.home.at; if (s.home && !SITES[s.home.site]) delete s.home.site; if (!Array.isArray(s.found)) s.found = []; s.found = s.found.filter(k => SITES[k]); if (s.lit && !SITES[s.lit]) s.lit = false;
   if (!s.home) s.home = { level: Math.min(5, s.stage + 1), mates: HOME.mates[Math.min(4, s.stage)] };
   const fresh = newRivals(); if (!s.rivals) s.rivals = fresh; for (const k in fresh) if (!s.rivals[k] || !isFinite(s.rivals[k].level + s.rivals[k].guards + s.rivals[k].mood)) s.rivals[k] = fresh[k];
   // saves from before generations: each shape the cell once had becomes an ancestor
@@ -263,8 +283,8 @@ function forget(s) {
 }
 
 // how harsh the water is
-export const CHALLENGE = {   // prowl: hunters come for your newborns; visit: about how many seconds at home between hostile visitors
-  calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4, prowl: false, visit: 170 },
-  normal: { name: 'Normal', bite: .36, dmg: 1.55, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6, prowl: true, visit: 95 },
-  fierce: { name: 'Fierce', bite: .46, dmg: 2.05, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4, prowl: true, visit: 60 },
+export const CHALLENGE = {   // prowl: hunters come for your newborns; visit: about how many seconds at home between hostile visitors; roam, roamEye and roamChase: the gaps between giant hunters before you have a home, how quickly they notice you and how long they chase
+  calm: { name: 'Calm', bite: .16, dmg: .8, hunger: 1.1, chasers: 1, big: 1, lunge: 4.5, heal: 1.4, prowl: false, visit: 170, roam: 1.7, roamEye: .6, roamChase: .6 },
+  normal: { name: 'Normal', bite: .36, dmg: 1.55, hunger: 1.7, chasers: 3, big: 4, lunge: 2.3, heal: .6, prowl: true, visit: 95, roam: 1, roamEye: 1, roamChase: 1 },
+  fierce: { name: 'Fierce', bite: .46, dmg: 2.05, hunger: 2.2, chasers: 5, big: 6, lunge: 1.6, heal: .4, prowl: true, visit: 60, roam: .7, roamEye: 1.4, roamChase: 1.3 },
 };

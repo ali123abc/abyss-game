@@ -6,7 +6,7 @@ import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
 import { WATER, SPECIES } from './data.js';
 import { ShaderPass } from '../vendor/postprocessing/ShaderPass.js';
-import { heartGeometry, HOMECORAL, reefGeometry, CellModel, Parts, limbMaterial, waterColor, partAnchor } from './cell.js';
+import { heartGeometry, HOMECORAL, reefGeometry, shelterGeometry, stoneMaterial, CellModel, Parts, limbMaterial, waterColor, partAnchor } from './cell.js';
 import { coralPlan } from './coral.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -163,10 +163,17 @@ export class World {
     const q = this.reefs[id] = { plan, banks, todo, from, coral, look, g, m, e, h, grow: 0, pulse: 1, hit: 0 }; this.scene.add(g); if (id === 'home' && !from) while (todo.length) this.buildBank(q);
   }
   // the old, empty reef you find at the start: grey and still. Its colour comes back as k goes from 0 to 1
-  setOldReef(k) {
+  setOldReef(k, [dark, pale] = ['#6b7880', '#a9b5b8']) {
     const mix = (c, old) => '#' + new THREE.Color(old).lerp(new THREE.Color(c), k).getHexString();
-    this.setReef(1, 'home', HOMECORAL.map(([a, b]) => [mix(a, '#6b7880'), mix(b, '#a9b5b8')]), mix('#ff9e85', '#8fa9b0'), [mix('#ff7f6b', '#5f6b74'), mix('#ffe3d6', '#a3afb3')]); Object.assign(this.reefs.home, { grow: 1, pulse: 0, still: true });
+    this.setReef(1, 'home', HOMECORAL.map(([a, b]) => [mix(a, dark), mix(b, pale)]), mix('#ff9e85', '#8fa9b0'), [mix('#ff7f6b', '#5f6b74'), mix('#ffe3d6', '#a3afb3')]); Object.assign(this.reefs.home, { grow: 1, pulse: 0, still: true });
   }
+  /* rock shelters: boulders with moss and hanging weed over the way in */
+  placeShelter(s, x, y, S) {
+    let m = (this.dens ??= {})[s.id]; if (!m) { const geo = (this.denGeo ??= [])[s.kind] ??= shelterGeometry(s.kind); m = this.dens[s.id] = new THREE.Mesh(geo, this.denMat ??= stoneMaterial()); m.rotation.z = s.turn; this.scene.add(m); }
+    m.position.set(x, y, 0); m.scale.setScalar(S); this.denMat.uniforms.uT.value = this.time;
+  }
+  dropShelter(id) { const m = this.dens?.[id]; if (m) { m.removeFromParent(); delete this.dens[id]; } }
+  clearShelters() { for (const id in this.dens || {}) this.dropShelter(id); }
   buildBank(q) { const o = q.todo.shift(), b = new THREE.Mesh(reefGeometry([o], q.coral), q.m.material); b.k = o.k; q.banks.push(b); q.m.add(b); }
   // the shore: a bank of pale sand with waves sliding over it, and sunlight pouring in
   setShore(on) {
@@ -197,8 +204,9 @@ export class World {
   }
   // draw one of every short-lived effect up front and keep its material, so nothing stutters the first time it appears
   warmUp() {
+    this.denGeo = [0, 1, 2].map(shelterGeometry); this.placeShelter({ id: 'warm', kind: 0, turn: 0 }, 0, 0, 1);
     this.setReef(1, 'warm'); this.setShore(true); this.spot(0, 0, 1, 1); this.addStream(0, 0, 0, 1, 1); this.addCloud(0, 0, 1); this.addRing(0, 0, 1, '#fff'); const p = this.addPlant(0, 0, 1), rock = this.makeRock(), q = this.reefs.warm, list = [q.m, q.e, q.h, this.shore, this.streams.pop().m, this.clouds.pop().m, this.rings.pop().m, p.m, rock]; this.plants.length = 0; this.shore = null; delete this.reefs.warm;
-    this.darkM.visible = true; this.composer.render(); if (!this.glow) this.renderer.render(this.scene, this.cam); q.g.removeFromParent(); for (const m of list) m.removeFromParent(); this.warm = list; this.spotN = 0; this.spotsDone();
+    this.darkM.visible = true; this.composer.render(); if (!this.glow) this.renderer.render(this.scene, this.cam); this.dropShelter('warm'); q.g.removeFromParent(); for (const m of list) m.removeFromParent(); this.warm = list; this.spotN = 0; this.spotsDone();
   }
   setStage(s, now) { this.stage = s; this.tint(now); }
   setZone(z, now) { this.zone = z; this.shade(now); }
