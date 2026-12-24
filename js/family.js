@@ -1,9 +1,10 @@
 // Generations: how traits pass from parent to young, how mutations happen, and the record of the family.
 // Nothing here draws or moves anything. A "gene" is one small change to a design, such as a stronger part or a longer body.
+import { copyTrims } from './style.js';
 import { SEAS, PARTS, SLOTS, SIZES, MAXG, cellStats, single, isMouth, mouthOf } from './data.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), any = l => l[Math.floor(Math.random() * l.length)];
-export const copyCell = c => ({ ...c, parts: c.parts.map(p => ({ ...p })) });
+export const copyCell = c => ({ ...copyTrims(c), parts: c.parts.map(p => ({ ...p })) });
 const weighted = (l, w) => { let t = Math.random() * l.reduce((s, o) => s + w(o), 0); for (const o of l) if ((t -= w(o)) <= 0) return o; return l[l.length - 1]; };
 
 /* ---------- numbers to tune ---------- */

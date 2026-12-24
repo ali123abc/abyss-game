@@ -145,7 +145,7 @@ function nursery() {
   }); setMode('birth', 'birth');
 }
 // colours and patterns are free to change at the reef
-function recolour() { if (mode !== 'play' || !game.atHome || !game.player || game.mate?.dance || game.raid?.here) return; save(); const copy = { ...game.run }; setMode('edit', 'editor'); editor.start(copy, ok => { if (ok) { game.recolour(copy.cell); sound.play('grow'); save(); } resume(); }, { title: 'New colours', ok: 'Keep these colours', colour: true }); }
+function recolour() { if (mode !== 'play' || !game.atHome || !game.player || game.mate?.dance || game.raid?.here) return; save(); const copy = { ...game.run }; setMode('edit', 'editor'); editor.start(copy, ok => { if (ok) { game.recolour(copy.cell); sound.play('grow'); save(); } resume(); }, { title: 'New look', ok: 'Keep this look', colour: true }); }
 // shaping the home reef: coral, buildings, decorations and colours
 // the pointer is forgotten afterwards, so the cell stays home instead of swimming after the Done button
 function shapeReef() {

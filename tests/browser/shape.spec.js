@@ -81,3 +81,15 @@ for (const [width, height] of [[390, 780], [780, 360]]) test.describe(`on a phon
     for (const id of ['#shdone', '#shcancel', '#shundo', '#shin', '#shout', '#shaway', '#shleftturn', '#shrightturn']) await expect(page.locator(id), id).toBeInViewport({ ratio: 1 }); const seen = await page.evaluate(() => { const g = __game.game, h = g.homePos(), R = g.homeR(), W = __game.world, a = W.toScreen(h.x - R, h.y), b = W.toScreen(h.x + R, h.y), l = document.querySelector('#shleft').getBoundingClientRect(); return { left: a.x, right: b.x, size: b.x - a.x, shelf: l.height > innerHeight * .8 ? l.right : 0 }; }); expect(seen.left).toBeGreaterThan(seen.shelf); expect(seen.right).toBeLessThan(width); expect(seen.size, 'the reef must be large enough to touch things in').toBeGreaterThan(200); await page.tap('#shaway'); expect(kinds(await game.run())).toEqual([]); await page.tap('#shdone'); await game.playing();
   });
 });
+
+test('what you built is still there, in its place, after you grow up a stage', async ({ game, page }) => {
+  await home(game); await enter(game, page); for (const t of ['garden', 'thorns']) await page.click(`[data-t=${t}]`); await page.click('#shdone'); await game.pass(.5); const was = (await game.run()).home.shape.items;
+  await page.evaluate(() => { const g = __game.game; g.player.safe = 1e9; const s = g.run.stage; g.startSurge(s - 1); }); await game.pass(.2); await page.keyboard.press('KeyB'); expect(await game.mode(), 'the reef waits until you have finished growing').toBe('play');
+  for (let i = 0; i < 5; i++) { await page.evaluate(() => { const g = __game.game, h = g.homePos(); g.player.x = h.x; g.player.y = h.y; }); await game.pass(1.5); }
+  expect((await game.run()).home.shape.items).toEqual(was); expect(await page.evaluate(() => { const g = __game.game, h = g.homePos(), o = g.run.home.shape.items[0], S = g.lands.find(l => l.id === 'home').R / 16.5, q = g.weeds.plants[0].m.position; return Math.hypot(q.x - h.x - o.x * S, q.y - h.y - o.y * S) / S; })).toBeLessThan(.1);
+});
+
+test('a statue keeps the surface, eyes and trims of a dressed cell', async ({ game, page }) => {
+  await home(game); await page.evaluate(() => { Object.assign(__game.game.run.cell, { skin: 3, es: 3, ec: '#ff0000', trims: [{ t: 'fan', a: 1.6 }] }); }); await enter(game, page); await page.click('#shtabs button:has-text("Decorate")'); await page.click('[data-t=statue]'); await page.click('#shdone'); await game.playing();
+  await game.reload(); await page.click('#continue'); await game.playing(); const { look } = (await game.run()).home.shape.items[0]; expect(look).toMatchObject({ skin: 3, es: 3 }); expect(look.trims.length).toBe(1);
+});

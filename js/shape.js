@@ -7,6 +7,7 @@
 //   moved  banks of coral that are not where they grew: { number: [x, y, turn] }
 //   coral  one of CORALS       form   one of FORMS, or -1 for a mix       line  the colour of the heart and border, or null for the one that goes with the coral
 import { HOME } from './data.js';
+import { cleanStyle } from './style.js';
 import { coralPlan, GAP, HEART } from './coral.js';
 
 const hyp = Math.hypot, TAU = Math.PI * 2;
@@ -51,7 +52,7 @@ export const LINES = ['#ff9e85', '#ffd76a', '#c8f56a', '#7ff0e4', '#7fb8ff', '#b
 
 // a new home comes with two small things to place, so that there is something to try at once
 export const newShape = () => ({ items: [], store: [{ t: 'clam' }, { t: 'fan' }], moved: {}, away: [], coral: 'sunrise', form: -1, line: null });
-const nums = (...a) => a.every(Number.isFinite), goodLook = c => Array.isArray(c?.parts) && c.parts.every(p => p?.t && Number.isFinite(p.a));
+const nums = (...a) => a.every(Number.isFinite), goodLook = c => Array.isArray(c?.parts) && c.parts.every(p => p?.t && Number.isFinite(p.a)) && !!cleanStyle(c);
 /** What a save remembers about the shape of the reef, with anything missing or broken put right. */
 export function loadShape(q) {
   const S = newShape(); if (!q || typeof q !== 'object') return S; const thing = o => KINDS[o?.t] && (o.t !== 'statue' || goodLook(o.look)), list = (l, ok) => Array.isArray(l) ? l.filter(ok) : [];

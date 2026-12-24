@@ -17,7 +17,7 @@ Then open http://localhost:8000.
 | Dash | Click, Space or Shift |
 | Zoom | Mouse wheel, + and -, or pinch |
 | Call a mate, once you can have young | F |
-| Change your colours, at your reef | C |
+| Change your look, at your reef | C |
 | Shape your reef, when you are at home | B, or the Shape reef button |
 | Settle in your first home, expand the reef, offer a gift, leave a mate on a ground, or settle a branch | G |
 | Swap to a branch of your family, or back | T |
@@ -76,6 +76,8 @@ Progress is saved in the browser.
 | `js/species.js` | How solid and textured the wild cells are, and the species that each new game invents for itself |
 | `js/powers.js` | What the newer parts do: Whirl crown, Ripple skirt, Hinged quills, Breakaway tail, Scent plume and Ripple whiskers |
 | `js/models.js` | The shapes of those parts |
+| `js/style.js` | What is only for looks: surfaces, eye styles and trims |
+| `js/trims.js` | The shapes of trims and eye styles |
 | `js/world.js` | Water, lighting, particles, reefs and camera |
 | `js/coral.js` | Where the coral of each reef stands, what makes it solid, and how cells find their way round it |
 | `js/shape.js` | Shaping your home reef: everything you can build, what it costs and does, colours, and where things fit |

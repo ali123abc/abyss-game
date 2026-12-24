@@ -3,6 +3,7 @@ import { BED, DASH, SEAS, loadSea, SITES, ROAM, START, SHORE, RIVALS, GROUND, GR
 import { CellModel } from './cell.js';
 import { express, fits, kinGene, strangerGene, slotsNow, settle, record, NEXT, GROW, familyCell, newbornGene, establish, relative, carryOn, copyCell } from './family.js';
 import * as powers from './powers.js';
+import { STYLE } from './style.js';
 import { territory } from './grounds.js';
 import { seas } from './seas.js';
 import { rivalry } from './rivals.js';
@@ -623,7 +624,7 @@ export class Game {
     const crew = this.cells.filter(c => c.follow).length; for (const c of this.cells.filter(c => c.kin || (heal && c.clan && !c.raider && !c.helper))) this.vanish(c); this.syncKin().filter(q => !q.up).slice(-crew || 1e9).forEach(q => { if (this.mate?.kid !== q.id) this.addKin(x + rand(-4, 4) * r, y + rand(-4, 4) * r, { follow: true, kid: q.id, gene: q.gene }); });
   }
   // new colours or pattern, chosen at the reef. Only looks change: whatever was chasing you still is, and you are no safer than before
-  recolour(cell) { const R = this.run; for (const k of ['a', 'b', 'c', 'pat', 'ps', 'pc']) if (cell[k] != null) { R.cell[k] = cell[k]; if (R.base && !(R.as && k === 'b')) R.base[k] = cell[k]; if (k !== 'b') for (const o of [R.main?.cell, R.main?.base, ...Object.values(R.branches).map(b => b.cell)]) if (o) o[k] = cell[k]; } Object.assign(R.tree.at(-1).cell, R.cell, { parts: R.tree.at(-1).cell.parts });
+  recolour(cell) { const R = this.run; for (const k of ['a', 'b', 'c', 'pat', 'ps', 'pc', ...STYLE]) if (cell[k] != null) { R.cell[k] = cell[k]; if (R.base && !(R.as && k === 'b')) R.base[k] = cell[k]; if (k !== 'b') for (const o of [R.main?.cell, R.main?.base, ...Object.values(R.branches).map(b => b.cell)]) if (o) o[k] = cell[k]; } Object.assign(R.tree.at(-1).cell, R.cell, { parts: R.tree.at(-1).cell.parts });
     const { safe, cool, dash, age } = this.player, after = this.cells.filter(c => c.ai.target === this.player).map(c => [c, { ...c.ai }]); this.remake(false); const P = this.player; Object.assign(P, { safe, cool, dash, age }); for (const [c, ai] of after) if (this.cells.includes(c)) Object.assign(c.ai, ai, { target: P });
   }
   // everything death costs is settled at once, so closing the game on that screen changes nothing

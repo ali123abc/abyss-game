@@ -48,6 +48,7 @@ export const homestead = {
   intruder(c) { return !c.player && !c.kin && !c.helper && c.hp > 0 && !(c.safe > 0) && (c.raider || c.prowl || (c.clan ? this.run.rivals[c.clan].mood <= HOSTILE : c.diet === 'meat' && (c.power || c.behave === 'leech' || c.loot))); },
   homestead(dt) {
     const h = this.homePos(), S = STAGE_R[this.stage], P = this.player, T = this.works, items = this.reefShape.items; if (!this.sees(h, this.homeR())) { if (this.weeds) this.weedsOff(); return; }
+    if (this.surge) { this.weedsOff(); return; }   // while you grow up the reef is drawn at its old size, so its plants wait until it has spread out
     if (!this.weeds || this.weeds.S !== S) { this.weedsOff(); this.weedsOn(h, S); }
     for (const [o, m] of this.stands) {
       const D = BUILDS[o.t]; if (!D) { if (o.t === 'bubbles' && (m.t -= dt) <= 0) { m.t = rand(.2, .5); this.world.burst(h.x + o.x * S, h.y + o.y * S, '#e8fffb', 1, S * .7, S * .16, 2.2); } continue; }
@@ -71,7 +72,7 @@ export const homestead = {
   // where newborns keep to: a nursery if there is one, or else the heart of the reef
   cradle(c) { const N = this.reefShape.items.filter(o => o.t === 'nest'), h = this.homePos(), S = STAGE_R[this.stage]; if (!N.length) return h; const o = N[(c.kid || 0) % N.length]; return { x: h.x + o.x * S, y: h.y + o.y * S, r: S * 1.1 }; },
 
-  canShape() { return !!this.player && !this.homeless && this.atHome && !this.mate && !this.raid?.here && !this.finale; },
+  canShape() { return !!this.player && !this.homeless && this.atHome && !this.mate && !this.raid?.here && !this.finale && !this.surge; },
   // where you come back must be open water, wherever you have put your coral
   landClear() { const P = this.player; if (!P || this.homeless) return; this.gatherCoral(); const o = this.open(P.x, P.y, P.r * 1.05); P.x = o.x; P.y = o.y; },
 };

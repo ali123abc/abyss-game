@@ -69,8 +69,8 @@ const SHAPES = {
 const made = new Map();   // one mesh of each kind in each set of colours is enough, however many stand in the reef
 export function structureGeometry(t, coral) { const C = coral || HOMECORAL, id = t + JSON.stringify(C); if (!made.has(id)) { if (made.size > 60) made.clear(); const g = new Parts(); SHAPES[t](g, C, KINDS[t].r); made.set(id, g.build()); } return made.get(id); }
 
-// one cell carved in stone: the same body, parts and all, without its colours
-const stony = look => ({ ...look, a: '#c4ccd4', b: '#8d97a4', c: '#a8b0ba', pat: 0, op: 1, skin: 0, parts: look.parts.map(p => ({ ...p })) });
+// one cell carved in stone: the same body, surface, parts and trims, without its colours
+const stony = look => ({ ...look, a: '#c4ccd4', b: '#8d97a4', c: '#a8b0ba', pat: 0, op: 1, skin: look.skin > 1 ? look.skin : 0, ec: null, parts: look.parts.map(p => ({ ...p })) });
 
 const carve = m => { const C = m.geo.limbs.attributes.color; if (!m.geo.own) return; for (let i = 0; i < C.count; i++) { const k = .25 + .55 * (C.getX(i) * .3 + C.getY(i) * .55 + C.getZ(i) * .15); C.setXYZ(i, k * .92, k * .97, k * 1.04); } C.needsUpdate = true; m.eyeMat.uniforms.uFog.value = .72; };
 /** Something you built, as an object to put in the scene, in body lengths. */

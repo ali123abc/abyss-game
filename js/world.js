@@ -280,7 +280,7 @@ export class World {
   // picture of a single cell for menus
   portrait(look, size = 260, part) {
     const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(33, 1, .1, 50), m = new CellModel(look);
-    m.blink = 9; m.phase = 2; m.update(0, 1, .3, .16, 0, part ? 0 : .5, .2); m.lx = .15; m.ly = -.1; m.blink = 9; m.update(.0001, 1, .3, .16, 0, part ? 0 : .5, .2, .3, -.2); sc.add(m.group); if (part) { const c = partAnchor(look, look.parts[0]), o = part; cam.position.set(c.x + .3 + o.x, c.y + .16 + o.y - o.d * .3, o.d); cam.lookAt(c.x + .3 + o.x, c.y + .16 + o.y, 0); m.group.rotation.z = 0; } else { cam.position.set(-.05, -1.7, 6.2); cam.lookAt(-.05, 0, 0); }
+    m.blink = 9; m.phase = 2; m.update(0, 1, .3, .16, 0, part ? 0 : .5, .2); m.lx = .15; m.ly = -.1; m.blink = 9; m.update(.0001, 1, .3, .16, 0, part ? 0 : .5, .2, .3, -.2); sc.add(m.group); if (part) { const c = partAnchor(look, look.parts[0] || look.trims[0]), o = part; cam.position.set(c.x + .3 + o.x, c.y + .16 + o.y - o.d * .3, o.d); cam.lookAt(c.x + .3 + o.x, c.y + .16 + o.y, 0); m.group.rotation.z = 0; } else { cam.position.set(-.05, -1.7, 6.2); cam.lookAt(-.05, 0, 0); }
     const c = this.shoot(sc, cam, size); m.dispose(); return c;
   }
   // a picture of a small scene, with nothing behind it
