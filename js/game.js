@@ -601,7 +601,7 @@ export class Game {
     if (this.pellets.some(p => p.gone)) this.pellets = this.pellets.filter(p => !p.gone);
   }
   eat(p, mul = 1) {
-    const R = this.run, P = this.player, v = clamp(p.r / (P.r * .22), .3, 1.4) * mul * (p.kind === 'plant' ? P.graze : 1), F = FOOD[p.kind], g = v * F.growth; R.hunger = Math.min(100, R.hunger + 7 * v); if (!R.ready) R.growth += g; R.dnaBit = (R.dnaBit || 0) + F.dna * mul * this.water(this.zone).dna; const bit = Math.floor(R.dnaBit + 1e-6); R.dna += bit; R.dnaBit -= bit; R.eaten++; this.lived('Mouths'); this.used(1, ...(p.kind === 'plant' ? ['filter', 'proboscis', 'whirl'] : ['jaw', 'beak', 'proboscis'])); P.hp = Math.min(P.max, P.hp + P.max * .025 * this.level.heal);
+    const R = this.run, P = this.player, v = clamp(p.r / (P.r * .22), .3, 1.4) * mul * (p.kind === 'plant' ? P.graze : 1), F = FOOD[p.kind], g = v * F.growth; R.hunger = Math.min(100, R.hunger + 7 * v); if (!R.ready) R.growth += g; R.dnaBit = (R.dnaBit || 0) + F.dna * mul * this.water(this.zone).dna; const bit = Math.floor(R.dnaBit + 1e-6); R.dna += bit; R.dnaBit -= bit; R.eaten++; this.lived('Mouths'); this.used(1, ...(p.kind === 'plant' ? ['filter', 'proboscis', 'whirl'] : ['jaw', 'beak', 'proboscis'])); P.hp = Math.min(P.max, P.hp + P.max * F.heal * this.level.heal);
     this.world.burst(p.x, p.y, p.kind === 'meat' ? '#ff8d86' : '#c8f56a', 8, P.r * 1.6, P.r * .15, .5); this.emit('eat', p);
     if (this.stage < 4) { R.growth = Math.min(R.growth, STAGE_NEED[this.stage]); this.checkReady(); } else { this.checkReady(); this.checkCall(); }
   }
