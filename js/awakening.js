@@ -9,7 +9,7 @@ const ease = (t, a, b) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))
 export class Awakening {
   /** The game must already be running with only the player in it. onDone() is called once, when the player should take over. */
   constructor({ world, game, sound, calm, onDone }) {
-    Object.assign(this, { world, game, sound, calm, onDone, t: 0, cue: 0 }); game.empty(); for (const g of world.giants) g.m.setFog(.96); world.setSea({ pal: ['#2c6f86', '#0a3550', '#020d1c'], k: .82, dark: .72 });
+    Object.assign(this, { world, game, sound, calm, onDone, t: 0, cue: 0 }); game.empty(); game.rockT = 1e9; for (const g of world.giants) g.m.setFog(.96); world.setSea({ pal: ['#2c6f86', '#0a3550', '#020d1c'], k: .82, dark: .72 });
     this.box = document.querySelector('#lines'); this.text = this.box.querySelector('p'); this.text.textContent = ''; this.text.classList.remove('on'); this.box.hidden = false;
     const P = game.player; this.run = { ...game.run, seen: [...game.run.seen] }; this.x = P.x; this.y = P.y;
     this.small = new CellModel({ ...SPECIES.mote.look, a: '#fff3c0', b: '#ffb27a' }, .05); this.giant = new CellModel(SPECIES.dreadmaw.look, .9); for (const m of [this.small, this.giant]) { m.group.visible = false; world.scene.add(m.group); }

@@ -5,7 +5,7 @@ const cell = (diet, ...parts) => ({ len: 1.2, taper: .1, lump: 0, freq: 6, a: '#
 /** Open water with nobody else in it, so that a check only sees what it adds. */
 async function alone(game, page, c, diet = 'plant', more = {}) {
   await game.jump({ stage: 1, geo: { x: 40, y: 0 }, kin: [], home: { level: 2, mates: 0, hp: 100 }, cell: c, ...more }, diet);
-  await page.evaluate(() => { const g = __game.game; g.populate = () => g.gatherCoral(); for (const c of g.cells.filter(c => !c.player)) g.vanish(c); g.pellets = []; while (g.world.streams.length) g.world.removeStream(g.world.streams[0]); for (const v of g.vents) v.life = 0; g.vents = []; g.eventT = g.raidT = g.rockT = 1e9; g.player.safe = 0; g.player.h = 0; });
+  await page.evaluate(() => { const g = __game.game; g.gatherShelters = () => {}; g.world.clearShelters(); g.populate = () => g.gatherCoral(); for (const c of g.cells.filter(c => !c.player)) g.vanish(c); g.pellets = []; while (g.world.streams.length) g.world.removeStream(g.world.streams[0]); for (const v of g.vents) v.life = 0; g.vents = []; g.eventT = g.raidT = g.rockT = 1e9; g.player.safe = 0; g.player.h = 0; });
 }
 
 test('Whirl crown: pulls algae in, and poison too', async ({ game, page }) => {

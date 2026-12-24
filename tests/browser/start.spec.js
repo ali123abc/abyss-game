@@ -84,7 +84,8 @@ test('you cannot settle in the first place you see, or before you are strong', a
 });
 
 test('something comes for the place while your coral takes root, and leaving lets it fade', async ({ game, page }) => {
-  await alone(game, page, { ...ready, geo: { x: -49.6, y: -6 } }); await still(page); await game.pass(.3); await page.evaluate(() => __game.game.settle()); await game.pass(10); const half = await page.evaluate(() => [__game.game.claim, __game.game.rival_]); expect(half[0]).toBeGreaterThan(.3); expect(half[0]).toBeLessThan(.6); expect(half[1]).toBe(true);
+  await alone(game, page, { ...ready, geo: { x: -49.6, y: -6 } }); await still(page); await game.pass(.3); await page.evaluate(() => { const g = __game.game, P = g.player, { x, y } = P; g.settle(); for (let i = 0; i < 300; i++) { P.x = x; P.y = y; P.vx = P.vy = 0; __game.step(1 / 30, false); } });   // held in place, as the newcomer may shove
+  const half = await page.evaluate(() => [__game.game.claim, __game.game.rival_]); expect(half[0]).toBeGreaterThan(.3); expect(half[0]).toBeLessThan(.6); expect(half[1]).toBe(true);
   await page.evaluate(() => { __game.game.run.geo.x += 20; }); await game.pass(30); expect(await page.evaluate(() => [__game.game.claim, __game.game.homeless, __game.game.rooting])).toEqual([0, true, false]);
 });
 

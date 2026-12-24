@@ -137,4 +137,4 @@ select{font:600 16px Nunito,sans-serif;color:var(--ink);background:#04303a;borde
 #site span{padding-left:22px;position:relative}#site span::before{position:absolute;left:2px;font-weight:700}#site .good::before{content:'+';color:var(--algae)}#site .bad::before{content:'\2212';color:var(--coral)}
 .gene.eye{font-size:24px;width:40px;height:40px;padding:0;display:grid;place-items:center;background:radial-gradient(circle,#04222b 58%,transparent 60%),conic-gradient(var(--sun) calc(var(--v,0)*360deg),#04222bc0 0)}.gene.eye.danger{background:#d8283f}.gene.veil{background:#8ff0ff;color:#04303a}
 @media(pointer:coarse){#site{bottom:auto;top:96px;max-width:min(300px,52vw);font-size:14px}}
-@media(max-width:620px){#goal{top:84px;left:auto;right:14px;transform:none;max-width:62vw;font-size:13px;text-align:right}}
+@media(max-width:620px){#goal{top:122px;left:auto;right:14px;transform:none;max-width:68vw;font-size:13px;text-align:right}#site{bottom:auto;top:250px;max-width:88vw;font-size:14px}#goal:not([hidden])~#toast{top:162px}}
