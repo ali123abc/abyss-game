@@ -130,6 +130,7 @@ export class Sound {
       zone() { chime([294, 440, 587, 880], .16, 1.2, 'sine', .17, 1.01); }, tend() { T.tone(980 * r, 1240 * r, .18, 'sine', .09); }, swallow() { T.tone(380 * r, 90, .3, 'sine', .45); T.tone(120, 210 * r, .16, 'sine', .4, .24); T.puff(.2, 500, 150, .25); }, born() { chime([660, 880, 1175], .1, .24, 'sine', .18, 1.1); },
       horn() { [147, 147, 196].forEach((f, i) => { T.tone(f, f * .98, i === 2 ? .8 : .28, 'sawtooth', .15, i * .3); T.tone(f * 1.5, f * 1.49, i === 2 ? .8 : .28, 'triangle', .12, i * .3); }); }, gift() { chime([523, 659, 880], .12, .5, 'sine', .2); },
       growl() { T.tone(95 * r, 62, .6, 'sawtooth', .2); T.tone(143 * r, 88, .5, 'sawtooth', .1, .04); T.puff(.18, 240, 120, .6); },
+      surge() { T.tone(48, 150, 1.5, 'sine', .5); T.tone(96, 300, 1.4, 'triangle', .16); T.puff(.45, 160, 1300, 1.5, 0, 'lowpass'); chime([196, 294, 392, 587], .3, 1.6, 'sine', .15, 1.004); T.puff(.3, 1400, 220, 2, 1.4, 'lowpass'); },
       discover() { chime([523, 784], .11, .5, 'sine', .2); }, grow() { chime([392, 494, 587, 784, 988], .09, .9, 'triangle', .22, 1.01); T.puff(.2, 300, 3000, .7); }, dead() { chime([330, 262, 196, 131], .18, .9, 'triangle', .26, .94); }, click() { T.tone(620, 820, .06, 'sine', .18); },
       wave() { T.puff(.5, 240, 1500, 2.2, 0, 'lowpass'); T.puff(.34, 1500, 260, 2.6, 1.6, 'lowpass'); }, call() { chime([294, 440, 587, 740, 880], .22, 1.8, 'sine', .2, 1.004); },
     })[n]?.(); this.pan = 0; this.lv = this.pitch = 1;
