@@ -40,6 +40,8 @@ Your home feeds about five mates, depending on where it is. For a larger family 
 
 Hostile colonies can attack your reef or a ground you hold. You get a warning, and if you can't get there in time, the mates there fight alone. To reach the shore, grow to your full size, hold or share three grounds, and live through two changes of the sea.
 
+A line at the top of the screen always says what a good next step is, and what the ending still needs. When a feeding ground comes next, a blue arrow points to one, unless you have marked another place on the map. The pause screen and the map show the whole journey. Turn the line and the suggested arrow off with "Show what to do next" in Settings.
+
 About every five minutes the sea changes for a while: it clouds over, turns cold or goes dark, the vents erupt, or hunters gather. You get a minute's warning, and the map shows which places will have less food. If there is not enough, mates leave one by one, the least suited first, but never below two, and the family grows back afterwards. Holding more grounds helps, and so does a cell that suits the change. Young born during a change often have something that helps. Rival colonies go hungry too: they may leave a ground, and gifts count double. A colony that loses to you learns from how you fought.
 
 Part of your family can settle at a rival reef you have taken or made friends with. It needs three grown mates at home: press G at that reef and two of them start a branch there. Each branch slowly adapts to its region, sends you DNA and looks after your grounds nearby. Press T at its reef to play as the branch, and T there or at home to go back to your main line.
@@ -60,6 +62,7 @@ Progress is saved in the browser.
 | `js/rivals.js` | How rival colonies go hungry, and learn from losing to you |
 | `js/branches.js` | Branches of the family: settling, adapting and playing as one |
 | `js/atlas.js` | The big map |
+| `js/goals.js` | What to do next: the line at the top of the screen, which feeding ground the arrow suggests, and the journey list |
 | `js/cell.js` | Builds and animates every cell |
 | `js/species.js` | How solid and textured the wild cells are, and the species that each new game invents for itself |
 | `js/powers.js` | What the newer parts do: Whirl crown, Ripple skirt, Hinged quills, Breakaway tail, Scent plume and Ripple whiskers |
