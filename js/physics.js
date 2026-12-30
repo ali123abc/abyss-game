@@ -62,7 +62,7 @@ export const physics = {
   collide() {
     const L = this.cells;
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j], far = (a.r + b.r) * 2; if (Math.abs(b.x - a.x) > far || Math.abs(b.y - a.y) > far || a.ai.on === b || b.ai.on === a) continue;
+      const a = L[i], b = L[j], far = (a.r + b.r) * 2; if (a.goliath || b.goliath || a.hang || b.hang) continue; if (Math.abs(b.x - a.x) > far || Math.abs(b.y - a.y) > far || a.ai.on === b || b.ai.on === a) continue;
       if (a.grip?.on === b || b.grip?.on === a) { const [p, q] = a.grip?.on === b ? [b, a] : [a, b], d = hyp(p.x - q.x, p.y - q.y) || .01; this.bite(p, q, d, q.x - p.x, q.y - p.y); if (L[i] !== a) { i--; break; } if (L[j] !== b) j--; continue; }   // jaws are holding these two together
       const F = this.facing(a, b); if (F.d > F.solid * 1.3) continue;
       if (!F.clash) { this.bite(a, b, F.d, b.x - a.x, b.y - a.y); if (L[j] !== b) { j--; continue; } this.bite(b, a, F.d, a.x - b.x, a.y - b.y); if (L[i] !== a) { i--; break; } if (a.grip || b.grip) continue; }

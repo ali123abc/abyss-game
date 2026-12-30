@@ -17,7 +17,8 @@ Then open http://localhost:8000.
 | Dash | Click, Space or Shift |
 | Zoom | Mouse wheel, + and -, or pinch |
 | Call a mate, once you can have young | F |
-| Change your colours, at your reef | C |
+| Change your look, at your reef | C |
+| Shape your reef, when you are at home | B, or the Shape reef button |
 | Settle in your first home, expand the reef, offer a gift, leave a mate on a ground, or settle a branch | G |
 | Swap to a branch of your family, or back | T |
 | Rally mates | R |
@@ -42,7 +43,11 @@ You can have young twice in each growth stage: at half growth, and when fully gr
 
 Your home feeds about five mates, depending on where it is. For a larger family you need feeding grounds, which appear on your map (M) when your reef reaches level 3. Eight of them lie around the drop. Creatures guard three, and the champions of rival colonies guard five. A guardian stays on its ground, heals if you leave, and grows as you do. Wait until it is worn out, then bite or ram it. Win, and a mate moves in to look after the ground. Bring more mates and press G to leave them there too. Allies share their grounds.
 
+Your home reef is yours to shape. Press B while you are there, and the sea waits while you work. Drag things from the shelf into your reef, move or turn the coral that is already there, and choose its colours and shape. Buildings cost DNA and do something: an algae garden or a drift net feeds one more mate, a nursery holds one more, a weed thicket hides you, a warm spring heals, thorns and stinging anemones hurt raiders, and a lantern gives light. Most also have a drawback, written on their card. Decorations are only for looks. A bigger reef has room for more, and three buildings with the same purpose (food, raising young or defence) give the reef a speciality. Anything you put away is kept, and costs nothing to place again.
+
 Hostile colonies can attack your reef or a ground you hold. You get a warning, and if you can't get there in time, the mates there fight alone. To reach the shore, grow to your full size, hold or share three grounds, and live through two changes of the sea.
+
+Once your reef reaches level 3, a goliath can turn up: a cell so large that one bite does nothing to it. It is marked on the map. It takes a pack of five, counting you, so rally your mates at home (R) first. Swim into its side to hold on, and your mates grab hold too. With five or more holding on it is pinned and loses health. With fewer it heals. When it shudders it is about to shake you off or sweep round, so dash away, and your mates let go when you do. If it misses you it is worn out for a few seconds, which is the time to go back in. Mates lost in the fight stay lost. Beating one gives DNA, a new part and a feast, and another comes later somewhere else. Goliaths are optional: the ending does not need one. The numbers are at the top of `js/goliath.js`.
 
 A line at the top of the screen always says what a good next step is, and what the ending still needs. When a feeding ground comes next, a blue arrow points to one, unless you have marked another place on the map. The pause screen and the map show the whole journey. Turn the line and the suggested arrow off with "Show what to do next" in Settings.
 
@@ -65,6 +70,9 @@ Progress is saved in the browser.
 | `js/beds.js` | Feeding beds: where algae grows on leaves, how it grows back, and the hunters that circle there |
 | `js/physics.js` | How cells knock into each other: weight, bounce, spin, real body shapes, and spikes meeting spikes |
 | `js/grip.js` | Jaws that latch on, and tearing a piece off |
+| `js/goliath.js` | Goliaths: where they live, holding on as a pack, their attacks and the reward. Its numbers are at the top |
+| `js/goliath-hud.js` | What you see and hear on screen in that fight |
+| `js/goliath-music.js` | The music of that fight. To use a recording instead, put the file in `audio/` and set `RECORDING` at the top to its name, such as `'audio/goliath.mp3'` |
 | `js/rivals.js` | How rival colonies go hungry, and learn from losing to you |
 | `js/branches.js` | Branches of the family: settling, adapting and playing as one |
 | `js/atlas.js` | The big map |
@@ -73,8 +81,14 @@ Progress is saved in the browser.
 | `js/species.js` | How solid and textured the wild cells are, and the species that each new game invents for itself |
 | `js/powers.js` | What the newer parts do: Whirl crown, Ripple skirt, Hinged quills, Breakaway tail, Scent plume and Ripple whiskers |
 | `js/models.js` | The shapes of those parts |
+| `js/style.js` | What is only for looks: surfaces, eye styles and trims |
+| `js/trims.js` | The shapes of trims and eye styles |
 | `js/world.js` | Water, lighting, particles, reefs and camera |
 | `js/coral.js` | Where the coral of each reef stands, what makes it solid, and how cells find their way round it |
+| `js/shape.js` | Shaping your home reef: everything you can build, what it costs and does, colours, and where things fit |
+| `js/shaper.js` | The screen where you shape it |
+| `js/homestead.js` | Makes what you built do its work in the game |
+| `js/structures.js` | How each building and decoration looks |
 | `js/family.js` | Generations: how traits are inherited, how mutations happen, and the odds |
 | `js/birth.js` | The screen where you choose one of three young |
 | `js/editor.js` | The cell editor |

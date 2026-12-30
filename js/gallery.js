@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document
 // where to look for a species that has not been found yet
 export function clue(s) {
   const best = Object.entries(s.home || {}).sort((a, b) => b[1] - a[1])[0]; if (best && best[1] >= 1.8) return `Look in: ${ZONES[best[0]].name.toLowerCase()}`;
-  return s.home ? 'Wanders between places' : s.r < 1.5 ? 'Common among small cells' : s.r < 4 ? 'Seen once you have grown a little' : 'Seen once you are large';
+  if (s.behave === 'goliath') return 'Marked on your map once your reef has grown'; return s.home ? 'Wanders between places' : s.r < 1.5 ? 'Common among small cells' : s.r < 4 ? 'Seen once you have grown a little' : 'Seen once you are large';
 }
 const diet = s => s.diet === 'meat' ? 'Eats meat' : 'Eats algae';
 const VIEW = ['Species', 'Family tree', 'Reached the shore'];

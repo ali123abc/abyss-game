@@ -24,8 +24,9 @@ test('boosting again and again gets you nowhere much faster than swimming', asyn
 test('algae grows on the leaves of a feeding bed, comes off when you eat, and grows back', async ({ game, page }) => {
   await game.jump({ stage: 1, geo: { x: 70, y: 34 } });
   const r = await page.evaluate(() => {
-    const g = __game.game, step = n => { for (let i = 0; i < n; i++) { g.run.hunger = 60; g.run.growth = 0; g.player.safe = 9; g.update(1 / 30); } }, on = () => g.pellets.filter(p => p.on?.bed).length; for (const c of g.cells.filter(c => !c.player)) g.vanish(c); g.spawnWild = () => {}; g.haunt = () => {}; step(30);
-    const full = on(), eaten = g.run.eaten; for (let k = 0; k < 6; k++) { const p = g.pellets.find(p => p.on?.bed); g.player.x = p.x; g.player.y = p.y; g.last.x = p.x; g.last.y = p.y; g.run.geo = { ...g.run.geo }; step(20); }
+    const g = __game.game, step = n => { for (let i = 0; i < n; i++) { g.run.hunger = 60; g.run.growth = 0; g.player.safe = 9; g.update(1 / 30); } }, here = () => g.pellets.filter(p => p.on && p.on.bed === bed), on = () => here().length; let bed; for (const c of g.cells.filter(c => !c.player)) g.vanish(c); g.spawnWild = () => {}; g.haunt = () => {}; step(30);
+    bed = g.bedsNear(g.run.geo.x, g.run.geo.y)[0].id;   // only the bed you are at, as another may come into view when you move
+    const full = on(), eaten = g.run.eaten; for (let k = 0; k < 6; k++) { const p = here()[0]; g.player.x = p.x; g.player.y = p.y; g.last.x = p.x; g.last.y = p.y; g.run.geo = { ...g.run.geo }; step(20); }
     const less = on(), ate = g.run.eaten - eaten; step(900); return { full, less, ate, later: on() };
   });
   expect(r.full).toBeGreaterThan(25); expect(r.ate).toBeGreaterThan(3); expect(r.less).toBeLessThan(r.full); expect(r.later).toBeGreaterThan(r.less);

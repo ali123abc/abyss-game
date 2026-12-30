@@ -1,6 +1,7 @@
 // All sound is made here as the game runs: a score that follows the place, the danger and the fighting, underwater ambience, and effects.
 // How it moves between places: it waits until you have really settled in the new one, starts on whichever of its chords shares most
 // notes with the one now sounding, keeps the same tune, fades the old sounds out under the new ones, and lets the tempo drift across.
+import { GOLIATH_THEME, goliathBeat, loadRecording, startRecording } from './goliath-music.js';
 const hz = n => 440 * Math.pow(2, (n - 69) / 12), pick = a => a[Math.floor(Math.random() * a.length)];
 
 // Each theme: home note, scale, chords (as steps of the scale), beats per minute, and how busy and bright it is.
@@ -13,13 +14,14 @@ export const THEMES = {
   deep: { root: 48, scale: MINOR, chords: [0, 5, 3, 0], bpm: 54, busy: .26, bright: 650, voice: 'glass' },
   editor: { root: 53, scale: MAJOR, chords: [0, 5, 3, 4], bpm: 100, busy: .6, bright: 2000, voice: 'wood' },
   shore: { root: 50, scale: MAJOR, chords: [0, 4, 5, 3], bpm: 76, busy: .8, bright: 3000, voice: 'bell' },
+  goliath: GOLIATH_THEME,   // goliath-music.js
 };
 
-const SETTLE = { editor: 0, shore: 0 };   // seconds to stay before the music follows; 1.6 for any other place
+const SETTLE = { editor: 0, shore: 0, goliath: 0 };   // seconds to stay before the music follows; 1.6 for any other place
 const DRUMS = [1, 0, 0, .6, 0, 0, .75, 0, .9, 0, .4, 0, .75, 0, .5, .35];   // how hard each step of a bar is hit in a fight
 
 export class Sound {
-  constructor() { this.vol = { sfx: .7, music: .5 }; this.want = { theme: 'open', danger: 0, fight: 0, stage: 0, swim: 0, quiet: 0 }; this.danger = 0; this.fight = 0; this.size = 1; }
+  constructor() { this.vol = { sfx: .7, music: .5 }; this.want = { theme: 'open', danger: 0, fight: 0, stage: 0, swim: 0, quiet: 0, loom: 0, pack: 0 }; this.danger = 0; this.fight = 0; this.size = 1; }
   unlock() {
     if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume().catch(() => {}); return; }
     try { this.build(new (window.AudioContext || window.webkitAudioContext)()); this.timer = setInterval(() => this.tick(), 120); } catch { this.ac = null; }
@@ -36,7 +38,7 @@ export class Sound {
     const nb = this.noise = a.createBuffer(1, a.sampleRate * 3, a.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     const bed = (type, f, q, v) => { const s = a.createBufferSource(), b = a.createBiquadFilter(); s.buffer = nb; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; const g = gain(v, this.fx); s.connect(b).connect(g); s.start(); return { g, b }; };
     this.sea = bed('lowpass', 210, .5, .16); this.rush = bed('bandpass', 420, .8, 0);
-    this.step = 0; this.age = 1e3; this.next = a.currentTime + .15; this.bubbleT = a.currentTime + 2; this.phrase(); this.set(this.vol);
+    this.step = 0; this.age = 1e3; this.next = a.currentTime + .15; this.bubbleT = a.currentTime + 2; this.phrase(); this.set(this.vol); loadRecording(a);
   }
   get on() { return this.ac && (this.offline || this.ac.state === 'running'); }
   set(v) { this.vol = v; if (this.ac) { this.fx.gain.value = v.sfx * .55; this.mu.gain.value = v.music * .75; } }
@@ -51,11 +53,13 @@ export class Sound {
   // the notes of a chord, with the octave ignored
   notes(T, root) { return [0, 2, 4, 6].map(d => this.note(T, root + d) % 12); }
   move(theme, t, bar) {
+    if (this.clip) { this.clip.src.stop(t + bar * 1.5 + .2); this.clip = null; }
     const from = THEMES[this.theme] || THEMES.open, T = THEMES[theme] || THEMES.open, now = this.notes(from, from.chords[Math.floor(this.step / 32) % 4]), old = this.bus;
     const shared = T.chords.map(c => this.notes(T, c).filter(n => now.includes(n)).length), at = shared.indexOf(Math.max(...shared));
     this.tune = this.tune.map(p => p.map(n => n !== null && Math.random() < T.busy / from.busy ? n : null));
     this.theme = theme; this.step = at * 32; this.age = 0; this.bus = this.newBus(0); this.bus.g.gain.setValueAtTime(.35, t); this.bus.g.gain.linearRampToValueAtTime(1, t + bar * .6);
     old.g.gain.setValueAtTime(1, t + bar * .25); old.g.gain.linearRampToValueAtTime(0, t + bar * 1.5); const end = this.ac.createConstantSource(); end.onended = () => { old.g.disconnect(); old.f.disconnect(); }; end.start(t); end.stop(t + bar * 1.5 + .2);
+    if (theme === 'goliath') this.clip = startRecording(this.ac, this.bus.g, t);
   }
   phrase() { // a short tune that repeats with small changes, so it sounds composed and not random
     const T = THEMES[this.want.theme] || THEMES.open, make = () => { let p = pick([0, 2, 4]); return Array.from({ length: 16 }, (_, i) => { p = Math.max(-2, Math.min(9, p + pick([-2, -1, -1, 1, 1, 2, 3, -3]))); return Math.random() < T.busy * (i % 4 === 0 ? 1.3 : i % 2 ? .45 : .9) ? p : null; }); };
@@ -75,6 +79,8 @@ export class Sound {
     const T = THEMES[this.theme] || THEMES.open, len = 15 / this.bpm, ease = (now, to, up, down) => now + (to - now) * (1 - Math.exp(-len / (to > now ? up : down)));
     const D = this.danger = ease(this.danger, w.danger, .7, 4.5), F = this.fight = ease(this.fight, w.fight, .9, 5), heat = Math.max(D, F); this.bpm += (T.bpm * (1 + D * .08 + F * .16) - this.bpm) * .05;
     const b = Math.floor(this.step / 16), root = T.chords[Math.floor(b / 2) % 4], bus = this.bus, enter = (from, over) => Math.max(0, Math.min(1, (this.age - from) / over)), tuneIn = enter(8, 32), beatIn = enter(24, 40);
+    if (this.clip) { this.clip.g.gain.setTargetAtTime(.45 + .45 * w.pack, t, .5); this.next += len; this.step++; this.age++; return; }   // a recording plays instead of everything below
+    if (this.theme === 'goliath') goliathBeat(this, t, s, b, root, len, w.pack); else if (w.loom > .05 && s === 0) { this.pad(hz(this.note(T, root) - 24), len * 18, t, .09 * w.loom, .4); this.drum(t, .4 * w.loom); this.drum(t + len * 3, .22 * w.loom); }   // something huge is near
     bus.f.frequency.setTargetAtTime(T.bright * (1 + heat * .7), t, 1); const sing = b % 8 !== 7;
     if (s === 0 && b % 2 === 0) { const L = len * 32; [0, 2, 4, 6].forEach((d, i) => this.pad(hz(this.note(T, root + d)), L, t + i * .12, .055 - i * .006, this.age ? .35 : .1)); }
     if (s === 0 || s === 10) this.voice('bass', hz(this.note(T, root) - 12), t, (s ? .16 : .26) * (1 - F * .5), len * 7);
@@ -130,6 +136,7 @@ export class Sound {
       zone() { chime([294, 440, 587, 880], .16, 1.2, 'sine', .17, 1.01); }, tend() { T.tone(980 * r, 1240 * r, .18, 'sine', .09); }, swallow() { T.tone(380 * r, 90, .3, 'sine', .45); T.tone(120, 210 * r, .16, 'sine', .4, .24); T.puff(.2, 500, 150, .25); }, born() { chime([660, 880, 1175], .1, .24, 'sine', .18, 1.1); },
       horn() { [147, 147, 196].forEach((f, i) => { T.tone(f, f * .98, i === 2 ? .8 : .28, 'sawtooth', .15, i * .3); T.tone(f * 1.5, f * 1.49, i === 2 ? .8 : .28, 'triangle', .12, i * .3); }); }, gift() { chime([523, 659, 880], .12, .5, 'sine', .2); },
       growl() { T.tone(95 * r, 62, .6, 'sawtooth', .2); T.tone(143 * r, 88, .5, 'sawtooth', .1, .04); T.puff(.18, 240, 120, .6); },
+      surge() { T.tone(48, 150, 1.5, 'sine', .5); T.tone(96, 300, 1.4, 'triangle', .16); T.puff(.45, 160, 1300, 1.5, 0, 'lowpass'); chime([196, 294, 392, 587], .3, 1.6, 'sine', .15, 1.004); T.puff(.3, 1400, 220, 2, 1.4, 'lowpass'); },
       discover() { chime([523, 784], .11, .5, 'sine', .2); }, grow() { chime([392, 494, 587, 784, 988], .09, .9, 'triangle', .22, 1.01); T.puff(.2, 300, 3000, .7); }, dead() { chime([330, 262, 196, 131], .18, .9, 'triangle', .26, .94); }, click() { T.tone(620, 820, .06, 'sine', .18); },
       wave() { T.puff(.5, 240, 1500, 2.2, 0, 'lowpass'); T.puff(.34, 1500, 260, 2.6, 1.6, 'lowpass'); }, call() { chime([294, 440, 587, 740, 880], .22, 1.8, 'sine', .2, 1.004); },
     })[n]?.(); this.pan = 0; this.lv = this.pitch = 1;

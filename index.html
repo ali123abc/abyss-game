@@ -3,7 +3,7 @@
 <title>First Drop</title>
 <meta name="claude:search" content="First Drop is a 3D evolution game in the spirit of Spore's cell stage. You steer a tiny cell through five zones of a glowing tide pool, from sunny shallows to the dark deep; eat algae or meat, dodge predators, collect DNA, crack meteors for new parts, and redesign your cell in a 3D editor as you grow through five sizes. A coral reef is your home: expand it to raise more mates, then raid or befriend four rival colonies, and at last swim for the shore. A gallery keeps every species you find. Colourful, translucent creatures; mouse, keyboard or touch.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Nunito:wght@500;700&display=swap">
-<link rel="stylesheet" href="css/style.css"></head>
+<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/shape.css"></head>
 <body>
 <canvas id="view" aria-label="The game world"></canvas>
 <div id="boot" role="status"><h2>First Drop</h2><p id="bootmsg">Filling the tide pool&hellip;</p></div>
@@ -14,7 +14,7 @@
   <div id="growth"><div id="stage"> <span id="gen"></span></div><div id="pips"></div></div>
   <button id="pausebtn">Pause</button>
   <div id="vitals"><div class="bar" id="health" role="meter" aria-label="Health">Health</div><div class="bar" id="hunger" role="meter" aria-label="Food">Food</div><div class="bar" id="energy" role="meter" aria-label="Energy">Energy</div></div>
-  <div id="goal" hidden></div><div id="site" role="status" hidden></div><div id="info"></div><div id="acts"><button id="holdbtn" aria-pressed="false" hidden>Hold <kbd>X</kbd></button><button id="qbtn" hidden><span></span> <kbd>Q</kbd></button><button id="ebtn" hidden><span></span> <kbd>E</kbd></button><button id="reefbtn" hidden><span></span> <kbd>G</kbd></button><button id="rallybtn" hidden><span></span> <kbd>R</kbd></button><button id="swapbtn" hidden><span></span> <kbd>T</kbd></button><button id="lookbtn" hidden>Colours <kbd>C</kbd></button><button id="matebtn" class="ready" hidden>Call mate <kbd>F</kbd></button></div><button id="dashbtn">Dash</button><div id="tip" role="status"></div><div id="warnbar"></div><div id="hint"></div><div id="toast" role="status"></div>
+  <div id="goal" hidden></div><div id="site" role="status" hidden></div><div id="info"></div><div id="acts"><button id="holdbtn" aria-pressed="false" hidden>Hold <kbd>X</kbd></button><button id="qbtn" hidden><span></span> <kbd>Q</kbd></button><button id="ebtn" hidden><span></span> <kbd>E</kbd></button><button id="reefbtn" hidden><span></span> <kbd>G</kbd></button><button id="rallybtn" hidden><span></span> <kbd>R</kbd></button><button id="swapbtn" hidden><span></span> <kbd>T</kbd></button><button id="shapebtn" hidden>Shape reef <kbd>B</kbd></button><button id="lookbtn" hidden>New look <kbd>C</kbd></button><button id="matebtn" class="ready" hidden>Call mate <kbd>F</kbd></button></div><button id="dashbtn">Dash</button><div id="tip" role="status"></div><div id="warnbar"></div><div id="hint"></div><div id="toast" role="status"></div>
 </div>
 <section class="screen" id="menu" hidden><h1>First Drop</h1><p>One tide pool. Thousands of mouths. Start as the smallest thing in the water.</p><div class="btns"><button id="continue">Continue<small></small></button><button id="new">New game</button><button id="gal1">Gallery</button><button id="set1">Settings</button></div></section>
 <section class="screen" id="pick" hidden><h2>What will you eat?</h2><p id="warn">Starting again replaces your saved cell.</p><div class="row"><button class="card" id="pick-plant"><strong>Algae eater</strong><span>Tougher and faster. Graze in peace and ram anything that bothers you.</span></button><button class="card" id="pick-meat"><strong>Meat eater</strong><span>Has jaws. Bite smaller cells apart and eat the pieces.</span></button></div><button id="pickback">Back</button></section>
@@ -22,8 +22,15 @@
   <div id="edtop"><h2 id="edtitle"></h2><p><b id="eddna">0</b> DNA to spend, <span id="edslots"></span></p></div>
   <div id="left"><div id="tabs"></div><div id="shelf"></div></div>
   <div id="right"><div id="diet"></div><div id="stats"></div><button class="main" id="hatch">Hatch this cell</button><button id="cancel">Leave unchanged</button></div>
-  <div id="tools"><div id="picked" hidden><span></span><label>Size<input type="range" id="psize" min=".65" max="1.45" step=".01"></label><label>Turn<input type="range" id="pturn" min="-.8" max=".8" step=".02"></label><button id="solo"></button><button id="removepart">Remove</button></div><button id="undo">Undo</button><button id="redo">Redo</button><button id="resetview">Reset view</button></div>
+  <div id="tools"><div id="picked" hidden><span></span><label>Size<input type="range" id="psize" min=".65" max="1.45" step=".01"></label><label>Turn<input type="range" id="pturn" min="-.8" max=".8" step=".02"></label><label id="pcolour">Colour<input type="color" id="pcol"></label><button id="solo"></button><button id="removepart">Remove</button></div><button id="undo">Undo</button><button id="redo">Redo</button><button id="resetview">Reset view</button></div>
   <div id="bin">Drop here to sell</div><div id="edmsg" role="status"></div><p id="edhelp">Drag a part to move it. Tap one to resize or turn it. Drag the water to look around.</p>
+</section>
+<section id="shape" class="screen" hidden>
+  <div id="shtop"><h2>Shape your reef</h2><p><b id="shdna">0</b> DNA<span> to spend</span></p></div>
+  <div id="shleft"><div id="shtabs"></div><p id="shroom"></p><div id="shshelf"></div></div>
+  <div id="shright"><div id="shinfo"></div><button class="main" id="shdone">Done</button><button id="shcancel">Undo everything</button></div>
+  <div id="shtools"><div id="shpicked" hidden><span></span><button id="shleftturn" aria-label="Turn left">&#8634;</button><button id="shrightturn" aria-label="Turn right">&#8635;</button><button id="shaway">Put away</button></div><button id="shundo">Undo</button><button id="shout" aria-label="Zoom out">&minus;</button><button id="shin" aria-label="Zoom in">+</button></div>
+  <div id="shmsg" role="status"></div><p id="shhelp">Drag things into the water, and drag them again to move them. Drag the water to look around.</p>
 </section>
 <section class="screen" id="birth" hidden><div><h2 id="birthtitle"></h2><p id="birthnote"></p></div><div id="young"></div><button id="notnow">Not now</button></section>
 <section class="screen" id="pause" hidden><h2>Paused</h2><p id="sum"></p><ol id="journey" aria-label="Your journey"></ol><div class="btns two"><button class="main" id="resume">Resume</button><button id="gal2">Gallery</button><button id="set2">Settings</button><button id="restart">Restart</button><button id="tomenu">Main menu</button></div><div id="rivals"></div></section>

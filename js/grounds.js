@@ -18,10 +18,10 @@ export const territory = {
   reach() { return Object.keys(GROUNDS).filter(id => this.held(id) || this.shared(id)).length; },
 
   /* ---------- how large the family can be ---------- */
-  room() { return this.homeless ? 0 : HOME.mates[this.run.home.level - 1] + 2 * Object.values(this.run.rivals).filter(q => q.state === 'taken').length + (this.held('stone') ? 2 : 0); },
+  room() { return this.homeless ? 0 : HOME.mates[this.run.home.level - 1] + 2 * Object.values(this.run.rivals).filter(q => q.state === 'taken').length + (this.held('stone') ? 2 : 0) + this.works.room; },
   // in mates fed, for what your kind can eat. kind is a change of the sea, if you want to know what a ground gives during it
   worth(id, kind = this.sea) { const D = GROUNDS[id], P = cellStats(familyCell(this.run)); return (P.plant ? D.algae * this.tide('algae', id, kind) : 0) + (P.meat ? D.prey * this.tide('prey', id, kind) : 0); },
-  homeFood(kind = this.sea) { const P = cellStats(familyCell(this.run)); return this.homeBase() * Math.max(P.plant || !P.meat ? this.tide('algae', null, kind) : 0, P.meat ? this.tide('prey', null, kind) : 0); },
+  homeFood(kind = this.sea) { const P = cellStats(familyCell(this.run)); return Math.max(0, this.homeBase() * Math.max(P.plant || !P.meat ? this.tide('algae', null, kind) : 0, P.meat ? this.tide('prey', null, kind) : 0) + this.builtFood(kind)); },
   food(kind = this.sea) { let n = this.homeFood(kind); for (const id in GROUNDS) if (this.held(id)) n += this.worth(id, kind); else if (this.shared(id)) n += Math.floor(this.worth(id, kind) / 2); return Math.floor(n + .001); },
   mateCap() { return Math.min(this.room(), this.food()); },
 

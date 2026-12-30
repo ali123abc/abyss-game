@@ -167,14 +167,14 @@ export class World {
   drip(x, y, color, size, life = 2.6) { const c = this.gc.set(color), i = this.si = (this.si + 1) % this.sn, a = Math.random() * 6.283; this.sp.set([x, y, -.1 * size], i * 3); this.sv.set([Math.cos(a) * size * .5, Math.sin(a) * size * .5, 0, life, life], i * 5); this.sc.set([c.r, c.g, c.b, .8], i * 4); this.sr.array[i] = size * (.6 + Math.random() * .8); }
   /* the home reef and the edge of its territory */
   get reef() { return this.reefs.home; }
-  setReef(level, id = 'home', coral, line = '#ff9e85', heart = ['#ff7f6b', '#ffe3d6']) {
+  setReef(level, id = 'home', coral, line = '#ff9e85', heart = ['#ff7f6b', '#ffe3d6'], form = -1) {
     // each bank is a mesh of its own, so that banks off the screen cost nothing. A reef that grows keeps the banks it had, and new ones are built one a frame, so that nothing stutters
-    const old = this.reefs[id], look = JSON.stringify(coral || 0), keep = old?.look === look ? old.banks : null; if (keep) old.banks = []; this.clearReef(id);
-    const C = new THREE.Color(line), plan = coralPlan(level, id), g = new THREE.Group(), m = new THREE.Group(); m.material = limbMaterial({ rigid: true }); m.material.uniforms.uFog.value = .06; g.add(m);
+    const old = this.reefs[id], look = JSON.stringify([coral || 0, form]), keep = old?.look === look ? old.banks : null; if (keep) old.banks = []; this.clearReef(id);
+    const C = new THREE.Color(line), plan = coralPlan(level, id), g = new THREE.Group(), m = new THREE.Group(); m.material = limbMaterial({ rigid: true }); m.material.uniforms.uFog.value = .06; g.add(m); const s = new THREE.Group(); g.add(s);   // s holds what you built (homestead.js)
     const banks = (keep || []).filter(b => { if (b.k < plan.length) return true; b.geometry.dispose(); return false; }), todo = plan.slice(banks.length), from = banks.length; for (const b of banks) { b.material = m.material; m.add(b); } const h = new THREE.Mesh(heartGeometry(...heart), limbMaterial({ rigid: true })); g.add(h);
     const e = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: this.bgU.uT, uP: { value: 0 }, uC: { value: C } }, vertexShader: 'varying vec2 v; void main(){ v=position.xy*1.06; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec2 v; uniform float uT,uP; uniform vec3 uC; void main(){ float d=length(v),a=atan(v.y,v.x+1e-5); float w=d+.006*sin(a*18.+uT*.8); float line=smoothstep(.014,.003,abs(w-.985))*(.55+.45*smoothstep(-.2,.3,sin(a*46.+uT*.5))); float in_=smoothstep(1.,.96,w)*(.035+.12*smoothstep(.72,1.,w)); gl_FragColor=vec4(mix(uC,vec3(1.,.95,.85),uP),min(1.,line*.8+in_+uP*smoothstep(1.,.9,w)*.35)); ${END} }` })); e.renderOrder = -20; g.add(e);
-    const q = this.reefs[id] = { plan, banks, todo, from, coral, look, g, m, e, h, grow: 0, pulse: 1, hit: 0 }; this.scene.add(g); if (id === 'home' && !from) while (todo.length) this.buildBank(q);
+    const q = this.reefs[id] = { plan, banks, todo, from, coral, form, look, g, m, e, h, s, grow: 0, pulse: 1, hit: 0 }; this.scene.add(g); if (id === 'home' && !from) while (todo.length) this.buildBank(q);
   }
   // the old, empty reef you find at the start: grey and still. Its colour comes back as k goes from 0 to 1
   setOldReef(k, [dark, pale] = ['#6b7880', '#a9b5b8']) {
@@ -184,11 +184,14 @@ export class World {
   /* rock shelters: boulders with moss and hanging weed over the way in */
   placeShelter(s, x, y, S) {
     let m = (this.dens ??= {})[s.id]; if (!m) { const geo = (this.denGeo ??= [])[s.kind] ??= shelterGeometry(s.kind); m = this.dens[s.id] = new THREE.Mesh(geo, this.denMat ??= stoneMaterial()); m.rotation.z = s.turn; this.scene.add(m); }
-    m.position.set(x, y, 0); m.scale.setScalar(S); this.denMat.uniforms.uT.value = this.time;
+    [x, y, S] = this.swelled(x, y, S); m.position.set(x, y, 0); m.scale.setScalar(S); this.denMat.uniforms.uT.value = this.time;
   }
   dropShelter(id) { const m = this.dens?.[id]; if (m) { m.removeFromParent(); delete this.dens[id]; } }
   clearShelters() { for (const id in this.dens || {}) this.dropShelter(id); }
-  buildBank(q) { const o = q.todo.shift(), b = new THREE.Mesh(reefGeometry([o], q.coral), q.m.material); b.k = o.k; q.banks.push(b); q.m.add(b); }
+  buildBank(q) { const o = q.todo.shift(), b = new THREE.Mesh(reefGeometry([o], q.coral, q.form), q.m.material); b.k = o.k; q.banks.push(b); q.m.add(b); this.placeBank(q, b); }
+  // banks of the home reef can be moved, turned or put away. at = where each one stands (see bankAt in shape.js), and plan = what is solid now
+  placeBanks(q, at, plan) { q.at = at; q.plan = plan; for (const b of q.banks) this.placeBank(q, b); }
+  placeBank(q, b) { const p = q.at?.[b.k]; if (!q.at) return; b.visible = !!p; if (!p) return; const c = Math.cos(p.a), s = Math.sin(p.a); b.rotation.z = p.a; b.position.x = p.x - (p.from.x * c - p.from.y * s); b.position.y = p.y - (p.from.x * s + p.from.y * c); }
   // the shore: a bank of pale sand with waves sliding over it, and sunlight pouring in
   setShore(on) {
     if (!on) { if (this.shore) { this.shore.removeFromParent(); this.shore.geometry.dispose(); this.shore.material.dispose(); this.shore = null; } return; } if (this.shore) return;
@@ -201,11 +204,13 @@ export class World {
           float sun=pow(max(0.,1.-length((v-vec2(.05,.55))*vec2(.8,1.))),2.); c+=vec3(1.,.8,.45)*sun*.3; float o=max(sand*.92,foam*.75)+sun*.2;
           c=mix(c,vec3(1.),clamp(foam,0.,1.)*.75); gl_FragColor=vec4(c,clamp(o,0.,1.)*smoothstep(1.,.55,d)*uA); ${END} }` })); m.renderOrder = -15; this.scene.add(m);
   }
-  placeShore(dt, x, y, R) { const m = this.shore; if (!m) return; const u = m.material.uniforms.uA; u.value = Math.min(1, u.value + dt * .6); m.position.set(x, y, -R * .03); m.scale.setScalar(R); }
+  placeShore(dt, x, y, R) { const m = this.shore; if (!m) return; [x, y, R] = this.swelled(x, y, R); const u = m.material.uniforms.uA; u.value = Math.min(1, u.value + dt * .6); m.position.set(x, y, -R * .03); m.scale.setScalar(R); }
   clearReef(id = 'home') { const q = this.reefs[id]; if (!q) return; q.g.removeFromParent(); for (const b of q.banks) b.geometry.dispose(); q.m.material.dispose(); for (const m of [q.e, q.h]) { m.geometry.dispose(); m.material.dispose(); } delete this.reefs[id]; }
+  // while you grow up, the places on the map are drawn at their old size around you (growth.js)
+  swelled(x, y, s) { const w = this.swell; return w ? [w.x + (x - w.x) * w.k, w.y + (y - w.y) * w.k, s * w.k] : [x, y, s]; }
   placeReef(id, dt, x, y, S, R, health = 1) {
-    const q = this.reefs[id]; if (!q) return; q.grow = Math.min(1, q.grow + dt * .8); q.pulse = Math.max(0, q.pulse - dt * .7); q.hit = Math.max(0, q.hit - dt * 4); const k = 1 - Math.pow(1 - q.grow, 3), n = this.bgU.uT.value, beat = q.still ? 0 : Math.pow(Math.max(0, Math.sin(n * (health < .5 ? 5 : 2.4))), 6);
-    q.g.position.set(x, y, 0); q.up = k; if (q.todo.length) this.buildBank(q); q.m.scale.setScalar(S); for (const b of q.banks) { const u = b.k < q.from ? 1 : k; b.scale.z = .2 + .8 * u; b.position.z = -2.4 * (1 - u); } /* new coral rises from below */ q.m.material.uniforms.uPhase.value = n * 1.2; q.e.scale.setScalar(R * 1.06 * (.8 + .2 * k)); q.e.position.z = -S; q.e.material.uniforms.uP.value = q.pulse;
+    const q = this.reefs[id]; if (!q) return; [x, y, S] = this.swelled(x, y, S); R *= this.swell?.k ?? 1; q.grow = Math.min(1, q.grow + dt * .8); q.pulse = Math.max(0, q.pulse - dt * .7); q.hit = Math.max(0, q.hit - dt * 4); const k = 1 - Math.pow(1 - q.grow, 3), n = this.bgU.uT.value, beat = q.still ? 0 : Math.pow(Math.max(0, Math.sin(n * (health < .5 ? 5 : 2.4))), 6);
+    q.g.position.set(x, y, 0); q.up = k; if (q.todo.length) this.buildBank(q); q.m.scale.setScalar(S); q.s.scale.setScalar(S); for (const b of q.banks) { const u = b.k < q.from ? 1 : k; b.scale.z = .2 + .8 * u; b.position.z = -2.4 * (1 - u); } /* new coral rises from below */ q.m.material.uniforms.uPhase.value = n * 1.2; q.e.scale.setScalar(R * 1.06 * (.8 + .2 * k)); q.e.position.z = -S; q.e.material.uniforms.uP.value = q.pulse;
     q.h.scale.setScalar(S * 1.25 * (1 + beat * .07 - q.hit * .1) * (.75 + .25 * health)); q.h.rotation.z = n * .1; q.h.material.uniforms.uPhase.value = n * 2; q.h.material.uniforms.uFlash.value = q.hit;
   }
   addGhost(model, r, x, y, h) { this.ghosts.push({ model, r, x, y, h, t: 0 }); }
@@ -274,12 +279,16 @@ export class World {
   toScreen(x, y) { const p = V(x, y, 0).project(this.cam); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }; }
   // picture of a single cell for menus
   portrait(look, size = 260, part) {
-    const rt = new THREE.WebGLRenderTarget(size, size, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(33, 1, .1, 50), m = new CellModel(look);
-    m.blink = 9; m.phase = 2; m.update(0, 1, .3, .16, 0, part ? 0 : .5, .2); m.lx = .15; m.ly = -.1; m.blink = 9; m.update(.0001, 1, .3, .16, 0, part ? 0 : .5, .2, .3, -.2); sc.add(m.group); if (part) { const c = partAnchor(look, look.parts[0]), o = part; cam.position.set(c.x + .3 + o.x, c.y + .16 + o.y - o.d * .3, o.d); cam.lookAt(c.x + .3 + o.x, c.y + .16 + o.y, 0); m.group.rotation.z = 0; } else { cam.position.set(-.05, -1.7, 6.2); cam.lookAt(-.05, 0, 0); }
-    const R = this.renderer, old = R.getClearColor(new THREE.Color()), oa = R.getClearAlpha(); R.setRenderTarget(rt); R.setClearColor(0, 0); R.clear(); R.render(sc, cam);
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(33, 1, .1, 50), m = new CellModel(look);
+    m.blink = 9; m.phase = 2; m.update(0, 1, .3, .16, 0, part ? 0 : .5, .2); m.lx = .15; m.ly = -.1; m.blink = 9; m.update(.0001, 1, .3, .16, 0, part ? 0 : .5, .2, .3, -.2); sc.add(m.group); if (part) { const c = partAnchor(look, look.parts[0] || look.trims[0]), o = part; cam.position.set(c.x + .3 + o.x, c.y + .16 + o.y - o.d * .3, o.d); cam.lookAt(c.x + .3 + o.x, c.y + .16 + o.y, 0); m.group.rotation.z = 0; } else { cam.position.set(-.05, -1.7, 6.2); cam.lookAt(-.05, 0, 0); }
+    const c = this.shoot(sc, cam, size); m.dispose(); return c;
+  }
+  // a picture of a small scene, with nothing behind it
+  shoot(sc, cam, size) {
+    const rt = new THREE.WebGLRenderTarget(size, size, { samples: 4 }), R = this.renderer, old = R.getClearColor(new THREE.Color()), oa = R.getClearAlpha(); R.setRenderTarget(rt); R.setClearColor(0, 0); R.clear(); R.render(sc, cam);
     const px = new Uint8Array(size * size * 4); R.readRenderTargetPixels(rt, 0, 0, size, size, px); R.setRenderTarget(null); R.setClearColor(old, oa);
     const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'), im = x.createImageData(size, size), lut = Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 1 / 2.2) * 255);
     for (let r = 0; r < size; r++) for (let q = 0; q < size; q++) { const s = ((size - 1 - r) * size + q) * 4, o = (r * size + q) * 4, a = px[s + 3]; for (let k = 0; k < 3; k++) im.data[o + k] = lut[a ? Math.min(255, Math.round(px[s + k] * 255 / a)) : 0]; im.data[o + 3] = a; }
-    x.putImageData(im, 0, 0); m.dispose(); rt.dispose(); c.setAttribute('aria-hidden', 'true'); return c;
+    x.putImageData(im, 0, 0); rt.dispose(); c.setAttribute('aria-hidden', 'true'); return c;
   }
 }

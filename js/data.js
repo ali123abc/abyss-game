@@ -1,4 +1,5 @@
 // All tunable game content lives here: growth stages, species and body parts.
+import { cleanStyle } from './style.js';
 export const STAGE_R = [1, 1.6, 2.6, 4.2, 6.6];
 // what one bite of each food is worth: growth towards the next stage, and DNA
 // The boost: a short burst to escape or strike with, not a way to travel. cost = energy, power = times your normal speed, time = seconds it lasts,
@@ -75,6 +76,9 @@ export const SPECIES = {
     look: { len: 1.5, taper: .25, a: '#c9ff8a', b: '#2b3a67', pat: 2, eyes: 2, eye: .3, tails: 2, fins: 2, mouth: 'jaw', jaw: .7 } },
   colossus: { name: 'Colossus', note: 'A wandering giant that only wants algae.', r: 15, diet: 'plant', speed: 1.7, tough: 2, power: 0, w: .5, scale: [.5, 3.6], home: { open: 1, shallows: 1.4, forest: .6 },
     look: { len: 1.25, taper: .05, lump: .03, freq: 9, a: '#bfeadb', b: '#3f8f9c', pat: 3, eyes: 4, eye: .1, tails: 3, fins: 6, cilia: 34, plates: [.7, 1.4], mouth: 'filter' } },
+  // so large that it takes a whole pack (see goliath.js, which decides its real size and where it lives). A scale of nothing keeps it from turning up like other cells
+  goliath: { name: 'Goliath', note: 'Too big for anyone alone. A pack of five can bring it down.', r: 34, diet: 'plant', speed: 1.4, tough: 3, power: 0, immune: 1, behave: 'goliath', w: .1, scale: [0, 0],
+    look: { len: 1.4, taper: .12, lump: .035, freq: 11, a: '#e8a878', b: '#4a1f3f', pat: 3, ps: 1.5, eyes: 4, eye: .085, tails: 5, fins: 6, cilia: 40, warts: 26, crest: 8, op: 1, ss: 2, mouth: 'filter' } },
 };
 
 /* ---------- places ----------
@@ -237,7 +241,7 @@ export function abilityKeys(cell) {
 }
 export const START_PARTS = ['filter', 'jaw', 'flagellum', 'spike', 'eye'];
 export const SWATCHES = ['#eaf77a', '#8fe04c', '#2fa866', '#7ff0d4', '#7fd4ff', '#3d7bff', '#6a4fd8', '#c79bff', '#ff8fd0', '#ef4a4a', '#ff8a4c', '#ffd25e', '#fff4dc', '#3a2a55'];
-export const PATTERNS = [['Plain', 0], ['Spots', 1], ['Stripes', 2], ['Rings', 3], ['Fade', 4], ['Speckles', 5], ['Swirl', 6], ['Tiger', 7]];
+export const PATTERNS = [['Plain', 0], ['Spots', 1], ['Stripes', 2], ['Rings', 3], ['Fade', 4], ['Speckles', 5], ['Swirl', 6], ['Tiger', 7], ['Patches', 8], ['Chevrons', 9], ['Eyespots', 10]];
 export const startCell = diet => diet === 'meat'
   ? { len: 1.2, taper: .22, lump: 0, freq: 6, a: '#ffc27a', b: '#ef4a4a', pat: 2, parts: [{ t: 'jaw', a: 0 }, { t: 'flagellum', a: Math.PI }, { t: 'eye', a: .75 }] }
   : { len: 1.15, taper: .12, lump: 0, freq: 6, a: '#eaf77a', b: '#58b83a', pat: 1, parts: [{ t: 'filter', a: 0 }, { t: 'flagellum', a: Math.PI }, { t: 'eye', a: .75 }] };
@@ -308,6 +312,7 @@ export function upgradeSave(s) {
 function forget(s) {
   const known = p => !!PARTS[p?.t], gene = g => !!g && (g.k === 'shape' || known(g)); s.cell.parts = s.cell.parts.filter(known); if (!s.cell.parts.length) return false;
   for (const c of [s.cell, s.base, s.elder, s.main?.cell, s.main?.base, ...Object.values(s.branches).map(b => b.cell), ...s.tree.map(f => f.cell)]) if (Array.isArray(c?.parts)) { c.parts = c.parts.filter(known); if (!c.parts.some(p => PARTS[p.t].group === 'Mouths')) c.parts.push({ t: s.diet === 'meat' ? 'jaw' : 'filter', a: 0 }); }
+  for (const c of [s.cell, s.base, s.elder, s.main?.cell, s.main?.base, ...Object.values(s.branches).map(b => b.cell), ...s.tree.map(f => f.cell)]) if (c) cleanStyle(c);
   // from before a cell had only one mouth: what is taken off the cell you play is paid back
   for (const c of [s.cell, s.base, s.elder, s.main?.cell, s.main?.base, ...Object.values(s.branches).map(b => b.cell), ...s.tree.map(f => f.cell)]) if (Array.isArray(c?.parts)) { const off = oneMouth(c); if (c === s.cell && off.length) { s.dna = (s.dna || 0) + off.reduce((n, p) => n + PARTS[p.t].cost, 0); const t = c.parts[mouthOf(c)].t; if (!s.unlocked.includes(t)) s.unlocked.push(t); } }
   for (const q of s.kin) if (q?.gene?.k === 'extra' && isMouth(q.gene.t)) q.gene.k = 'strong';
