@@ -128,7 +128,7 @@ test('now and then a hostile visitor comes into your home, and goes again', asyn
   await game.jump({ stage: 1, home: { level: 2, mates: 0, hp: 100 }, kin: [] });
   const r = await page.evaluate(() => {
     const G = __game, g = G.game; g.visitT = 1; g.raidT = 1e9; let who = null, came = false; const keep = () => { g.run.hunger = 90; g.run.growth = 0; g.player.hp = g.player.max; };
-    for (let i = 0; i < 1800 && !came; i++) { keep(); if (g.player.safe > 0) g.player.safe = 0; G.step(1 / 30, false); who = who || g.cells.find(c => c.visit > g.time); if (who && g.inHome(who.x, who.y)) came = true; }
+    for (let i = 0; i < 3600 && !came; i++) { keep(); if (g.player.safe > 0) g.player.safe = 0; G.step(1 / 30, false); who = who || g.cells.find(c => c.visit > g.time); if (who && g.inHome(who.x, who.y)) came = true; else if (who && !g.cells.includes(who)) { who = null; g.visitT = 1; } }   // about one in ten is eaten or chased off by something wild on the way. Then the next one comes
     g.visitT = 1e9; g.player.safe = 1e9; for (let i = 0; i < 2100; i++) { keep(); G.step(1 / 30, false); } return { came, name: who?.name, gone: !g.cells.includes(who) || !g.inHome(who.x, who.y) };
   });
   expect(r.name).toBeTruthy(); expect(r.came).toBe(true); expect(r.gone).toBe(true);

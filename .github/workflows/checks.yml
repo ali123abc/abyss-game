@@ -16,10 +16,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  game-works:
-    name: Game works
+  # The checks that play the game are split into three parts that run side by side, because one machine alone takes about 20 minutes
+  part:
+    name: Play the game, part ${{ matrix.part }} of 3
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,14 +37,25 @@ jobs:
       - name: Get a browser
         run: npx playwright install --with-deps --only-shell chromium
       - name: Play the game
-        run: npm run test:browser
+        run: npm run test:browser -- --shard=${{ matrix.part }}/3
       - name: Keep pictures of anything that failed
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: what-went-wrong
+          name: what-went-wrong-${{ matrix.part }}
           path: |
             playwright-report
             test-results
           if-no-files-found: ignore
           retention-days: 14
+
+  # One result to look at: green only if every part passed
+  game-works:
+    name: Game works
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Did every part pass?
+        run: test "${{ needs.part.result }}" = success
